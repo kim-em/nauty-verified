@@ -120,7 +120,7 @@ theorem refine1_satisfies_of {xi : ExternalCalls} (hN : NontrivialPass1 xi)
     · exact .nil _
     · exact Nextelement.norepet_of_nodup (by decide)
     · exact Nextelement.disjoint_of (by decide)
-  · rintro args m₀ ⟨rfl, hp, hm, ⟨kv, hk⟩, hv, hok0, hps, hnc, hcells, hIW, hLS, hIB, hcI⟩
+  · rintro args m₀ ⟨rfl, hp, hm, ⟨kv, hk⟩, hv, hok0, hps, hnc, -, hcells, hIW, hLS, hIB, hcI⟩
     rw [triple_iff_wp]
     rintro e le m ⟨rfl, rfl, rfl⟩
     rw [dense.fn.refine1.fn_body_eq, Refine1.body_eq]

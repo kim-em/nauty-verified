@@ -418,7 +418,7 @@ theorem refine_satisfies_of (hC : RefineCoreSat xi) : RefineSat xi := by
     · exact Nextelement.disjoint_of (by decide)
     · rw [refine_vars]
       exact .cons _ _ _ _ _ _ _ _ _ (by rw [sizeof_refTy]; exact hal) (.nil _ _)
-  rintro args m₀ ⟨rfl, hp, hm, ⟨kv, hk⟩, hv, hok0, hps, hnc, hcells, hIW, hLS, hIB, cv0, hcv0⟩
+  rintro args m₀ ⟨rfl, hp, hm, ⟨kv, hk⟩, hv, hok0, hps, hnc, hsym, hcells, hIW, hLS, hIB, cv0, hcv0⟩
   rw [triple_iff_wp]
   rintro e le m ⟨bR, rfl, rfl, hal⟩
   rw [dense.fn.refine.fn_body_eq, body_eq]
@@ -609,7 +609,8 @@ theorem refine_satisfies_of (hC : RefineCoreSat xi) : RefineSat xi := by
       apart := fun z hz => (hblk z hz).1
       stOk := hok0, ptnSmall := hps, ncLe := hnc, fields := hF6
       scratch := scratchZero_of hz6 hs6
-      words := ⟨⟨cv0, hcv6⟩, iW3.unch hu56 hWR, iS3.unch hu56 hSR, iB3.unch hu56 hBR⟩ }
+      words := ⟨⟨cv0, hcv6⟩, iW3.unch hu56 hWR, iS3.unch hu56 hSR, iB3.unch hu56 hBR⟩
+      symm := hsym }
   refine wp_coreCallR hC (by
       rw [hT5 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
       simp (config := {decide := true}) only [entryTemps, temps_gso, temps_gss, Loc.withWork])

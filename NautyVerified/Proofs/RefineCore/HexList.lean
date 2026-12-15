@@ -18,7 +18,7 @@ open NautyVerified.RefineCells (upd PospI cvOf cvOf_upd delElt setRep_delElt mas
 open NautyVerified.Proofs.Refine.CellList (ListOk SpliceInv isEnd_cellEnd)
 
 theorem step_sim {n : Nat} {ctx : Ctx n} {level split1 : Nat} {P : Par} (G : Glob ctx level P)
-    {s : St} {st : RefineSt n} (hi : Inv P level s st) (hnc : st.numcells < n)
+    (hsym : GSymm ctx) {s : St} {st : RefineSt n} (hi : Inv P level s st) (hnc : st.numcells < n)
     (hp : pickSplit st.active st.hint = some split1) :
     ∃ s', step P split1 s = some s' ∧ Inv P level s' (refineStep ctx level split1 st) := by
   have h1n : split1 < n := pickSplit_lt hp
@@ -66,9 +66,10 @@ theorem step_sim {n : Nat} {ctx : Ctx n} {level split1 : Nat} {P : Par} (G : Glo
   · rw [ite_eq_left heq, ite_eq_left heq]
     exact trivial_sim G hi2 hnc h1n (mash_lt' _ _)
   · rw [ite_eq_right heq, ite_eq_right heq]
-    exact nontrivial_sim G hi2 hnc (by omega) h2n
+    exact nontrivial_sim G hsym hi2 hnc (by omega) h2n
 
-theorem loop_sim {n : Nat} {ctx : Ctx n} {level : Nat} {P : Par} (G : Glob ctx level P) :
+theorem loop_sim {n : Nat} {ctx : Ctx n} {level : Nat} {P : Par} (G : Glob ctx level P)
+    (hsym : GSymm ctx) :
     ∀ (F : Nat) (s : St) (st : RefineSt n), Inv P level s st → refineFuel st < F →
       ∃ s', loop P F s = some s' ∧ Inv P level s' (refineLoop ctx level F st)
   | 0, _, _, _, hF => absurd hF (Nat.not_lt_zero _)
@@ -84,11 +85,11 @@ theorem loop_sim {n : Nat} {ctx : Ctx n} {level : Nat} {P : Par} (G : Glob ctx l
       rw [ite_eq_left hnc', ite_eq_right (Classical.not_not.mpr hh), hpick]
       rcases hp : pickSplit st.active st.hint with _ | split1
       · exact ⟨s, rfl, by rw [refineLoop_stop ctx level st (.inr hp)]; exact hi⟩
-      · obtain ⟨s1, hs1, hi1⟩ := step_sim G hi hnc hp
+      · obtain ⟨s1, hs1, hi1⟩ := step_sim G hsym hi hnc hp
         obtain ⟨G', hG', hlt, hloop⟩ := refineLoop_next ctx level hF hnc hp
         have hGF : G' = F := by omega
         subst hGF
-        obtain ⟨s2, hs2, hi2⟩ := loop_sim G G' s1 _ hi1 hlt
+        obtain ⟨s2, hs2, hi2⟩ := loop_sim G hsym G' s1 _ hi1 hlt
         refine ⟨s2, ?_, by rw [hloop]; exact hi2⟩
         simp only [hs1]; exact hs2
     · have hnc' : ¬ s.numcells < P.n := by rw [hc.numcells, G.hn]; exact_mod_cast hnc
@@ -97,8 +98,8 @@ theorem loop_sim {n : Nat} {ctx : Ctx n} {level : Nat} {P : Par} (G : Glob ctx l
       exact ⟨s, rfl, by rw [refineLoop_stop ctx level st (.inl hnc)]; exact hi⟩
 
 theorem run_refineCore : RunHex := by
-  intro n ctx level lab ptn active numcells P s hn hl hlv hm31 hn0 hn30 hg hok hsm hnc hlab hptn
-    hact hnum
+  intro n ctx level lab ptn active numcells P s hn hl hlv hm31 hn0 hn30 hg hsym hok hsm hnc hlab
+    hptn hact hnum
   have G : Glob ctx level P := ⟨hn, hl, hlv, hm31, hn0, hn30, hact.1, hg⟩
   have hs : ptn.size = n := hok.ptnSize
   have hlast : ptn[n - 1]! ≤ level := by have := hok.ptnEnd; simp only at this; rwa [hs] at this
@@ -127,7 +128,7 @@ theorem run_refineCore : RunHex := by
       st0 :=
     { corr := ⟨hlab, hptn, hact, hnum, rfl, rfl, by simp only [init]; rw [hnum]; rfl⟩
       list := hlist, posp := hposp, ok := hok, small := hsm, hint := hn0, maxpos := hn0 }
-  obtain ⟨s2, hs2, hi2⟩ := loop_sim G (4 * n + 8) _ st0 hi0 (refineFuel_lt_init st0)
+  obtain ⟨s2, hs2, hi2⟩ := loop_sim G hsym (4 * n + 8) _ st0 hi0 (refineFuel_lt_init st0)
   refine ⟨{ s2 with longcode := RefineCells.mash s2.longcode s2.numcells.toNat }, ?_, ?_⟩
   · unfold run
     rw [ite_eq_left hdom]

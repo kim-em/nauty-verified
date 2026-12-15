@@ -3,6 +3,7 @@ import NautyVerified.Spec.Setwords
 import HexGraphIso.Nauty.Spec.Equivariance
 import NautyVerified.Proofs.Refine.CellList
 import NautyVerified.Proofs.RefineCells.Posp
+import NautyVerified.Proofs.Refine.GSymm
 
 /-!
 # The model's state against HexGraphIso's refinement state
@@ -40,6 +41,7 @@ def RunPlainHex : Prop :=
   ∀ {n : Nat} {ctx : Ctx n} {level split1 split2 : Nat} {st : RefineSt n} {P : Par} {s : St},
     P.n = n → P.level = (level : Int) → level < 2 ^ 31 → 64 * P.m < 2 ^ 31 → n < 2 ^ 30 →
     (∀ v < n, SetRep (fun k => P.g (v * P.m + k)) P.m ctx.g[v]!) →
+    NautyVerified.Proofs.Refine.GSymm ctx →
     SetRep P.ws P.m (worksetOf n st.lab split1 split2) →
     (∀ k < P.m, (k < P.wlo ∨ P.wlo + P.wn ≤ k) → P.ws k = 0) →
     0 < P.wn → P.wlo + P.wn ≤ P.m →
@@ -56,6 +58,7 @@ def RunHex : Prop :=
   ∀ {n : Nat} {ctx : Ctx n} {level split1 split2 : Nat} {st : RefineSt n} {P : Par} {s : St},
     P.n = n → P.level = (level : Int) → level < 2 ^ 31 → 64 * P.m < 2 ^ 31 → n < 2 ^ 30 →
     (∀ v < n, SetRep (fun k => P.g (v * P.m + k)) P.m ctx.g[v]!) →
+    NautyVerified.Proofs.Refine.GSymm ctx →
     SetRep P.ws P.m (worksetOf n st.lab split1 split2) →
     (∀ k < P.m, (k < P.wlo ∨ P.wlo + P.wn ≤ k) → P.ws k = 0) →
     0 < P.wn → P.wlo + P.wn ≤ P.m →

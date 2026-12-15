@@ -48,6 +48,7 @@ def RunHex : Prop :=
     P.n = n → P.level = (level : Int) → level < 2 ^ 31 → 64 * P.m < 2 ^ 31 → 0 < n →
     n < 2 ^ 30 →
     (∀ v < n, SetRep (fun k => P.g (v * P.m + k)) P.m ctx.g[v]!) →
+    NautyVerified.Proofs.Refine.GSymm ctx →
     StOk n level { lab, ptn, active, numcells, hint := 0, maxpos := 0, longcode := numcells } →
     (∀ i < n, ptn[i]! < 2 ^ 31) → numcells ≤ n →
     (∀ i < n, s.lab i = (lab[i]! : Int)) → (∀ i < n, s.ptn i = (ptn[i]! : Int)) →

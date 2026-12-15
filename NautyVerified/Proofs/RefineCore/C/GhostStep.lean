@@ -383,6 +383,7 @@ theorem ghost_nontrivial {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
     {sg : Senv.t} {bN : block} {oN : ptrofs} {s : RefineCore.St}
     (hfit : intOfZ (Ptrofs.unsigned oN) + 112 < 2 ^ 64) (hok : Ok n L) (hA : L.Apart bN)
     (hm : Mem m L ctx st aw) (h12 : split1 < split2) (h2n : split2 < n) (hnc : st.numcells < n)
+    (hsym : GSymm ctx)
     (hC : StructOk bN oN 14 m)
     (hf : FieldsAtB bN oN m (cellsFields L
       { st with longcode := Hex.GraphIso.Nauty.mash st.longcode (split2 - split1 + 1) } lo w))
@@ -401,7 +402,7 @@ theorem ghost_nontrivial {n : Nat} {L : Loc} {ctx : Ctx n} {st : RefineSt n}
       Mem.load .Mint32 m' bN (zOfInt (intOfZ (Ptrofs.unsigned oN) + 96)) = some (.Vint (ir s'.maxpos)) ∧
       v = .Vlong (lr s'.longcode) := by
   have G := glob_of hok hm
-  obtain ⟨s', hs', hi'⟩ := RefineCore.nontrivial_sim G hi hnc h12 h2n
+  obtain ⟨s', hs', hi'⟩ := RefineCore.nontrivial_sim G hsym hi hnc h12 h2n
   have hact : ∀ k < L.M, s.active k = bv64 (aw k) := fun k hk => by
     have e := hg.act.vals_eq hm.act k hk
     simp only [longs, val.Vlong.injEq] at e

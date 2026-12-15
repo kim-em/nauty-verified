@@ -957,7 +957,7 @@ theorem nauty_satisfies [NautyVerified.Proofs.Refine.RefineCoreOk] {k : Nat} (G 
       rcases hx with h|h|h|h|h|h|h|h|h|h|h|h|h|h|h <;> simp [h]
   have hS11 : SearchAt m11 S ⟨rowsOf G⟩ st0 true false :=
     ⟨hfix, hsc, hstats, harrs, hdyns, hwork, htab, hdist, SInv.root G hn0 (by omega), hn0,
-      by omega, hnM, hM0, show Harness.wordsOf n < 33554432 by omega⟩
+      by omega, hnM, hM0, show Harness.wordsOf n < 33554432 by omega, rowsOf_symm G⟩
   have hnw11 : ∀ z, ¬ IsWork m11 z := noWork hw1 hw2 hw3 hw4
   have hvG : ∀ z : block, posToNat z < 328 → Mem.valid_block m11 z := fun z hz =>
     hv111 _ (hv01 _ (valid_init hm0 hz))

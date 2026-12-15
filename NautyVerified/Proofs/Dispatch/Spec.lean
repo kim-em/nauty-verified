@@ -63,7 +63,7 @@ structure Ops where
   Store : Nat → Type
   /-- What the procedures need of a store on `n` vertices (dense: `n` rows). -/
   StoreOk : {n : Nat} → Gr n → Store n → Prop
-  /-- What the procedures need of the graph (dense: nothing). -/
+  /-- What the procedures need of the graph (dense: its rows are symmetric, `Refine.GSymm`). -/
   GraphOk : {n : Nat} → Gr n → Prop
   /-- The store `init` allocates for the graph, before the first update. -/
   blank : {n : Nat} → Gr n → Store n
@@ -90,7 +90,7 @@ structure Ops where
   Gr := Ctx
   Store n := Array (VSet n)
   StoreOk {n} _ c := c.size = n
-  GraphOk _ := True
+  GraphOk {n} G := ∀ u w, u < n → w < n → (G.g[u]!).mem w = (G.g[w]!).mem u
   blank {n} _ := Array.replicate n VSet.empty
   refine := refine
   targetcell := targetcell

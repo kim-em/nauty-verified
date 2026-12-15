@@ -362,7 +362,7 @@ theorem doref_satisfies {xi : ExternalCalls} {n : Nat} (L : Loc) (ctx : Ctx n)
     Satisfies xi Program.ge (.Internal dense.fn.doref)
       (dorefSpec xi L ctx lab ptn active numcells aw bq qofs bf mi ma ia dg capN bN) := by
   refine Satisfies.of_pre fun args m ⟨hargs, hpre, hfn, hDN, hq, hvq, hsep, hqN, hqNS, hqbN⟩ => ?_
-  obtain ⟨-, hp, hm, ⟨kv, hk⟩, hv, hok0, hps, hnc0, hnc, hwk⟩ := hpre
+  obtain ⟨-, hp, hm, ⟨kv, hk⟩, hv, hok0, hps, hnc0, hsym, hnc, hwk⟩ := hpre
   obtain ⟨fd, hfd, hfty, hsat⟩ := hfn
   have hvF := hm.valid_fixed hv
   have hfix : ∀ z ∈ [L.bg, L.bl, L.bp, L.bn, L.bc, L.ba, L.bk] ++
@@ -398,7 +398,7 @@ theorem doref_satisfies {xi : ExternalCalls} {n : Nat} (L : Loc) (ctx : Ctx n)
       (fun hc => nS _ hLB (Alloc.Malloced.valid (hm.dB.mal hc)))
     have hk1 := hk.unch hu (nS _ (by simp [Loc.blocks]) (hv _ (by simp)))
     obtain ⟨iW, iS, iB, cv, hcv⟩ := hwk
-    refine ⟨rfl, hp, hm1, ⟨kv, hk1⟩, fun z hz => hg z (hv z hz), hok0, hps, hnc0,
+    refine ⟨rfl, hp, hm1, ⟨kv, hk1⟩, fun z hz => hg z (hv z hz), hok0, hps, hnc0, hsym,
       hnc.unch hu (nS _ hLN hvN), ?_, ?_, ?_, cv,
       hcv.unch hu (nS _ (by simp [Loc.blocks]) (hv _ (by simp)))⟩
     · by_cases hc : 0 < L.capW
