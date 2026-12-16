@@ -38,10 +38,10 @@ theorem a78 (k : Nat) : (@bA L78 k) = (letI := chunk078_layout; chunk078.toExecu
 
 set_option maxHeartbeats 0
 
-theorem jmp_rb2 : @tA L54 426 + 5211 = @bA L78 0 := by
+theorem jmp_rb2 : @tA L54 425 + 5211 = @bA L78 0 := by
   rw [a54, a78]; letI := chunk054_layout; letI := chunk078_layout; decide +kernel
 
-theorem jmp_b2placed : @bA L78 94 + -5280 = @tA L54 500 := by
+theorem jmp_b2placed : @bA L78 94 + -5280 = @tA L54 499 := by
   rw [a54, a78]; letI := chunk054_layout; letI := chunk078_layout; decide +kernel
 
 end Track3.Refine

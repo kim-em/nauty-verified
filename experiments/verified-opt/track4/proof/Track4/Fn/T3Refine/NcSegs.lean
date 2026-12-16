@@ -23,19 +23,19 @@ open Std.ExtHashMap
 open Track4 (cell cellAddr CellsAt)
 open Track4.NautyState (Region setF sepList)
 
-abbrev kNScan : Nat := 317      -- the `ptn[cell1]` test (CT3: `.Ln_scan` gone; else `r9 = count[cell1+1]`)
-abbrev kNScanned : Nat := 561   -- `.Ln_scanned`
-abbrev kNSingle : Nat := 565    -- `.Ln_single`
-abbrev kNSplit : Nat := 320     -- `.Ln_split`
-abbrev kNPelem : Nat := 329     -- `.Ln_pelem` (pair-mode count loop head: r8 i, r10 bmin, r11 bmax; bottom-tested)
-abbrev kNWelem : Nat := 350     -- `.Ln_welem` (window-mode count loop head, bottom-tested)
-abbrev kNWord : Nat := 377      -- `.Ln_word` (A4L: four words per pass, head: rcx k, bottom-tested)
-abbrev kNCounted : Nat := 405   -- `.Ln_counted` (`r8 = S_CELL1`; `cmpq %r11, %r10; jne .Ln_fill`)
-abbrev kNMash : Nat := 413      -- `leaq (%r10,%r8), %rcx` (bmin = bmax, after `bucket[bmin] = cell2 + 1 - cell1`: MASH, -> `.Ln_subdone`)
-abbrev kNFill : Nat := 424      -- `.Ln_fill` (bmin ≠ bmax: `rax = bmin`)
-abbrev kNZero : Nat := 427      -- `.Ln_zero` (head: rax j; `bucket[bmin..bmax] = 0`, bottom-tested)
-abbrev kNTally : Nat := 433     -- `.Ln_tally` (head: rax i; `++bucket[count[i]]`, bottom-tested)
-abbrev kNGroups : Nat := 439    -- `.Ln_groups` (`movq $-1, S_MAXCELL`; no label directive since iteration 7)
+abbrev kNScan : Nat := 316      -- the `ptn[cell1]` test (CT3: `.Ln_scan` gone; else `r9 = count[cell1+1]`)
+abbrev kNScanned : Nat := 560   -- `.Ln_scanned`
+abbrev kNSingle : Nat := 564    -- `.Ln_single`
+abbrev kNSplit : Nat := 319     -- `.Ln_split`
+abbrev kNPelem : Nat := 328     -- `.Ln_pelem` (pair-mode count loop head: r8 i, r10 bmin, r11 bmax; bottom-tested)
+abbrev kNWelem : Nat := 349     -- `.Ln_welem` (window-mode count loop head, bottom-tested)
+abbrev kNWord : Nat := 376      -- `.Ln_word` (A4L: four words per pass, head: rcx k, bottom-tested)
+abbrev kNCounted : Nat := 404   -- `.Ln_counted` (`r8 = S_CELL1`; `cmpq %r11, %r10; jne .Ln_fill`)
+abbrev kNMash : Nat := 412      -- `leaq (%r10,%r8), %rcx` (bmin = bmax, after `bucket[bmin] = cell2 + 1 - cell1`: MASH, -> `.Ln_subdone`)
+abbrev kNFill : Nat := 423      -- `.Ln_fill` (bmin ≠ bmax: `rax = bmin`)
+abbrev kNZero : Nat := 426      -- `.Ln_zero` (head: rax j; `bucket[bmin..bmax] = 0`, bottom-tested)
+abbrev kNTally : Nat := 432     -- `.Ln_tally` (head: rax i; `++bucket[count[i]]`, bottom-tested)
+abbrev kNGroups : Nat := 438    -- `.Ln_groups` (`movq $-1, S_MAXCELL`; no label directive since iteration 7)
 
 /-- The counting mode `S_MODE` of the splitter `sp` (iteration 12): `1` pair mode with `v1`, `v2`
 in different words, `0` window mode with `wn ≠ 1`, `2` the single-word mode (`t3_rsel`). -/
@@ -43,9 +43,10 @@ def ncMode (sp : Spl) : Nat :=
   if sp.pair then (if sp.v1 / 64 = sp.v2 / 64 then 2 else 1) else (if sp.wn = 1 then 2 else 0)
 
 theorem ModeRegs.mode_eq {P : TP} {sp : Spl} {ws : Nat → BitVec 64} {fr : SF → Int} {d : MachineData}
-    (h : ModeRegs P sp ws fr d) : fr .mode = (ncMode sp : Int) := by
+    (h : ModeRegs P sp ws fr d) :
+    fr .mode = (ncMode sp : Int) ∨ (fr .mode = 3 ∧ ncMode sp = 0) := by
   unfold ModeRegs at h; unfold ncMode
-  split <;> split <;> simp_all
+  split <;> split <;> simp_all <;> omega
 
 theorem ncMode_cases (sp : Spl) : ncMode sp = 0 ∨ ncMode sp = 1 ∨ ncMode sp = 2 := by
   unfold ncMode; split <;> split <;> simp

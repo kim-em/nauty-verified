@@ -5,6 +5,66 @@ check running at handoff). Worktree `/local/home/kmorrsn/nauty-verified.worktree
 branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF.md` and
 `lead/iter2-design.md` first. The coordinator owns `VERIFIED-OPTIMIZATION-PLAN.md`.
 
+## 000000000000000b. State (sixteenth lead, ad0ebb90e5983db67), handoff 2026-12-16
+
+- **Dense it15 MERGED:** opt/track3 f06305cc = merge --no-ff of t3/i15 46ef0a91 (parents 20702131, 46ef0a91; same tree as i15). Dense ELF d34f7a0f, sparse 49933eab.
+  - i15 = t3/p15a 01479ba5 (NW by P15a/P15a2 + p15b 79a4dc1f IU/TS + p15c B4), then merge of opt/track3 20702131, then 46ef0a91 (receipt = build.json, TRUST row 15 at TRUST.md:44, layout-iter15.txt).
+  - ct d15 (uncached, l15/ct.sh; `logs/check_trust_d15.log`):
+    - l.145646: 3914 jobs.
+    - l.145647-55: 8 theorems with the standard 3 axioms; dense_load [propext, Quot.sound].
+    - l.145656: 45594 constants. l.145657-9: d34f7a0f x3. l.145661: EXIT 0.
+    - 0 sorryAx, 0 ofReduceBool. So Fn/Memcpy and Fn/Shortprune's bv_decide does not reach the final closure.
+  - Re-gate vs 46259eae (`l16/rg15`, 6 rounds, clean checkout): +0 1.0315/1.0356, +16 1.0364/1.0388, +48 1.0333/1.0352; loads 30-40.
+  - E6 (`l16/e6/E6-LOG.txt`, small files importing the ct oleans):
+    - 4 positive controls pass; 5 jcc-flip negatives fail.
+    - The tampered ELF fails check_trust at the sha step.
+  - `git diff --stat be3f3e47` of Final/, Statement.lean, Track3/ and Decode.lean: empty.
+  - TRUST row 15 names:
+    - the sentinel `Track3.Targetcell.Fx.ptnLast` (State.lean), used in ts_scan;
+    - SegsOk via `Track3.Targetcell.segsOk`, whose hS = `segSD` (TcsLayout);
+    - the nvw invariant chain: `Track3.NvWrite.w_entry` proves it, `w_body` carries it, `nw_fallback_pre` converts it;
+    - NW itself: `Track3.Nvw.v_body` / `nvw_image`.
+- **Dense it16 = MT2, approved by main for proofs** (D16 a93a6bec: t3/d16 7afbf52d, ELF fdc25843, al16 52b039a3, al48 8810ab3f; `l12/d16/REPORT.txt`, HANDOFF.txt).
+  - What MT2 is: M2 + WE2 + PW2 + TP. Cell walks with state in registers, a two-end-word window walk, a pair walk, and a branchy tcR P1.
+  - 4-round gate vs d34f7a0f: +0 1.0478/1.0524, +16 1.0476/1.0508, +48 1.0492/1.0511 (`l16/mt2gate.log`). 0 new forms; 149/149.
+  - Fallback is A = MWP (c3df8859), gated 1.036/1.039.
+  - Proof base: t3/i16 5a80acd8 = f06305cc + merge of 7afbf52d (asm only).
+  - Brief `l16/p16-common.txt`, rules `l16/proof-brief16.txt`.
+  - P16a a4a324f4: BASE committed t3/p16a 2aece8c0 (98 chunks, ELF fdc25843, no sorry; relayed to P16b2/P16c).
+    - Open in the base: NcLoop and its importers (M2, P16a's) and TcR*/chunk070_eq (P16c's).
+    - Interfaces: NcRelink.aLmr = tA 560 + 7250 (CellPostE pc = aLmr); NtWEnd.WeJ with ntw_wtest ending at tA 306 + 8212 (t3_we); rsel_p ends at t3_pw or t3_m2, rsel_w at t3_m2; t3Prog indices >= 309 shift by -1; T3Permset 10640 -> 10639.
+    - P16a now works on M2 and still owes the .Lm_r dispatcher lemma.
+    - Copies of p15a-lean hold read-only lake-cache hardlinks: replace each file with a private copy (cp then mv) before building with env -u.
+  - P16b a15bd930 handed off (t3/p16b 143f3a16; `l12/p16b/HANDOFF.txt`). Done: WePure we_win/we_vcount and PW pieces.
+  - P16b2 ac573260: WE2 + PW2 continued.
+    - Approved internal change: ModeRegs window branch fr .mode = 0 ∨ 3; mode_eq disjunctive; t7_split and its callers get fr .mode ≠ 3.
+    - P16b2 makes it in ONE commit after the base, then P16a merges it.
+  - P16c ac39cdd6: TP segment proofs done (t3/p16c 8853088f; TcRTp1.tsegT_ok, TcROk.hT).
+    - It owns every TcR* file and SegR. It waits for P16a's base, then builds TcRLayout/SegR/TcROk/T3Targetcell.Contract.
+    - It is at ~178k tokens: expect a handoff.
+  - TRUST row 16 must cite each new routine's main spec, we_win/we_vcount, tsegT_ok, and the ModeRegs internal change.
+  - Integration: clean re-gate vs d34f7a0f (3 alignments, D16's al method), E6, ct.
+- **DC2 af292457 (decoupling phase 2, approved design C + trusted diff A):** t3/dc2 from f06305cc; brief `l16/dc2-brief.txt`; plan `l15/dc1/PLAN.txt`.
+  - Before committing diff A it sends it to the lead (relay to main).
+  - Evidence E1-E5. E1 is a type-hash dump built from a base build in l16/dc2-base-lean / wt-dc2-base (delete both after).
+  - Main's rule: whichever of DC2 and it16 integrates second re-merges the other and runs its own ct.
+- **Heavy jobs** (cap 2, lead clears each): ledger in `l16/heavy.txt`. Last state: slot 1 = DC2's base builds (Sparse, then Final.Dense), slot 2 = P16a's Fn.Targetcell build (P16a reports when it frees). P16c will ask for a slot for its post-merge build.
+- **Step D** (approved, not started): check_trust.lean dumps the ELF bytes from the kernel term and compares their sha. elf_from_lean.py stays as a cross-check. Separate trusted diff to main; do it after DC2.
+- **New rules (main):**
+  - Only one benchmark at a time across BOTH tracks: `flock ~/.cache/nv-bench.lock <cmd>` in every gate/perf script (in meas-brief15 and proof-brief16).
+  - `l16/ct.sh` supersedes l15/ct.sh. It logs "packages: reflinked from X" or "packages: fetched", and the package/Kraken HEADs against the manifest.
+  - opt-track3's proof/.lake and decoder-check/.lake are gone, so ct fetches clean clones at the manifest revisions (accepted by main).
+  - gen_dense uses `--decodercheck ~/track3-scratch/l12/d16/dc/.lake/build/bin/decodercheck`.
+- **Notes for the write-up:**
+  - t3_tcR's `.Ltr_Wvout/.Ltr_Wvin` `cmpq %r14,%rsi; jb` is an ordered pointer compare, proved safe from the bound Fx.bS (pS + 8M ≤ 2^47).
+  - l9/dec.sh is broken (wt-s7/.lake points to the deleted wt-n6).
+  - D16 premise: t3 it15 already beats t2 c41 at 1.0141/1.0244. Track 2's Pair mode needs a symmetric g, so it is not portable.
+- **Cleanup done:**
+  - Worktrees d15, s10, p15a/b/c, i15, s9d, p14 and the ct checkouts removed.
+  - Branches tagged archive/t3-{d15,p15a,p15b,p15c,i15,s9d,p14} and deleted.
+  - l15/p15*-lean, l12/s9d-lean and l12/p14-lean removed. t3/s10 (parked) and t3/d16 kept.
+  - Leave the decoder-check/.lake symlinks in wt-p16* for removal before `git worktree remove`.
+
 ## 000000000000000a. State (fifteenth lead, a340a8706e8de416d), handoff 2026-12-16 ~09:30 UTC
 
 - **Sparse it9 MERGED:** opt/track3 70260596 = merge --no-ff of t3/s9d e04edfb3 (ELF 49933eab; dense 46259eae).

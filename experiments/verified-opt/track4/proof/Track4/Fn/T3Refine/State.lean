@@ -55,10 +55,10 @@ abbrev kSplit2Done : Nat := 117  -- `.Lsplit2_done`
 abbrev kT : Nat := 126           -- region T's first instruction (`movslq (%r12,%rdx,4), %rdi`)
 abbrev kTCell : Nat := 131       -- `.Lt_cell` (head: r8 cell1, r11 prev)
 abbrev kNt : Nat := 229          -- `.Lnt`
-abbrev kNCell : Nat := 311       -- `.Ln_cell` (head: r8 cell1, r11 prev)
-abbrev kNDone : Nat := 568       -- `.Ln_done`
-abbrev kFinish : Nat := 573      -- `.Lfinish`
-abbrev kOld : Nat := 593         -- `.Lold` (`jmp 0x407d10`)
+abbrev kNCell : Nat := 310       -- `.Ln_cell` (head: r8 cell1, r11 prev)
+abbrev kNDone : Nat := 567       -- `.Ln_done`
+abbrev kFinish : Nat := 572      -- `.Lfinish`
+abbrev kOld : Nat := 592         -- `.Lold` (`jmp 0x407d10`)
 
 /-! ## Parameters -/
 
@@ -572,7 +572,7 @@ def ModeRegs (P : TP) (sp : Spl) (ws : Nat → BitVec 64) (fr : SF → Int) (d :
       d.regs.r13.toBitVec = ws sp.wlo ∧
       d.regs.rbp.toBitVec = BitVec.ofNat 64 (8 * P.M)
   else
-    fr .mode = 0 ∧ d.regs.rbx.toBitVec = P.g + BitVec.ofNat 64 (8 * (sp.wlo + sp.wn)) ∧
+    (fr .mode = 0 ∨ fr .mode = 3) ∧ d.regs.rbx.toBitVec = P.g + BitVec.ofNat 64 (8 * (sp.wlo + sp.wn)) ∧
       d.regs.r13.toBitVec = P.pS + BitVec.ofNat 64 (8 * (sp.wlo + sp.wn)) ∧
       d.regs.r15.toBitVec = -BitVec.ofNat 64 sp.wn ∧
       d.regs.rbp.toBitVec = BitVec.ofNat 64 (8 * P.M)

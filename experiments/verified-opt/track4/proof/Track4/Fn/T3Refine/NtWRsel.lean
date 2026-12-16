@@ -6,9 +6,9 @@ import Track4.Fn.T3Refine.RselLayout
 
 * `rsel_p` (`.Lrs_p`, `sA 0`): from the pair setup (`PairJ`): if `v1`, `v2` are in one word
   (`r15 = rbx`), `r13 = bit v1 | bit v2`, `S_MODE = 2`, `rbp = stride`; else mode 1 unchanged.
-  Back to `.Lnt_go`.
+  Then (iteration 16) `.Lrs_p` to `t3_pw` (`sA 3 + 4918`), `.Lrs_same` to `t3_m2` (`sA 8 + 4125`).
 * `rsel_w` (`.Lrs_w`, `sA 8`): from the window setup with `wn = 1` (`WinJ`): `r13 = workset[wlo]`,
-  `rbx = g + 8 wlo`, `S_MODE = 2`. Back to `.Lnt_go`.
+  `rbx = g + 8 wlo`, `S_MODE = 2`. Then (iteration 16) to `t3_m2` (`sA 12 + 4100`).
 -/
 
 namespace Track3.Refine
@@ -53,7 +53,8 @@ theorem rsel_p (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (wlo wn v1 
     (hv1 : v1 / 64 < P.M) (hv2 : v2 / 64 < P.M) (hM : P.M < 33554432) (d : MachineData)
     (h : PairJ t P s fr v1 v2 d) :
     Eventually (step1 t3rselProg.toExecutable)
-      (fun st => (st.pc = sA 3 + -3736 ∨ st.pc = sA 8 + -3761) ∧ ∃ fr', NtWB t P s fr' st.data ∧
+      (fun st => ((v1 / 64 ≠ v2 / 64 ∧ st.pc = sA 3 + 4918) ∨ (v1 / 64 = v2 / 64 ∧ st.pc = sA 8 + 4125)) ∧
+        ∃ fr', NtWB t P s fr' st.data ∧
         ModeRegs P ⟨wlo, wn, true, v1, v2⟩ s.ws fr' st.data)
       ⟨d, sA 0⟩ := by
   sym =>
@@ -101,7 +102,7 @@ theorem rsel_p (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (wlo wn v1 
     sym =>
     kstep 1
     tactic =>
-    refine .done _ ⟨Or.inr rfl, setF fr .mode 2,
+    refine .done _ ⟨Or.inr ⟨he, rfl⟩, setF fr .mode 2,
       ⟨⟨h.b.ha.rsp, h.b.ha.df, h.b.ha.rom, hm, h.b.ha.fix.set .mode rfl 2⟩,
         ⟨h.b.loc.lc, h.b.loc.hint, h.b.loc.maxpos⟩, h.b.r12, h.b.r14⟩, ?_⟩
     rw [ModeRegs, if_pos rfl, if_pos he]
@@ -118,7 +119,7 @@ theorem rsel_p (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (wlo wn v1 
     sym =>
     kstep 1
     tactic =>
-    refine .done _ ⟨Or.inl rfl, fr, h.b.congr rfl rfl rfl rfl rfl rfl, ?_⟩
+    refine .done _ ⟨Or.inl ⟨he, rfl⟩, fr, h.b.congr rfl rfl rfl rfl rfl rfl, ?_⟩
     rw [ModeRegs, if_pos rfl, if_neg he]
     exact ⟨h.mode, h.rbx, h.r13, h.r15, h.rbp⟩
 
@@ -128,7 +129,7 @@ set_option maxRecDepth 100000 in
 theorem rsel_w (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (wlo v1 v2 : Nat)
     (hw : wlo < P.M) (hM : P.M < 33554432) (d : MachineData) (h : WinJ t P s fr wlo d) :
     Eventually (step1 t3rselProg.toExecutable)
-      (fun st => st.pc = sA 12 + -3786 ∧ ∃ fr', NtWB t P s fr' st.data ∧
+      (fun st => st.pc = sA 12 + 4100 ∧ ∃ fr', NtWB t P s fr' st.data ∧
         ModeRegs P ⟨wlo, 1, false, v1, v2⟩ s.ws fr' st.data)
       ⟨d, sA 8⟩ := by
   obtain ⟨F, hF⟩ := ws_load h.b.ha.mem (i := wlo) hw
