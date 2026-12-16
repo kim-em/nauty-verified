@@ -44,8 +44,8 @@ theorem tq_or1 (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
     (hK : THide (∀ (fr' : SF → Int) (d' : MachineData),
       TvC t P v (tvAddS s cell1 (c2 : Int) (cell1 : Int)) fr' cell1 cell2 next d' →
       d'.regs.rsi = d.regs.rsi → d'.regs.rdx = d.regs.rdx →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 208⟩)) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 191⟩ := by
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 207⟩)) :
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 190⟩ := by
   have hn := hF.nlt
   have hw : cell1 / 64 < P.M := by have := hF.nM; omega
   obtain ⟨Fa, hm⟩ := active_load hc.b.at_.mem hw
@@ -124,8 +124,8 @@ theorem tq_or2 (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
     (hK : THide (∀ (fr' : SF → Int) (d' : MachineData),
       TvC t P v (tvAddS s c1 (c1 : Int) (cell2 : Int)) fr' cell1 cell2 next d' →
       d'.regs.rsi = d.regs.rsi → d'.regs.rdx = d.regs.rdx →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 208⟩)) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 204⟩ := by
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 207⟩)) :
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 203⟩ := by
   have hn := hF.nlt
   have hw : c1 / 64 < P.M := by have := hF.nM; omega
   obtain ⟨Fa, hm⟩ := active_load hc.b.at_.mem hw
@@ -201,8 +201,8 @@ theorem tq_link (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
     (hK : THide (∀ d' : MachineData,
       TvC t P v { s with count := upd (upd s.count c1 next) cell1 (c1 : Int) } fr cell1 cell2 next d' →
       d'.regs.r11.toBitVec = BitVec.ofNat 64 c1 →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 220⟩)) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 216⟩ := by
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 219⟩)) :
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 215⟩ := by
   obtain ⟨F1, hm1⟩ := count_load hc.b.at_.mem hc1'
   have hs1 := count_store hc.b.at_.mem hc1' next
   obtain ⟨F2, hm2⟩ := count_load hs1 hc1
@@ -249,8 +249,8 @@ theorem tq_e1 (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
     (hK : THide (∀ d' : MachineData,
       TvC t P v { s with count := tvE1 s.count cell1 c2 } fr cell1 cell2 next d' →
       d'.regs.rsi = d.regs.rsi →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 212⟩)) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 208⟩ := by
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 211⟩)) :
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 207⟩ := by
   have f1 : (BitVec.ofNat 64 c2 = BitVec.ofNat 64 cell1) ↔ (c2 : Int) = (cell1 : Int) := by
     constructor
     · intro h; have := congrArg BitVec.toNat h; simp at this; omega
@@ -306,8 +306,8 @@ theorem tq_e2 (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
     (hK : THide (∀ d' : MachineData,
       TvC t P v { s with count := tvE2 s.count c1 cell2 } fr cell1 cell2 next d' →
       d'.regs.rsi = d.regs.rsi →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 216⟩)) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 212⟩ := by
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 215⟩)) :
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 211⟩ := by
   have f1 : (BitVec.ofNat 64 c1 = BitVec.ofNat 64 cell2) ↔ (c1 : Int) = (cell2 : Int) := by
     constructor
     · intro h; have := congrArg BitVec.toNat h; simp at this; omega
@@ -365,8 +365,8 @@ theorem tq_linkE (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
     (hK : THide (∀ d' : MachineData,
       TvC t P v (tvLinkSE s cell1 cell2 c1 c2 next) fr cell1 cell2 next d' →
       d'.regs.r11.toBitVec = BitVec.ofNat 64 c1 →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 220⟩)) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 208⟩ := by
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 219⟩)) :
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 207⟩ := by
   refine tq_e1 t P v s fr cell1 cell2 next d hn c2 hle1 hc2' hc hrdx
     (THide.mk fun d1 hc1x e1 => ?_)
   refine tq_e2 t P v _ fr cell1 cell2 next d1 hn c1 hle2 hc2 hc1x (by rw [e1]; exact hrsi)
@@ -381,7 +381,7 @@ theorem tq_next (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
     (hK : THide (∀ d' : MachineData, TvB t P v s fr d' → d'.regs.r8 = d.regs.r10 →
       d'.regs.r11 = d.regs.r11 →
       Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA kTCell⟩)) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 220⟩ := by
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 219⟩ := by
   sym => kstep 2; tactic =>
   exact hK.out _ (hb.congr rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl) rfl rfl
 

@@ -23,8 +23,8 @@ theorem chunk064_eq : chunk064 = nwProg := by decide
 theorem nw_entry : (letI := chunk064_layout; chunk064.toExecutable.addrOf 0) = Int64.ofInt 0x40a7c0 := by
   letI := chunk064_layout; decide
 
-theorem nw_old : (letI := chunk064_layout; chunk064.toExecutable.addrOf 36 + -38064) = denseNvWrite := by
-  have h1 : (letI := chunk064_layout; chunk064.toExecutable.addrOf 36 + -38064) = Int64.ofInt 0x4013c0 := by
+theorem nw_old : (letI := chunk064_layout; chunk064.toExecutable.addrOf 36 + 3728) = denseNvWrite := by
+  have h1 : (letI := chunk064_layout; chunk064.toExecutable.addrOf 36 + 3728) = Int64.ofInt 0x4013c0 := by
     letI := chunk064_layout; decide +kernel
   have h2 : denseNvWrite = Int64.ofInt 0x4013c0 := by
     unfold denseNvWrite
@@ -38,7 +38,7 @@ theorem body_of_eq : ∀ (q : Program), q = nwProg → ∀ [WellFormedLayout q] 
     L ≤ 65536 → buf.length = 65536 → s.regs.rdi.toBitVec = BitVec.ofInt 64 x → -2 ^ 63 ≤ x → x < 2 ^ 63 →
     (s.dmem =⋆ cell 8 outlenA L ⋆ (Eq (buf.At outbufA) ⋆ (RetCell ra s.regs.rsp.toBitVec ⋆ G))) →
     Eventually (step1 q.toExecutable)
-      (fun st => Done s x L buf ra G st ∨ Old s (q.toExecutable.addrOf 36 + -38064) st)
+      (fun st => Done s x L buf ra G st ∨ Old s (q.toExecutable.addrOf 36 + 3728) st)
       ⟨s, q.toExecutable.addrOf 0⟩ := by
   intro q hq
   subst hq

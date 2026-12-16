@@ -33,7 +33,7 @@ set_option maxRecDepth 100000
 theorem chunk068_eq : chunk068 = pmProg := by decide
 
 /-- `t3_permset`'s entry in the dense image. -/
-noncomputable def denseT3Permset : Int64 := denseProg.toExecutable.addrOf 10643
+noncomputable def denseT3Permset : Int64 := denseProg.toExecutable.addrOf 10640
 
 theorem t3_permset_entry : denseT3Permset = Int64.ofInt 0x40a900 := by
   rw [denseT3Permset, ← chunk068_addrOf' 0 (by omega)]
@@ -56,7 +56,7 @@ theorem dense_t3_permset_spec {n : Nat} (s : VSet n) (p1 p2 pp : BitVec 64)
   refine ProcSpec.of_step1 fun t ⟨hcall, hrdi, hrsi, hrdx, hrcx, hs, hp, hM, hM2, hp2, _,
     _⟩ => ?_
   rw [denseImage_exe, denseT3Permset, ← show (letI := chunk068_WF;
-    chunk068.toExecutable.addrOf 0) = denseProg.toExecutable.addrOf 10643 from chunk068_addrOf 0
+    chunk068.toExecutable.addrOf 0) = denseProg.toExecutable.addrOf 10640 from chunk068_addrOf 0
     (by omega)]
   have key : ∀ (q : Program), q = pmProg → ∀ [WellFormedLayout q],
       Eventually (step1 q.toExecutable) (PDone t R ra p1 p2 pp w1 s perm M)

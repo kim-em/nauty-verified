@@ -25,7 +25,7 @@ theorem rh_head (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Machi
     (hF : Fx P) (ha : At t P s fr d) (hN : FrNnt P fr nnt) (hR : MapR P v2 d) (hI : RInv P nnt v2 s) :
     Eventually (step1 t3tcProg.toExecutable)
       (fun st => (nnt ≤ v2 ∧ st.pc = tA kA0 ∧ At t P s fr st.data ∧ MapR P v2 st.data) ∨
-        (v2 < nnt ∧ st.pc = tA 107 ∧ At t P s fr st.data ∧
+        (v2 < nnt ∧ st.pc = tA 105 ∧ At t P s fr st.data ∧
           MapWc P (s.workperm v2).toNat v2 st.data))
       ⟨d, tA kR⟩ := by
   have hnl := hF.nlt
@@ -115,7 +115,7 @@ theorem rh_jmp (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Machin
     (ha : At t P s fr d) (hc : MapWc P st v2 d) :
     Eventually (step1 t3tcProg.toExecutable)
       (fun q => q.pc = tR ∧ At t P s fr q.data ∧ MapWc P st v2 q.data)
-      ⟨d, tA 107⟩ := by
+      ⟨d, tA 105⟩ := by
   sym =>
   kstep 1
   tactic =>

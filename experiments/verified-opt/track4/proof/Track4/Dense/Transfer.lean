@@ -13,6 +13,8 @@ namespace Track4.Dense
 
 open Kraken (Layout WellFormedLayout)
 
+set_option maxRecDepth 100000
+
 /-- `denseLayout`, seen as a layout of `catAll denseProgs` (the same program). -/
 @[instance_reducible]
 noncomputable def denseLayoutCat : WellFormedLayout (catAll denseProgs) := denseLayout

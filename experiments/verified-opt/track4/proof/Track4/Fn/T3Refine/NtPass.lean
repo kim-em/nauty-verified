@@ -62,7 +62,7 @@ theorem seg_ntWD (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Mach
       (ntSp P s split1 split2).wlo (ntSp P s split1 split2).wn _ _ (by have := hS.v1; omega)
       (by have := hS.v2; omega) hM d1 hJ)) ?_
     rintro ⟨d2, pc2⟩ ⟨hpc2, fr2, hB, hm⟩
-    have hpc2' : pc2 = tA 309 := by
+    have hpc2' : pc2 = tA 308 := by
       rcases hpc2 with h | h <;> (simp only at h; rw [h]) <;> first | exact jmp_go0 | exact jmp_go1
     subst hpc2'
     have e : (⟨(ntSp P s split1 split2).wlo, (ntSp P s split1 split2).wn, true,

@@ -52,8 +52,8 @@ theorem ntw_clear (t : MachineData) (P : TP) (fr : SF → Int) (split1 split2 : 
     ∀ (k : Nat) (s : St) (d : MachineData), k ≤ P.M → NtWI t P s fr split1 split2 d →
       d.regs.rax.toBitVec = BitVec.ofNat 64 k →
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 239 ∧ NtWI t P { s with ws := wsClear k s.ws } fr split1 split2 st.data)
-      ⟨d, tA 233⟩
+      (fun st => st.pc = tA 238 ∧ NtWI t P { s with ws := wsClear k s.ws } fr split1 split2 st.data)
+      ⟨d, tA 232⟩
   | 0, s, d, _, h, hrax => by
     sym =>
     kstep 1
