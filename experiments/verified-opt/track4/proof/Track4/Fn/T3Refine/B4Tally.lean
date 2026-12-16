@@ -106,6 +106,13 @@ theorem b4_disp (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (bmin bmax
     · simp only [decide_eq_false hN, Bool.false_eq_true, ↓reduceIte, Kraken.Effects.All]
       exact .done _ (Or.inr ⟨by omega, by omega, rfl, by regk, rfl, rfl, rfl⟩)
 
+theorem b4_ushr (x n : Nat) (h : x < 2 ^ 64) :
+    (BitVec.ofNat 64 x).ushiftRight n = BitVec.ofNat 64 (x / 2 ^ n) := by
+  show (BitVec.ofNat 64 x) >>> n = _
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow]
+  rw [Nat.mod_eq_of_lt h, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) h)]
+
 theorem b4_shl (x n : Nat) (h : x * 2 ^ n < 2 ^ 64) :
     BitVec.ofNat 64 x <<< n = BitVec.ofNat 64 (2 ^ n * x) := by
   apply BitVec.eq_of_toNat_eq
@@ -271,5 +278,135 @@ theorem b4_tally_loop (P : TP) (s : St) (fr : SF → Int) (B0 : Nat → Int) (ce
       refine cont'.out _ rfl rfl rfl (by regk) rfl rfl ?_
       show (BitVec.ofNat 64 1) <<< (16 * (k - bmin)) = _
       rw [b4_shl 1 _ (by rw [Nat.one_mul]; exact Nat.pow_lt_pow_right (by decide) (by omega)), Nat.mul_one]
+
+/-- `bucket[lo .. hi)` from `T`, the rest from `B0`. -/
+def bk (T B0 : Nat → Int) (lo hi : Nat) : Nat → Int := fun v => if lo ≤ v ∧ v < hi then T v else B0 v
+
+theorem bk_nil (T B0 : Nat → Int) (lo : Nat) : bk T B0 lo lo = B0 := by
+  funext v; simp only [bk]; split
+  · rename_i h; omega
+  · rfl
+
+theorem bk_succ (T B0 : Nat → Int) (lo hi : Nat) (h : lo ≤ hi) :
+    upd (bk T B0 lo hi) hi (T hi) = bk T B0 lo (hi + 1) := by
+  funext v; simp only [bk, upd]
+  by_cases e : v = hi
+  · subst e; rw [if_pos rfl, if_pos (And.intro h (Nat.lt_succ_self _))]
+  · rw [if_neg e]; by_cases h2 : lo ≤ v ∧ v < hi
+    · rw [if_pos h2, if_pos (And.intro h2.1 (by omega))]
+    · rw [if_neg h2, if_neg (by omega)]
+
+set_option maxHeartbeats 4000000 in
+/-- **The bucket loop** `.Lb4_bk` (19) at `rax = bmin + k` to 27: `bucket[bmin + k] = lane k`. -/
+theorem b4_bk_loop (P : TP) (s : St) (fr : SF → Int) (T : Nat → Int) (bmin bmax : Nat)
+    (hN : P.n ≤ 65535) (hbb : bmin ≤ bmax) (hb3 : bmax ≤ bmin + 3) (hbn : bmax ≤ P.n + 1)
+    (hT : LaneOK T bmin (bmax + 1 - bmin)) :
+    ∀ (m k : Nat) (d : MachineData), bmax + 1 - (bmin + k) = m → k ≤ bmax - bmin →
+      (d.dmem =⋆ Body P { s with bucket := bk T s.bucket bmin (bmin + k) } fr) →
+      d.regs.rax.toBitVec = BitVec.ofNat 64 (bmin + k) →
+      d.regs.rsi.toBitVec = BitVec.ofNat 64 (lanes T (bmin + k) (bmax + 1 - (bmin + k))) →
+      d.regs.r11.toBitVec = BitVec.ofNat 64 bmax → d.regs.rdi.toBitVec = P.pB →
+      Eventually (step1 t3rb4Prog.toExecutable) (fun st => st.pc = b4A 27 ∧
+        (st.data.dmem =⋆ Body P { s with bucket := bk T s.bucket bmin (bmax + 1) } fr) ∧
+        st.data.rom = d.rom ∧ st.data.df = d.df ∧ RegK [.rax, .rcx, .rsi] d st.data)
+      ⟨d, b4A 19⟩ := by
+  intro m
+  induction m with
+  | zero => intro k d hm hk; omega
+  | succ m ih =>
+    intro k d hmk hk hm hax hsi h11 hdi
+    have hOK : LaneOK T (bmin + k) (m + 1) := fun j hj => by
+      have := hT (k + j) (by omega); rwa [show bmin + (k + j) = bmin + k + j by omega] at this
+    rw [show bmax + 1 - (bmin + k) = m + 1 by omega] at hsi
+    have hmod := lanes_mod hOK
+    have hlt := lanes_lt64 hOK (by omega)
+    have hv0 := hOK.head
+    sym =>
+    kstep 2
+    tactic =>
+    rename_i v af
+    have hv : v = BitVec.ofNat 32 (T (bmin + k)).toNat := by
+      have hsn : d.regs.rsi.toNat = lanes T (bmin + k) (m + 1) := by
+        rw [show d.regs.rsi.toNat = d.regs.rsi.toBitVec.toNat from rfl, hsi, BitVec.toNat_ofNat,
+          Nat.mod_eq_of_lt hlt]
+      simp (config := { zetaDelta := true }) only [v]
+      apply BitVec.eq_of_toNat_eq
+      simp only [BitVec.toNat_and, BitVec.toNat_setWidth, BitVec.toNat_ofNat, hsn, Nat.shiftRight_zero]
+      rw [show 65535 % 2 ^ 32 = 2 ^ 16 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+      omega
+    clear_value v
+    subst hv
+    have hbi : bmin + k < P.n + 2 := by omega
+    obtain ⟨Fb, hFb⟩ := bucket_load hm hbi
+    sym =>
+    kstep 1
+    case h_mem => tactic =>
+      refine at_eq hFb ?_
+      tsimp
+      rw [hdi, hax, idx_addrK 4 (bmin + k) (by omega)]; rfl
+    case h_len => exact Int.toBytes_length _ _
+    tactic =>
+    simp only [Kraken.Effects.All_require_write_access, Kraken.Effects.All]
+    generalize hdm : Mem.storeInt _ _ _ _ = dm1
+    have hm1 : dm1 =⋆ Body P { s with bucket := bk T s.bucket bmin (bmin + k + 1) } fr := by
+      rw [← hdm]
+      tsimp
+      rw [hdi, hax, idx_addrK 4 (bmin + k) (by omega)]
+      have e1 : BitVec.setWidth 32 (BitVec.setWidth 64 (BitVec.ofNat 32 (T (bmin + k)).toNat)) =
+          BitVec.ofNat 32 (T (bmin + k)).toNat := by
+        apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]; omega
+      rw [e1, toInt_ofNat32 (by omega)]
+      have hb := bucket_store hm hbi (((T (bmin + k)).toNat : Nat) : Int)
+      rw [show (((T (bmin + k)).toNat : Nat) : Int) = T (bmin + k) by omega] at hb
+      rw [show (((T (bmin + k)).toNat : Nat) : Int) = T (bmin + k) by omega]
+      have e2 := bk_succ T s.bucket bmin (bmin + k) (by omega)
+      rw [e2] at hb
+      exact hb
+    clear hdm
+    sym =>
+    kstep 1
+    tactic =>
+    try (rename_i cnt; have hcnt : cnt = 16 := rfl; clear_value cnt; subst hcnt)
+    try simp only [Nat.reduceBEq, Nat.reduceLT, Bool.false_eq_true, ↓reduceIte, Kraken.Effects.All]
+    intro af2 of2
+    have hsh : d.regs.rsi.toBitVec.ushiftRight 16 = BitVec.ofNat 64 (lanes T (bmin + k + 1) m) := by
+      rw [hsi, b4_ushr _ _ hlt, ← hmod.2]
+    simp only [hsh]
+    sym =>
+    kstep 1
+    tactic =>
+    rename_i w2 f2
+    have hw2 : w2 = BitVec.ofNat 64 (bmin + k + 1) := by
+      simp (config := { zetaDelta := true }) only [w2, Nat.shiftRight_zero, Track4.Fn.ofNat_toNat_bv, hax]
+      exact nc_succ _
+    clear_value w2 f2
+    subst hw2
+    have hi1 : bmin + k + 1 < 2 ^ 63 := by omega
+    have hb63 : bmax < 2 ^ 63 := by omega
+    sym =>
+    kstep 1
+    kstep 0
+    tactic =>
+    rename_i w st
+    have hle : ((st.sf != st.of) || st.zf) = decide (((bmin + k + 1 : Nat) : Int) ≤ bmax) := by
+      have := cond_le64 (BitVec.ofNat 64 (bmin + k + 1)) (BitVec.ofNat 64 bmax)
+      rw [toInt_ofNat64 hi1, toInt_ofNat64 hb63] at this
+      rw [← this]
+      simp (config := {zetaDelta := true}) only [st, w, h11, Nat.shiftRight_zero,
+        Track4.Fn.ofNat_toNat_bv, toInt_ofNat64 hi1, toInt_ofNat64 hb63]
+    clear_value st w
+    sym =>
+    kstep 1
+    tactic =>
+    by_cases hic : ((bmin + k + 1 : Nat) : Int) ≤ bmax
+    · simp only [hle, decide_eq_true hic, ↓reduceIte]
+      refine eventually_weaken _ _ _ _ ?_ (ih (k + 1) _ (by omega) (by omega) hm1 rfl
+        (by rw [show bmin + (k + 1) = bmin + k + 1 by omega, show bmax + 1 - (bmin + k + 1) = m by omega]) h11 hdi)
+      rintro st ⟨h1, h2, h3, h4, h5⟩
+      exact ⟨h1, h2, h3, h4, (show RegK [.rax, .rcx, .rsi] d _ by regk).trans h5⟩
+    · simp only [hle, decide_eq_false hic, Bool.false_eq_true, ↓reduceIte]
+      have hje : bmin + k + 1 = bmax + 1 := by omega
+      rw [hje] at hm1
+      exact .done _ ⟨rfl, hm1, rfl, rfl, by regk⟩
 
 end Track3.Refine.Nc
