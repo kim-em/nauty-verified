@@ -63,7 +63,7 @@ variable [WellFormedLayout t3Prog]
 /-- After one nonsingleton cell, at `.Ln_cell` (CT3): the model state `s1` and the new `prev`. -/
 def CellPostE (t : MachineData) (P : TP) (sp : Spl) (s1 : St) (prev : Nat) (nx : Int)
     (st : MachineState) : Prop :=
-  st.pc = tA kNCell ∧ ∃ fr', At t P s1 fr' st.data ∧ Loc s1 fr' ∧ MapN P sp s1.ws fr' st.data ∧
+  st.pc = aLmr ∧ ∃ fr', At t P s1 fr' st.data ∧ Loc s1 fr' ∧ MapN P sp s1.ws fr' st.data ∧
     st.data.regs.r8.toBitVec = BitVec.ofInt 64 nx ∧
     st.data.regs.r11.toBitVec = BitVec.ofNat 64 prev ∧ NcInv P s1 ∧ prev < P.n
 
@@ -81,8 +81,8 @@ theorem nc_mash_end (P : TP) (S : St) (fr : SF → Int) (d : MachineData) (cell1
     (hk : ∀ d' : MachineData, d'.rom = d.rom → d'.df = d.df → RegK [.r10, .r11] d d' →
       (d'.dmem =⋆ Body P { S with count := upd (upd S.count cell1 nx) (cell1 + 1) cell2 } fr) →
       d'.regs.r10.toBitVec = BitVec.ofInt 64 nx → d'.regs.r11.toBitVec = BitVec.ofNat 64 cell1 →
-      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 558⟩) :
-    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 419⟩ := by
+      Eventually (step1 t3Prog.toExecutable) Q ⟨d', tA 557⟩) :
+    Eventually (step1 t3Prog.toExecutable) Q ⟨d, tA 418⟩ := by
   have hk' := Wrap.mk hk
   clear hk
   have hc1 : cell1 < P.n := by omega

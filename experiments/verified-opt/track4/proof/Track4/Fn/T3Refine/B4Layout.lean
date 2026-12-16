@@ -44,7 +44,7 @@ theorem jmp_b2rb4 : @bA L78 4 + 1650 = @b4A L86 0 := by
 theorem jmp_b4zero : @b4A L86 122 + -7289 = @tA L54 kNZero := by
   rw [a86, a54]; letI := chunk086_layout; letI := chunk054_layout; decide +kernel
 
-theorem jmp_b4placed : @b4A L86 119 + -7030 = @tA L54 500 := by
+theorem jmp_b4placed : @b4A L86 119 + -7030 = @tA L54 499 := by
   rw [a86, a54]; letI := chunk086_layout; letI := chunk054_layout; decide +kernel
 
 end Track3.Refine

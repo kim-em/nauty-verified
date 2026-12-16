@@ -46,7 +46,7 @@ theorem b2_tail (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int)
     (hmp3 : fr3 .maxpos = (scR P s B bmin bmax cell1 cell2).maxpos) :
     Eventually (step1 t3Prog.toExecutable)
       (CellPostE t P sp (cellSE P (sS P s C B bmin bmax cell1 cell2) cell1 cell2 nx)
-        (rlRE P (sS P s C B bmin bmax cell1 cell2) cell1 cell2 nx).2 nx) ⟨d5, tA 500⟩ := by
+        (rlRE P (sS P s C B bmin bmax cell1 cell2) cell1 cell2 nx).2 nx) ⟨d5, tA 499⟩ := by
   have hn := hF.nlt
   have hnM := hF.nM
   obtain ⟨hSI0, hSI, hfc1, hmp1, hmp2, hRp, hwp, hInv, hprev⟩ :=

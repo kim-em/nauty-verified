@@ -118,7 +118,7 @@ theorem nc_countTail (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF →
 set_option maxHeartbeats 400000 in
 /-- `.Ln_fill` (iteration 13, DN-B2): `jmp t3_rb2` (directive 426; the target is `jmp_rb2`). -/
 theorem nc_fillJ (d : MachineData) :
-    Eventually (step1 t3Prog.toExecutable) (fun st => st.pc = tA 426 + 5211 ∧ st.data = d)
+    Eventually (step1 t3Prog.toExecutable) (fun st => st.pc = tA 425 + 5211 ∧ st.data = d)
       ⟨d, tA kNFill⟩ := by
   sym =>
   kstep 1
