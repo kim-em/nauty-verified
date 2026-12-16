@@ -37,7 +37,7 @@ theorem nc_cell_split (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF �
     (h10 : d.regs.r10.toBitVec = BitVec.ofNat 64 bmin)
     (h11 : d.regs.r11.toBitVec = BitVec.ofNat 64 bmax) (hdi : d.regs.rdi.toBitVec = P.pB) :
     Eventually (step1 t3Prog.toExecutable)
-      (CellPostE t P sp (cellSE P (sS P s C B bmin bmax cell1 cell2) cell1 cell2 nx)
+      (CellPostE t P sp (fr .mode) (cellSE P (sS P s C B bmin bmax cell1 cell2) cell1 cell2 nx)
         (rlRE P (sS P s C B bmin bmax cell1 cell2) cell1 cell2 nx).2 nx) ⟨d, tA kNGroups⟩ := by
   have hn := hF.nlt
   have hnM := hF.nM
@@ -103,7 +103,7 @@ theorem nc_cell_split (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF �
   have hmode : fr3 .mode = ncFr fr cell1 nx .mode := by
     rw [hK3 .mode (by simp)]; simp [setF]
   refine .done _ ⟨rfl, fr3, ⟨k9.v .rsp (by simp) ha.rsp, ?_, ?_, hm9, hfix3⟩,
-    ⟨hG3.lc, hG3.hint, hG3.maxpos⟩, RegK.mapN k9 (by simp) (hN.ncFr hmode), h89, h119, hInv,
+    ⟨hG3.lc, hG3.hint, hG3.maxpos⟩, RegK.mapN k9 (by simp) (hN.ncFr hmode), hmode.trans (by simp [setF, ncFr]), h89, h119, hInv,
     hprev⟩
   · rw [hdf9, hdf8, hdf7, hdf6, hdf5, hdf4, hdf3, hdf1]; exact ha.df
   · rw [hro9, hro8, hro7, hro6, hro5, hro4, hro3, hro1]; exact ha.rom
