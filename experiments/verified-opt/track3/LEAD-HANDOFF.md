@@ -5,6 +5,16 @@ check running at handoff). Worktree `/local/home/kmorrsn/nauty-verified.worktree
 branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF.md` and
 `lead/iter2-design.md` first. The coordinator owns `VERIFIED-OPTIMIZATION-PLAN.md`.
 
+## 000000000000000. Standing warnings and parked work (fifteenth lead, a340a8706e8de416d)
+
+- **WARNING (t3_nvw caller invariant, it15):** t3_nvw alone would misprint x = 0 when outlen <= 65504 (bsr of 0 leaves rcx unchanged). This is unreachable: t3_nv_write prints 0 <= x <= 9999 itself whenever L <= 65528, and t3_nvw hands outlen > 65504 to the old routine. The proof carries it as the internal hypothesis not (0 <= x <= 9999 and L <= 65528) on w_body's Old branch. Any change to t3_nv_write's thresholds or to t3_nvw's 65504 cutoff must revisit this; the proof will force it. Main lists it in the write-up as a proof-found latent defect (unreachable), next to bugs #1-4.
+- **Sparse s10 PARKED (main, 2026-12-16).** S10 (l12/s10/REPORT.txt, REPORT-tc2hl.txt, HANDOFF.txt):
+  - TC2+HL (t3/s10 f410a650) has an exact instruction geomean of at most 1.0127, so it cannot reach 1.02. Rejected.
+  - RF (t3s_rf = generated copy of refine_sg from .L855 in F, plus HL+TC2 and the first-q loops; t3/s10 e1f1865b): one pre-committed load-gated shot, 4 rounds at +0 vs 49933eab (l15/rf). rf5 b772724f: cycles 1.0147/1.0065, instructions 1.0513/1.0264. rf4 4987b187: cycles 1.0116/1.0044. Load 48 -> 47. Both FAIL the 1.02 criterion.
+  - Proof cost would be 3000+ lines (44 decoder merges need trampolines; F has 67 bytes left).
+  - Do not spend more on s10 without a new idea.
+- **Lake cache:** ~/.zshenv exports LAKE_ARTIFACT_CACHE/LAKE_CACHE_DIR. A cached ct (check_trust_s9-cachefail.log) built "successfully" and then failed on a missing Dense/Basic.olean. Use ~/track3-scratch/l15/ct.sh, which unsets both variables, for every clean check.
+
 ## 00000000000000. State (fourteenth lead, a76cb4463d93bd84a)
 
 - **Dense it13 MERGED:** opt/track3 066cbd47 = merge of t3/i13 b31c15dc (ELF 6639844e). check_trust_d13 (`logs/check_trust_d13.log`): 140401-140409 axioms, 140410 "42999 constants", 140411-140413 6639844e x3, 140415 EXIT 0, 0 sorryAx. Re-gate (clean build) vs fa61e9f9 r6 cycles 1.0420/1.0427 (`l14/rg13`). E6 a/b/c (+ directive-flip variants) fail as required (`l12/e6/E6-LOG.txt`).
