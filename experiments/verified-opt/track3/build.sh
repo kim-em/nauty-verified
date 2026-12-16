@@ -5,6 +5,9 @@
 #
 # Usage: experiments/verified-opt/track3/build.sh [OUT_DIR]
 #   (default OUT_DIR: .lake/verified-opt/track3)
+# Track 4's ELFs (the layout reference) are read from $TRACK4_ELF_DIR (default
+# .lake/verified-opt/track4, written by track 4's build); the build fails if either is missing or
+# does not match track 4's receipt.json.
 # Writes OUT_DIR/{dense,sparse}, OUT_DIR/build.json and OUT_DIR/layout-{dense,sparse}.txt (the byte
 # ranges that differ from track 4's ELFs, by virtual address; layout.txt is the dense one).
 # Nothing here is trusted: the theorems are about the bytes this produces.
@@ -14,6 +17,14 @@ root=$(cd "$here/../../.." && pwd)
 out=${1:-$root/.lake/verified-opt/track3}
 mkdir -p "$out/obj"; out=$(cd "$out" && pwd)
 asm=$here/asm
+t4=${TRACK4_ELF_DIR:-$root/.lake/verified-opt/track4}
+for n in dense sparse; do
+  [ -f "$t4/$n" ] || { echo "build.sh: track 4's $n ELF not found at $t4/$n (set TRACK4_ELF_DIR)" >&2; exit 1; }
+  want=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["elf_sha256"][sys.argv[2]])' \
+    "$root/experiments/verified-opt/track4/receipt.json" "$n")
+  got=$(sha256sum "$t4/$n" | cut -d' ' -f1)
+  [ "$got" = "$want" ] || { echo "build.sh: $t4/$n has sha256 $got, track 4's receipt says $want" >&2; exit 1; }
+done
 LINK0=(-static -nostdlib -no-pie -Wl,--build-id=none -Wl,-z,noexecstack)
 declare -A cmdlog
 # build_elf NAME RODATA DATA ROEND ASFLAGS UNIT...: assemble the units (start.S with gcc -c, the
@@ -35,8 +46,7 @@ build_elf() {
     { read -r a n; echo $((0x$a + 0x$n)); })
   sed "s/PADSIZE/$((roend - ehend))/" "$asm/pad.ld.in" > "$o/pad.ld"
   run gcc "${LINK[@]}" -Wl,-T,pad.ld -o ../../$name "${units[@]/%/.o}"
-  python3 -I "$here/tools/layout_check.py" "$root/.lake/verified-opt/track4/$name" "$out/$name" \
-    > "$out/layout-$name.txt" || true
+  python3 -I "$here/tools/layout_check.py" "$t4/$name" "$out/$name" > "$out/layout-$name.txt"
   cmdlog[$name]=$(printf '%s\n' "${cmds[@]}")
 }
 # Dense. Link order is track 4's; schreier.o and naurng.o keep only their data (their code is
