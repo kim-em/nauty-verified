@@ -1,13 +1,16 @@
 import Track4.Fn.T3NvWrite.Body
+import Track4.Fn.T3Nvw.Image
 
 /-!
 # `t3_nv_write` meets `nv_write`'s contract at 0x40a7c0
 
 `chunk064` of the iteration-10 dense image is `nwProg` (`chunk064_eq`), which is
 `nwProgK (-6553599) 983055 (-2559)` (`nwProg_eq`). The body (`w_body`) either returns with the
-digits of `0 ≤ x ≤ 9999` and `'\n'` appended to `outbuf` (`Done`), or
-tail-jumps to the old `nv_write` at `denseNvWrite = 0x4013c0` with the entry state up to
-scratch registers (`Old`), where `Track4.Fn.dense_nv_write_spec` gives the post.
+digits of `0 ≤ x ≤ 9999` and `'\n'` appended to `outbuf` (`Done`), or tail-jumps to `t3_nvw` at
+0x40b700 with the entry state up to scratch registers (`Old`, never with `0 ≤ x ≤ 9999` and
+`outlen ≤ 65528`). `t3_nvw` (`Track3.Nvw.nvw_image`) returns with `decimal x ++ [10]` appended
+(`VDone`) or, when `outlen > 65504`, tail-jumps to the old `nv_write` at
+`denseNvWrite = 0x4013c0`, where `Track4.Fn.dense_nv_write_spec` gives the post.
 -/
 
 namespace Track3.NvWrite
@@ -23,22 +26,16 @@ theorem chunk064_eq : chunk064 = nwProg := by decide
 theorem nw_entry : (letI := chunk064_layout; chunk064.toExecutable.addrOf 0) = Int64.ofInt 0x40a7c0 := by
   letI := chunk064_layout; decide
 
-theorem nw_old : (letI := chunk064_layout; chunk064.toExecutable.addrOf 36 + 3728) = denseNvWrite := by
-  have h1 : (letI := chunk064_layout; chunk064.toExecutable.addrOf 36 + 3728) = Int64.ofInt 0x4013c0 := by
-    letI := chunk064_layout; decide +kernel
-  have h2 : denseNvWrite = Int64.ofInt 0x4013c0 := by
-    unfold denseNvWrite
-    rw [show denseProg.toExecutable.addrOf 258 = denseProg.toExecutable.addrOf (258 + 0) from rfl,
-      ← chunk002_addrOf' 0 (by decide)]
-    letI := chunk002_layout; decide
-  rw [h1, h2]
+theorem nw_old : (letI := chunk064_layout; chunk064.toExecutable.addrOf 36 + 3728) = Int64.ofInt 0x40b700 := by
+  letI := chunk064_layout; decide +kernel
 
 theorem body_of_eq : ∀ (q : Program), q = nwProg → ∀ [WellFormedLayout q] (s : MachineData) (x : Int)
     (L : Nat) (buf : List UInt8) (ra : Int64) (G : Mem 64 → Prop),
     L ≤ 65536 → buf.length = 65536 → s.regs.rdi.toBitVec = BitVec.ofInt 64 x → -2 ^ 63 ≤ x → x < 2 ^ 63 →
     (s.dmem =⋆ cell 8 outlenA L ⋆ (Eq (buf.At outbufA) ⋆ (RetCell ra s.regs.rsp.toBitVec ⋆ G))) →
     Eventually (step1 q.toExecutable)
-      (fun st => Done s x L buf ra G st ∨ Old s (q.toExecutable.addrOf 36 + 3728) st)
+      (fun st => Done s x L buf ra G st ∨
+        (¬(0 ≤ x ∧ x ≤ 9999 ∧ L ≤ 65528) ∧ Old s (q.toExecutable.addrOf 36 + 3728) st))
       ⟨s, q.toExecutable.addrOf 0⟩ := by
   intro q hq
   subst hq
@@ -51,12 +48,56 @@ theorem nw_image (s : MachineData) (x : Int) (L : Nat) (buf : List UInt8) (ra : 
     (G : Mem 64 → Prop) (hL : L ≤ 65536) (hb : buf.length = 65536)
     (hrdi : s.regs.rdi.toBitVec = BitVec.ofInt 64 x) (hx1 : -2 ^ 63 ≤ x) (hx2 : x < 2 ^ 63)
     (hm : s.dmem =⋆ cell 8 outlenA L ⋆ (Eq (buf.At outbufA) ⋆ (RetCell ra s.regs.rsp.toBitVec ⋆ G))) :
-    Eventually (step1 denseImage.exe) (fun st => Done s x L buf ra G st ∨ Old s denseNvWrite st)
+    Eventually (step1 denseImage.exe) (fun st => Done s x L buf ra G st ∨
+      (¬(0 ≤ x ∧ x ≤ 9999 ∧ L ≤ 65528) ∧ Old s (Int64.ofInt 0x40b700) st))
       ⟨s, Int64.ofInt 0x40a7c0⟩ := by
   have h := @body_of_eq chunk064 chunk064_eq chunk064_layout s x L buf ra G hL hb hrdi hx1 hx2 hm
   rw [nw_entry, nw_old] at h
   rw [denseImage_exe]
   exact chunk064_eventually' h
+
+/-- The fallback edge's guard: `t3_nv_write` reaches `t3_nvw` only outside its own fast path, so
+never with `x = 0` and `outlen ≤ 65504` (`t3_nvw`'s precondition). -/
+theorem nw_fallback_pre (x : Int) (L : Nat) (h : ¬(0 ≤ x ∧ x ≤ 9999 ∧ L ≤ 65528)) :
+    x ≠ 0 ∨ 65504 < L := by
+  by_cases hx : x = 0
+  · right; subst hx; omega
+  · exact Or.inl hx
+
+theorem fx_trans {a b c : MachineData} (h1 : Fx a b) (h2 : Fx b c) : Fx a c :=
+  ⟨h2.rsp.trans h1.rsp, h2.rdi.trans h1.rdi, h2.df.trans h1.df, h2.dmem.trans h1.dmem,
+    h2.rom.trans h1.rom, saved_trans h1.saved h2.saved⟩
+
+theorem vdone_fx {s d : MachineData} {x : Int} {L : Nat} {buf : List UInt8} {ra : Int64}
+    {G : Mem 64 → Prop} {st : MachineState} (hf : Fx s d) (h : Track3.Nvw.VDone d x L buf ra G st) :
+    Track3.Nvw.VDone s x L buf ra G st := by
+  obtain ⟨h0, p1, p2, p3, p4, p5, ⟨B, b1, b2, b3⟩, p6⟩ := h
+  rw [hf.rsp] at p2 b3
+  rw [hf.dmem] at p6
+  exact ⟨h0, p1, p2, saved_trans hf.saved p3, p4.trans hf.df, p5.trans hf.rom, ⟨B, b1, b2, b3⟩, p6⟩
+
+/-- `t3_nv_write`, then `t3_nvw` on its fallback edge, from 0x40a7c0. -/
+theorem nw_image2 (s : MachineData) (x : Int) (L : Nat) (buf : List UInt8) (ra : Int64)
+    (G : Mem 64 → Prop) (hL : L ≤ 65536) (hb : buf.length = 65536)
+    (hrdi : s.regs.rdi.toBitVec = BitVec.ofInt 64 x) (hx1 : -2 ^ 63 ≤ x) (hx2 : x < 2 ^ 63)
+    (hm : s.dmem =⋆ cell 8 outlenA L ⋆ (Eq (buf.At outbufA) ⋆ (RetCell ra s.regs.rsp.toBitVec ⋆ G))) :
+    Eventually (step1 denseImage.exe) (fun st => Done s x L buf ra G st ∨
+      Track3.Nvw.VDone s x L buf ra G st ∨ Old s denseNvWrite st)
+      ⟨s, Int64.ofInt 0x40a7c0⟩ := by
+  refine _root_.eventually_trans _ _ _ _ (nw_image s x L buf ra G hL hb hrdi hx1 hx2 hm) fun st h => ?_
+  rcases h with h | ⟨hno, hpc, hfx⟩
+  · exact .done _ (Or.inl h)
+  · obtain ⟨d, pc⟩ := st
+    simp only at hpc hfx
+    subst hpc
+    have hm' : d.dmem =⋆ cell 8 outlenA L ⋆ (Eq (buf.At outbufA) ⋆ (RetCell ra d.regs.rsp.toBitVec ⋆ G)) := by
+      rw [hfx.dmem, hfx.rsp]; exact hm
+    refine _root_.eventually_weaken _ _ _ _ (fun st h => ?_)
+      (Track3.Nvw.nvw_image d x L buf ra G hL hb (by rw [hfx.rdi]; exact hrdi) hx1 hx2 hm'
+        (nw_fallback_pre x L hno))
+    rcases h with h | ⟨hpc', hfx'⟩
+    · exact Or.inr (Or.inl (vdone_fx hfx h))
+    · exact Or.inr (Or.inr ⟨hpc', fx_trans hfx hfx'⟩)
 
 /-- The new output: `decimal x ++ [10]` after the first `L` bytes. -/
 theorem nw_take (x : Int) (hx0 : 0 ≤ x) (hx9 : x ≤ 9999) (L : Nat) (hL : L ≤ 65528)
@@ -95,8 +136,9 @@ theorem t3_nv_write_spec (x : Int) (O : List UInt8) (R : Mem 64 → Prop) (ra : 
   have hlen' : len ≤ 65536 := hlen
   have h2' : t.dmem =⋆ cell 8 outlenA len ⋆ (Eq (buf.At outbufA) ⋆ (RetCell ra t.regs.rsp.toBitVec ⋆
       (Reserve 40 t.regs.rsp.toBitVec ⋆ R))) := by ecancel
-  refine Track4.lift (nw_image t x len buf ra _ hlen' hb hrdi hx1 hx2 h2') fun m hm => ?_
-  rcases hm with ⟨hx0, hx8, hle, hpc, hrsp, hsv, hdf', hrom', hmem, hsk⟩ | ⟨hpc, hfx⟩
+  refine Track4.lift (nw_image2 t x len buf ra _ hlen' hb hrdi hx1 hx2 h2') fun m hm => ?_
+  rcases hm with ⟨hx0, hx8, hle, hpc, hrsp, hsv, hdf', hrom', hmem, hsk⟩ |
+    ⟨hn, hpc, hrsp, hsv, hdf', hrom', ⟨B, hBl, hBt, hmem⟩, hsk⟩ | ⟨hpc, hfx⟩
   · obtain ⟨e1, e2, e3⟩ := nw_take x hx0 hx8 len hle buf hb
     have hmem' : m.data.dmem =⋆ cell 8 outlenA ↑(len + nd x + 1) ⋆
         Eq ((buf2 buf len (aw x)).At outbufA) ⋆
@@ -104,6 +146,17 @@ theorem t3_nv_write_spec (x : Int) (O : List UInt8) (R : Mem 64 → Prop) (ra : 
     have q1 := OutState.intro (out := os.out) (O := O ++ decimal x ++ [10]) (len + nd x + 1)
       (buf2 buf len (aw x)) e2 (by simp only [bufCap]; omega) hfd
       (by rw [e1, ← hO, List.append_assoc, List.append_assoc]) hmem'
+    have q2 := Owned.intro (nvw_swap q1) (Int.toBytes_length _ _)
+    refine .done _ ⟨rfl, hpc, rfl, ⟨hrsp, by rw [hdf', hdf], hsv, ?_⟩, hrom', hsk⟩
+    show m.data.dmem =⋆ Owned 8 t.regs.rsp.toBitVec ⋆ (Reserve 40 t.regs.rsp.toBitVec ⋆
+      (OutState os.out (O ++ decimal x ++ [10]) ⋆ R))
+    ecancel
+  · have hmem' : m.data.dmem =⋆ cell 8 outlenA ↑(len + (decimal x).length + 1) ⋆
+        Eq (B.At outbufA) ⋆
+        (RetCell ra t.regs.rsp.toBitVec ⋆ (Reserve 40 t.regs.rsp.toBitVec ⋆ R)) := by ecancel
+    have q1 := OutState.intro (out := os.out) (O := O ++ decimal x ++ [10]) (len + (decimal x).length + 1)
+      B hBl (by simp only [bufCap]; omega) hfd
+      (by rw [hBt, ← hO, List.append_assoc, List.append_assoc]) hmem'
     have q2 := Owned.intro (nvw_swap q1) (Int.toBytes_length _ _)
     refine .done _ ⟨rfl, hpc, rfl, ⟨hrsp, by rw [hdf', hdf], hsv, ?_⟩, hrom', hsk⟩
     show m.data.dmem =⋆ Owned 8 t.regs.rsp.toBitVec ⋆ (Reserve 40 t.regs.rsp.toBitVec ⋆
