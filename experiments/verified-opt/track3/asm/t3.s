@@ -886,8 +886,7 @@ t3_targetcell:
 	xorl	%eax, %eax		/* i */
 	xorl	%ebp, %ebp		/* nnt */
 .Ltc_S:					/* loop head */
-	cmpq	%r9, %rax
-	jge	.Ltc_S_done
+	jmp	t3_tcs			/* D15-TS: was cmpq %r9,%rax; jge .Ltc_S_done (5 bytes); the old S loop is dead */
 	cmpl	%ecx, (%r13,%rax,4)
 	jle	.Ltc_S_next
 	movl	%eax, (%r14,%rbp,4)	/* workperm[nnt] = i */
@@ -3054,6 +3053,65 @@ t3_rb4:
 	jmp	.Ln_zero
 	.size t3_rb4, .-t3_rb4
 
+
+	.globl t3_pad17
+	.type t3_pad17,@function
+t3_pad17:
+	.nops (0x40 - ((0x4098c0 + (. - t3_refine)) & 0x3f)) & 0x3f, 11
+	.size t3_pad17, .-t3_pad17
+
+/* t3_tcs (D15-TS): t3_targetcell's S loop, out of line, singletons four ptn entries per pass.
+   Entered by .Ltc_S's `jmp` with rax = i = 0, rbp = nnt = 0, r9 = n, r13 = ptn, ecx = level,
+   r14 = workperm. S: while (i < n) { if (ptn[i] > level) { workperm[nnt++] = i;
+   while (ptn[i] > level) ++i; } ++i; }. Here: while i + 4 <= n and ptn[i .. i+4) <= level,
+   i += 4; else one test at a time while i < n. At a cell start i: workperm[nnt++] = i, then
+   ++i while ptn[i] > level (the old .Ltc_Sscan without its first, repeated test: the same i at
+   its end, a ptn entry <= level, which the old loop also relies on), then ++i. Leaves by
+   `jmp .Ltc_S_done` with i >= n and the same nnt and workperm[0 .. nnt) as the old loop.
+   Clobbers rdx (dead: .Ltc_S_done .. .Ltc_R write it before reading). Indices < n < 2^31,
+   signed compares as the old loop. */
+	.globl t3_tcs
+	.type t3_tcs,@function
+t3_tcs:
+.Ls_4:					/* loop head: i */
+	leaq	4(%rax), %rdx
+	cmpq	%r9, %rdx
+	jg	.Ls_1			/* fewer than four entries left */
+	cmpl	%ecx, (%r13,%rax,4)
+	jg	.Ls_n0
+	cmpl	%ecx, 4(%r13,%rax,4)
+	jg	.Ls_n1
+	cmpl	%ecx, 8(%r13,%rax,4)
+	jg	.Ls_n2
+	cmpl	%ecx, 12(%r13,%rax,4)
+	jg	.Ls_n3
+	movq	%rdx, %rax		/* i += 4; the bound is re-checked at .Ls_4 */
+	jmp	.Ls_4
+.Ls_n3:
+	incq	%rax
+.Ls_n2:
+	incq	%rax
+.Ls_n1:
+	incq	%rax
+.Ls_n0:					/* ptn[i] > level: a cell starts at i */
+	movl	%eax, (%r14,%rbp,4)	/* workperm[nnt] = i */
+	incq	%rbp
+.Ls_scan:				/* loop head: while (ptn[i] > level) ++i */
+	incq	%rax
+	cmpl	%ecx, (%r13,%rax,4)
+	jg	.Ls_scan
+	incq	%rax			/* ++i */
+	jmp	.Ls_4
+.Ls_1:					/* loop head: i */
+	cmpq	%r9, %rax
+	jge	.Ls_done
+	cmpl	%ecx, (%r13,%rax,4)
+	jg	.Ls_n0
+	incq	%rax
+	jmp	.Ls_1
+.Ls_done:
+	jmp	.Ltc_S_done
+	.size t3_tcs, .-t3_tcs
 
 	/* filler up to the end of track 4's code segment; its own symbol makes it its own chunk
 	   in gen_dense.py, so that t3_refine's chunk holds only t3_refine */
