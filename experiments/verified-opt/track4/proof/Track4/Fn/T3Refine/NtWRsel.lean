@@ -53,7 +53,8 @@ theorem rsel_p (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (wlo wn v1 
     (hv1 : v1 / 64 < P.M) (hv2 : v2 / 64 < P.M) (hM : P.M < 33554432) (d : MachineData)
     (h : PairJ t P s fr v1 v2 d) :
     Eventually (step1 t3rselProg.toExecutable)
-      (fun st => (st.pc = sA 3 + 4918 ∨ st.pc = sA 8 + 4125) ∧ ∃ fr', NtWB t P s fr' st.data ∧
+      (fun st => ((v1 / 64 ≠ v2 / 64 ∧ st.pc = sA 3 + 4918) ∨ (v1 / 64 = v2 / 64 ∧ st.pc = sA 8 + 4125)) ∧
+        ∃ fr', NtWB t P s fr' st.data ∧
         ModeRegs P ⟨wlo, wn, true, v1, v2⟩ s.ws fr' st.data)
       ⟨d, sA 0⟩ := by
   sym =>
@@ -101,7 +102,7 @@ theorem rsel_p (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (wlo wn v1 
     sym =>
     kstep 1
     tactic =>
-    refine .done _ ⟨Or.inr rfl, setF fr .mode 2,
+    refine .done _ ⟨Or.inr ⟨he, rfl⟩, setF fr .mode 2,
       ⟨⟨h.b.ha.rsp, h.b.ha.df, h.b.ha.rom, hm, h.b.ha.fix.set .mode rfl 2⟩,
         ⟨h.b.loc.lc, h.b.loc.hint, h.b.loc.maxpos⟩, h.b.r12, h.b.r14⟩, ?_⟩
     rw [ModeRegs, if_pos rfl, if_pos he]
@@ -118,7 +119,7 @@ theorem rsel_p (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (wlo wn v1 
     sym =>
     kstep 1
     tactic =>
-    refine .done _ ⟨Or.inl rfl, fr, h.b.congr rfl rfl rfl rfl rfl rfl, ?_⟩
+    refine .done _ ⟨Or.inl ⟨he, rfl⟩, fr, h.b.congr rfl rfl rfl rfl rfl rfl, ?_⟩
     rw [ModeRegs, if_pos rfl, if_neg he]
     exact ⟨h.mode, h.rbx, h.r13, h.r15, h.rbp⟩
 
