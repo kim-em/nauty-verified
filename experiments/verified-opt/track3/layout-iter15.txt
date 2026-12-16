@@ -1,0 +1,62 @@
+segment 0x400000..0x4001f8 flags 4: 3 differing ranges in 0x400028..0x40003f
+   0x400028..0x40002a (2 bytes)
+   0x40003c..0x40003d (1 bytes)
+   0x40003e..0x40003f (1 bytes)
+segment 0x401000..0x40ce15 flags 5: 420 differing ranges in 0x401012..0x40ce15
+   0x401012..0x401014 (2 bytes)
+   0x4010d1..0x4010d3 (2 bytes)
+   0x4010f5..0x4010f7 (2 bytes)
+   0x401159..0x40115b (2 bytes)
+   0x401164..0x401166 (2 bytes)
+   0x4012b1..0x4012b2 (1 bytes)
+   0x4012c9..0x4012ca (1 bytes)
+   0x4012d8..0x4012d9 (1 bytes)
+segment 0x40d000..0x40f168 flags 4: 85 differing ranges in 0x40dda0..0x40f161
+   0x40dda0..0x40dda3 (3 bytes)
+   0x40dda8..0x40ddab (3 bytes)
+   0x40ddb0..0x40ddb3 (3 bytes)
+   0x40ddb8..0x40ddbb (3 bytes)
+   0x40ddc0..0x40ddc3 (3 bytes)
+   0x40ddc8..0x40ddcb (3 bytes)
+   0x40ed28..0x40ed29 (1 bytes)
+   0x40ed2c..0x40ed2e (2 bytes)
+segment 0x410000..0x430480 flags 6: 4 differing ranges in 0x410080..0x4100b2
+   0x410080..0x410082 (2 bytes)
+   0x410098..0x41009a (2 bytes)
+   0x4100a8..0x4100aa (2 bytes)
+   0x4100b0..0x4100b2 (2 bytes)
+new segment 0x400000..0x4001f8 flags 4
+new segment 0x401000..0x40ce15 flags 5
+new segment 0x40d000..0x40f168 flags 4
+new segment 0x410000..0x430480 flags 6
+
+## it15 vs it14 (46259eae), layout_check.py: only bytes inside F = 0x4098c0..0x40ce15 differ (471 ranges in 0x409979..0x40ce14), plus the ELF header byte 0x400029 (e_shoff high byte; the symtab grew)
+segment 0x400000..0x4001f8 flags 4: 1 differing ranges in 0x400029..0x40002a
+   0x400029..0x40002a (1 bytes)
+segment 0x401000..0x40ce15 flags 5: 471 differing ranges in 0x409979..0x40ce14
+   0x409979..0x40997e (5 bytes)
+   0x40a20f..0x40a214 (5 bytes)
+   0x40a86c..0x40a870 (4 bytes)
+   0x40b349..0x40b351 (8 bytes)
+   0x40b6fe..0x40b70d (15 bytes)
+   0x40b70e..0x40b714 (6 bytes)
+   0x40b715..0x40b761 (76 bytes)
+   0x40b762..0x40b799 (55 bytes)
+segment 0x40d000..0x40f168 flags 4: 0 differing ranges
+segment 0x410000..0x430480 flags 6: 0 differing ranges
+new segment 0x400000..0x4001f8 flags 4
+new segment 0x401000..0x40ce15 flags 5
+new segment 0x40d000..0x40f168 flags 4
+new segment 0x410000..0x430480 flags 6
+
+## it15 vs it14, the changed bytes inside existing F routines (everything else in F up to 0x40b6fd is identical; t3_refine..t3_iaex keep their addresses)
+ 0x409979 t3_refine .Linit      48 39 e8 7d 39 (cmpq %rbp,%rax; jge .Linit_done) -> e9 c2 1f 00 00 (jmp t3_ini 0x40b940)
+ 0x40a20f t3_targetcell .Ltc_S  4c 39 c8 7d 1f (cmpq %r9,%rax; jge .Ltc_S_done) -> e9 6c 19 00 00 (jmp t3_tcs 0x40bb80)
+ 0x40a86c t3_nv_write .Lw_old   rel32 50 6b ff ff (-> 0x4013c0 old nv_write) -> 90 0e 00 00 (-> t3_nvw 0x40b700)
+ 0x40b349 t3_rb2 fallback       4c 89 d0 e9 97 eb ff ff (movq %r10,%rax; jmp .Ln_zero) -> e9 72 06 00 00 90 66 90 (jmp t3_rb4 0x40b9c0; 3-byte nop)
+New (in t3_free's old space, each after its own .nops pad): t3_pad15+t3_nvw 0x40b700, t3_pad16+t3_ini 0x40b940,
+ t3_pad13+t3_rb4 0x40b9c0 (DQ-B4 from 283121de, unchanged), t3_pad17+t3_tcs 0x40bb80; t3_free now 0x40bbdf.
+Dead code left in place: t3_refine's old .Linit_s loop, t3_targetcell's old .Ltc_S body.
+
+## Reproduced by build.sh
+`TRACK4_ELF_DIR=<opt-track3>/.lake/verified-opt/track4 build.sh OUT` on this commit's sources gives dense d34f7a0f and sparse 49933eab. OUT/layout-dense.txt is line-for-line identical to the first section above.
