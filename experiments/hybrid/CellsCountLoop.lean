@@ -8,9 +8,11 @@ three phases over the cell `[cell1, cell2]`:
 
 * the first member: its count is stored and becomes `bmin`;
 * the equality loop: each count is stored and compared with `bmin`; if every count equals
-  it, the loop leaves to the no-split path (`.Lsame`, `.Lsame0` or `.LsameR`);
-* at the first count unlike `bmin`, `bmax = bmin` and the old min/max loop takes over from
-  its min/max update (`cmovl`/`cmovg`), and leaves to the split path (`.Lsplit0`).
+  it, the loop falls through to the mode's no-split tail (at `pcJ`, `CellsOuter`'s `blk_tf_*`);
+* at the first count unlike `bmin`, the mode parks its `next` (and `cell1`) in `xmm14`
+  (`xmm7`) for the split path, `bmax = bmin`, and the old min/max loop takes over from its
+  min/max update (`cmovl`/`cmovg`), and leaves to the split path (`.Lsplit0`). The vector
+  registers are `z` up to that point and `z'` after it.
 
 `loop_first` proves this once, for instruction indices and blocks given as hypotheses
 (the modes instantiate them with their own blocks). The count computation of a member is
@@ -43,6 +45,10 @@ theorem At.seq {pc K : Nat} {s : MachineData} {r : Reg64s} {z : RegZmms} {m : Da
   subst hpc
   exact h2 d hr hz hm hdf
 
+/-- No step: the state at `pc` itself. -/
+theorem At.here (pc : Nat) (s : MachineData) : At pc s (Post pc s.regs s.zmms s.dmem s.df) :=
+  Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
+
 /-- A count computation from `pcS` to `pcE` for the members `i ≤ cell2`: `rdx` and `rax` are
     scratch, `rcx` and `rdi` change as `K` allows, the rest of `r1`, `rbp`, `rsi`, `r8`, the
     vector registers, the flag `df` and memory are kept, and `rax` ends as the count. -/
@@ -74,7 +80,7 @@ def SplitCont (E : Ctx) (st : St) (cell2 : Nat) (r1 : Reg64s) (z : RegZmms) (df 
     d.regs = { r1 with
       rdx := b1, rcx := b2, rax := b3, rdi := b4, rbp := .ofBitVec (BitVec.ofNat 64 res.2.1),
       rsi := .ofBitVec (BitVec.ofNat 64 res.2.2), r8 := .ofBitVec (BitVec.ofNat 64 (cell2 + 1)) } →
-    d.zmms = z → d.df = df → E.Img { st with count := res.1 } d.dmem → At 321 d Q
+    d.zmms = z → d.df = df → E.Img { st with count := res.1 } d.dmem → At 363 d Q
 
 /-- The state the no-split path starts from: `rbp = bmin = bmax`, `rsi` as on entry. -/
 def SameCont (E : Ctx) (st : St) (cell2 : Nat) (r1 : Reg64s) (z : RegZmms) (df : Bool)
@@ -87,14 +93,14 @@ def SameCont (E : Ctx) (st : St) (cell2 : Nat) (r1 : Reg64s) (z : RegZmms) (df :
     d.zmms = z → d.df = df → E.Img { st with count := res.1 } d.dmem → At pcSame d Q
 
 section
-variable {E : Ctx} {lc : Nat} (h : E.Ok lc) (st : St) (cell2 : Nat) (r1 : Reg64s) (z : RegZmms)
-  (df : Bool) (Q : MachineState → Prop) (K : UInt64 → UInt64 → Prop)
+variable {E : Ctx} {lc : Nat} (h : E.Ok lc) (st : St) (cell2 : Nat) (r1 : Reg64s) (z z' : RegZmms)
+  (df : Bool) (Q : MachineState → Prop) (K : UInt64 → UInt64 → Prop) (Y : UInt64)
   (hrbx : r1.rbx.toBitVec = E.count)
   (hr9 : r1.r9.toBitVec = BitVec.ofNat 64 cell2) (hcell2 : cell2 < E.P.n)
   (pcF pcFt pcE pcEt pcI pcJ pcSame pcD pcM pcC pcCt pcX : Nat)
   (hcF : CountBlk E st cell2 r1 z df K pcF pcFt)
   (hcE : CountBlk E st cell2 r1 z df K pcE pcEt)
-  (hcC : CountBlk E st cell2 r1 z df K pcC pcCt)
+  (hcC : CountBlk E st cell2 r1 z' df K pcC pcCt)
   (hft : ∀ (s : MachineData) (C : BitVec 64) (cn i : Nat), cn < 2 ^ 31 → i + 1 < 2 ^ 63 →
     s.regs.rax.toBitVec = BitVec.ofNat 64 cn → s.regs.rbx.toBitVec = C →
     s.regs.r8.toBitVec = BitVec.ofNat 64 i →
@@ -113,8 +119,11 @@ variable {E : Ctx} {lc : Nat} (h : E.Ok lc) (st : St) (cell2 : Nat) (r1 : Reg64s
     At pcI s (Post (if i + 1 ≤ j then pcE else pcJ) { s.regs with r8 := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
       s.zmms s.dmem s.df))
   (hjs : ∀ (s : MachineData), At pcJ s (Post pcSame s.regs s.zmms s.dmem s.df))
-  (hd : ∀ (s : MachineData) (lo : Nat), lo < 2 ^ 31 → s.regs.rbp.toBitVec = BitVec.ofNat 64 lo →
-    At pcD s (Post pcM { s.regs with rsi := .ofBitVec (BitVec.ofNat 64 lo) } s.zmms s.dmem s.df))
+  (hd : ∀ (s : MachineData) (lo i : Nat) (a1 a2 a3 a4 : UInt64), lo < 2 ^ 31 → K a2 a4 →
+    s.regs = { r1 with
+      rdx := a1, rcx := a2, rax := a3, rdi := a4, rbp := .ofBitVec (BitVec.ofNat 64 lo), rsi := Y,
+      r8 := .ofBitVec (BitVec.ofNat 64 i) } → s.zmms = z →
+    At pcD s (Post pcM { s.regs with rsi := .ofBitVec (BitVec.ofNat 64 lo) } z' s.dmem s.df))
   (hcs : ∀ (s : MachineData) (C : BitVec 64) (cn i : Nat), cn < 2 ^ 31 →
     s.regs.rax.toBitVec = BitVec.ofNat 64 cn → s.regs.rbx.toBitVec = C →
     s.regs.r8.toBitVec = BitVec.ofNat 64 i →
@@ -131,19 +140,19 @@ variable {E : Ctx} {lc : Nat} (h : E.Ok lc) (st : St) (cell2 : Nat) (r1 : Reg64s
           rbp := .ofBitVec (BitVec.ofNat 64 (min lo cn)), rsi := .ofBitVec (BitVec.ofNat 64 (max hi cn)),
           r8 := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
       s.zmms s.dmem s.df))
-  (hjx : ∀ (s : MachineData), At pcX s (Post 321 s.regs s.zmms s.dmem s.df))
+  (hjx : ∀ (s : MachineData), At pcX s (Post 363 s.regs s.zmms s.dmem s.df))
 
 include h hrbx hr9 hcell2 hm hjx in
 /-- The min/max update at `pcM` for member `i` (its count in `rax` and in memory), then the rest
     of the min/max loop, given that loop from `pcC` for the same `k`. -/
-theorem cm_step (res : (Nat → Int) × Nat × Nat) (cont : SplitCont E st cell2 r1 z df Q K res) (k : Nat)
+theorem cm_step (res : (Nat → Int) × Nat × Nat) (cont : SplitCont E st cell2 r1 z' df Q K res) (k : Nat)
     (hC : ∀ (i : Nat) (cnt : Nat → Int) (mn mx : Nat) (d : MachineData) (a1 a2 a3 a4 : UInt64),
       i + k = cell2 + 1 → 0 < k → mn ≤ 64 * E.P.wn → mx ≤ 64 * E.P.wn → K a2 a4 →
       members E.P st.lab k i cnt mn mx = res →
       d.regs = { r1 with
         rdx := a1, rcx := a2, rax := a3, rdi := a4, rbp := .ofBitVec (BitVec.ofNat 64 mn),
         rsi := .ofBitVec (BitVec.ofNat 64 mx), r8 := .ofBitVec (BitVec.ofNat 64 i) } →
-      d.zmms = z → d.df = df → E.Img { st with count := cnt } d.dmem → At pcC d Q) :
+      d.zmms = z' → d.df = df → E.Img { st with count := cnt } d.dmem → At pcC d Q) :
     ∀ (i : Nat) (cnt : Nat → Int) (mn mx : Nat) (d : MachineData) (a1 a2 a4 : UInt64),
       i + 1 + k = cell2 + 1 → mn ≤ 64 * E.P.wn → mx ≤ 64 * E.P.wn → K a2 a4 →
       members E.P st.lab k (i + 1) cnt (min mn (rowCount E.P (st.lab i).toNat))
@@ -152,7 +161,7 @@ theorem cm_step (res : (Nat → Int) × Nat × Nat) (cont : SplitCont E st cell2
         rdx := a1, rcx := a2, rax := .ofBitVec (BitVec.ofNat 64 (rowCount E.P (st.lab i).toNat)), rdi := a4,
         rbp := .ofBitVec (BitVec.ofNat 64 mn), rsi := .ofBitVec (BitVec.ofNat 64 mx),
         r8 := .ofBitVec (BitVec.ofNat 64 i) } →
-      d.zmms = z → d.df = df → E.Img { st with count := cnt } d.dmem → At pcM d Q := by
+      d.zmms = z' → d.df = df → E.Img { st with count := cnt } d.dmem → At pcM d Q := by
   have hwn : 64 * E.P.wn < 2 ^ 31 := by have := h.window; have := h.m_lt; omega
   have hn31 := h.n_lt
   intro i cnt mn mx d a1 a2 a4 hk hmn hmx hK hres hd' hz hdf himg
@@ -178,14 +187,14 @@ theorem cm_step (res : (Nat → Int) × Nat × Nat) (cont : SplitCont E st cell2
 
 include h hrbx hr9 hcell2 hcC hcs hm hjx in
 /-- The min/max loop from `pcC`, with `k` members left. -/
-theorem loop_cm (res : (Nat → Int) × Nat × Nat) (cont : SplitCont E st cell2 r1 z df Q K res) :
+theorem loop_cm (res : (Nat → Int) × Nat × Nat) (cont : SplitCont E st cell2 r1 z' df Q K res) :
     ∀ (k i : Nat) (cnt : Nat → Int) (mn mx : Nat) (d : MachineData) (a1 a2 a3 a4 : UInt64),
       i + k = cell2 + 1 → 0 < k → mn ≤ 64 * E.P.wn → mx ≤ 64 * E.P.wn → K a2 a4 →
       members E.P st.lab k i cnt mn mx = res →
       d.regs = { r1 with
         rdx := a1, rcx := a2, rax := a3, rdi := a4, rbp := .ofBitVec (BitVec.ofNat 64 mn),
         rsi := .ofBitVec (BitVec.ofNat 64 mx), r8 := .ofBitVec (BitVec.ofNat 64 i) } →
-      d.zmms = z → d.df = df → E.Img { st with count := cnt } d.dmem → At pcC d Q := by
+      d.zmms = z' → d.df = df → E.Img { st with count := cnt } d.dmem → At pcC d Q := by
   have hwn : 64 * E.P.wn < 2 ^ 31 := by have := h.window; have := h.m_lt; omega
   have hn31 := h.n_lt
   intro k
@@ -207,15 +216,15 @@ theorem loop_cm (res : (Nat → Int) × Nat × Nat) (cont : SplitCont E st cell2
       rw [BitVec.ofInt_natCast] at this
       rw [hm2, hm1]
       exact this
-    exact cm_step h st cell2 r1 z df Q K hrbx hr9 hcell2 pcM pcC pcX hm hjx res cont k
+    exact cm_step h st cell2 r1 z' df Q K hrbx hr9 hcell2 pcM pcC pcX hm hjx res cont k
       (fun i' cnt' mn' mx' d' a1' a2' a3' a4' hk' hk0 => ih i' cnt' mn' mx' d' a1' a2' a3' a4' hk' hk0)
       i _ mn mx d2 b1 b2 b4 (by omega) hmn hmx hK1 hres (by rw [hr2, hr1]) (by rw [hz2, hz1])
       (by rw [hdf2, hdf1]) himg2
 
 include h hrbx hr9 hcell2 hcE het hei hjs hd hcC hcs hm hjx in
 /-- The equality loop from `pcE`: every count so far is `b`, `k` members left. -/
-theorem loop_eq (res : (Nat → Int) × Nat × Nat) (Y : UInt64)
-    (contS : SameCont E st cell2 r1 z df Q K pcSame res Y) (contX : res.2.1 ≠ res.2.2 → SplitCont E st cell2 r1 z df Q K res) :
+theorem loop_eq (res : (Nat → Int) × Nat × Nat)
+    (contS : SameCont E st cell2 r1 z df Q K pcSame res Y) (contX : res.2.1 ≠ res.2.2 → SplitCont E st cell2 r1 z' df Q K res) :
     ∀ (k i : Nat) (cnt : Nat → Int) (b : Nat) (d : MachineData) (a1 a2 a3 a4 : UInt64),
       i + k = cell2 + 1 → 0 < k → b ≤ 64 * E.P.wn → K a2 a4 →
       members E.P st.lab k i cnt b b = res →
@@ -274,20 +283,21 @@ theorem loop_eq (res : (Nat → Int) × Nat × Nat) (Y : UInt64)
           (min b (rowCount E.P (st.lab i).toNat)) (max b (rowCount E.P (st.lab i).toNat))
         rw [hres'] at this
         omega
-      refine At.seq (hd d2 b (by omega) (by rw [hr2, hr1])) ?_
+      refine At.seq (hd d2 b i b1 b2 (.ofBitVec (BitVec.ofNat 64 (rowCount E.P (st.lab i).toNat))) b4 (by omega) hK1
+        (by rw [hr2, hr1]) (by rw [hz2, hz1])) ?_
       intro d3 hr3 hz3 hm3 hdf3
-      exact cm_step h st cell2 r1 z df Q K hrbx hr9 hcell2 pcM pcC pcX hm hjx res (contX hne) k
+      exact cm_step h st cell2 r1 z' df Q K hrbx hr9 hcell2 pcM pcC pcX hm hjx res (contX hne) k
         (fun i' cnt' mn' mx' d' a1' a2' a3' a4' hk' hk0 hmn' hmx' hK' hres'' hd'' hz'' hdf'' himg'' =>
-          loop_cm h st cell2 r1 z df Q K hrbx hr9 hcell2 pcM pcC pcCt pcX hcC hcs hm hjx res (contX hne) k
+          loop_cm h st cell2 r1 z' df Q K hrbx hr9 hcell2 pcM pcC pcCt pcX hcC hcs hm hjx res (contX hne) k
             i' cnt' mn' mx' d' a1' a2' a3' a4' hk' hk0 hmn' hmx' hK' hres'' hd'' hz'' hdf'' himg'')
-        i _ b b d3 b1 b2 b4 (by omega) hb hb hK1 hres' (by rw [hr3, hr2, hr1]) (by rw [hz3, hz2, hz1])
+        i _ b b d3 b1 b2 b4 (by omega) hb hb hK1 hres' (by rw [hr3, hr2, hr1]) hz3
         (by rw [hdf3, hdf2, hdf1]) (by rw [hm3]; exact himg2)
 
 include h hrbx hr9 hcell2 hcF hft hcE het hei hjs hd hcC hcs hm hjx in
 /-- The count loop of a mode from its first member `cell1 < cell2`, the model's fold from
     `(n + 1, 0)` ending at `res` with `bmax ≤ n + 1`. -/
-theorem loop_first (cell1 : Nat) (res : (Nat → Int) × Nat × Nat) (Y : UInt64)
-    (contS : SameCont E st cell2 r1 z df Q K pcSame res Y) (contX : res.2.1 ≠ res.2.2 → SplitCont E st cell2 r1 z df Q K res)
+theorem loop_first (cell1 : Nat) (res : (Nat → Int) × Nat × Nat)
+    (contS : SameCont E st cell2 r1 z df Q K pcSame res Y) (contX : res.2.1 ≠ res.2.2 → SplitCont E st cell2 r1 z' df Q K res)
     (cnt : Nat → Int) (d : MachineData) (a1 a2 a3 a4 X : UInt64)
     (hc : cell1 < cell2) (hK : K a2 a4)
     (hres : members E.P st.lab (cell2 + 1 - cell1) cell1 cnt (E.P.n + 1) 0 = res) (hmax : res.2.2 ≤ E.P.n + 1)
@@ -322,8 +332,8 @@ theorem loop_first (cell1 : Nat) (res : (Nat → Int) × Nat × Nat) (Y : UInt64
     simp only [members] at hres
     rw [Nat.min_eq_right (by omega), Nat.max_eq_right (by omega)] at hres
     exact hres
-  exact loop_eq h st cell2 r1 z df Q K hrbx hr9 hcell2 pcE pcEt pcI pcJ pcSame pcD pcM pcC pcCt pcX hcE hcC het
-    hei hjs hd hcs hm hjx res Y contS contX (cell2 - cell1) (cell1 + 1) _ _ d2 b1 b2 _ b4 (by omega) (by omega)
+  exact loop_eq h st cell2 r1 z z' df Q K Y hrbx hr9 hcell2 pcE pcEt pcI pcJ pcSame pcD pcM pcC pcCt pcX hcE hcC het
+    hei hjs hd hcs hm hjx res contS contX (cell2 - cell1) (cell1 + 1) _ _ d2 b1 b2 _ b4 (by omega) (by omega)
     (by omega) hK1 hres' (by rw [hr2, hr1]) (by rw [hz2, hz1]) (by rw [hdf2, hdf1]) himg2
 
 end

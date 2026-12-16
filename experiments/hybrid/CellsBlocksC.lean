@@ -1,7 +1,7 @@
 import CellsBlocksB
 
 /-!
-# Blocks of `refine_cells`: the count loop tails, the no-split path and the exit
+# Blocks of `refine_cells`: the count loop tails, the split entry and the exit
 
 The straight-line blocks from the end of the member loop to the return. Each
 lemma runs one block (up to its branch) from the given instruction index and
@@ -160,7 +160,7 @@ theorem blk_ft_one (s : MachineData) (C : BitVec 64) (cn i : Nat) (hcn : cn < 2 
     (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 cn) (hrbx : s.regs.rbx.toBitVec = C)
     (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 i)
     (hm : (Mem.loadInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4).isSome) :
-    At 70 s (Post 73
+    At 69 s (Post 72
       { s.regs with rbp := .ofBitVec (BitVec.ofNat 64 cn), r8 := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
       s.zmms (Mem.storeInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4 (BitVec.ofNat 32 cn).toInt) s.df) := by
   unfold At
@@ -178,7 +178,7 @@ theorem blk_et_one (s : MachineData) (C : BitVec 64) (cn i lo : Nat) (hcn : cn <
     (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 cn) (hrbx : s.regs.rbx.toBitVec = C)
     (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 i) (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 lo)
     (hm : (Mem.loadInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4).isSome) :
-    At 79 s (Post (if cn = lo then 82 else 86) s.regs s.zmms
+    At 78 s (Post (if cn = lo then 81 else 94) s.regs s.zmms
       (Mem.storeInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4 (BitVec.ofNat 32 cn).toInt) s.df) := by
   unfold At
   sym =>
@@ -197,7 +197,7 @@ theorem blk_et_one (s : MachineData) (C : BitVec 64) (cn i lo : Nat) (hcn : cn <
 /-- Next member of the equality loop of mode `one`. -/
 theorem blk_ei_one (s : MachineData) (i j : Nat) (hi1 : i + 1 < 2 ^ 63) (hj : j < 2 ^ 63)
     (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 i) (hr9 : s.regs.r9.toBitVec = BitVec.ofNat 64 j) :
-    At 82 s (Post (if i + 1 ≤ j then 73 else 85) { s.regs with r8 := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
+    At 81 s (Post (if i + 1 ≤ j then 72 else 84) { s.regs with r8 := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
       s.zmms s.dmem s.df) := by
   unfold At
   sym =>
@@ -211,21 +211,17 @@ theorem blk_ei_one (s : MachineData) (i j : Nat) (hi1 : i + 1 < 2 ^ 63) (hj : j 
       · simp only [h, decide_false, Int.ofNat_le, Int.ofNat_lt, Bool.not_false, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
         kfin
 
-/-- Every count of the cell equals `bmin`: to the no-split path (mode `one`). -/
-theorem blk_js_one (s : MachineData) : At 85 s (Post 29 s.regs s.zmms s.dmem s.df) := by
+/-- The first count unlike `bmin`: park `a` and `b` for the split path, `bmax = bmin`, into the
+    min/max update (mode `one`). -/
+theorem blk_d_one (s : MachineData) (lo : Nat) (hlo : lo < 2 ^ 31) (z : RegZmms) (a b : BitVec 64)
+    (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 lo) (hz : s.zmms = z)
+    (hrdi : s.regs.rdi.toBitVec = a) (hr14 : s.regs.r14.toBitVec = b) :
+    At 94 s (Post 106 { s.regs with rsi := .ofBitVec (BitVec.ofNat 64 lo) } { z with zmm7 := vx a, zmm14 := vx b }
+      s.dmem s.df) := by
+  subst hz hrdi hr14
   unfold At
   sym =>
-    kstep 1
-    tactic =>
-      exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
-
-/-- The first count unlike `bmin`: `bmax = bmin`, into the min/max update (mode `one`). -/
-theorem blk_d_one (s : MachineData) (lo : Nat) (hlo : lo < 2 ^ 31)
-    (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 lo) :
-    At 86 s (Post 96 { s.regs with rsi := .ofBitVec (BitVec.ofNat 64 lo) } s.zmms s.dmem s.df) := by
-  unfold At
-  sym =>
-    kstep 2
+    kstep 4
     tactic =>
       knorm [hrbp, setWidth_ofNat lo (by omega), setWidth_ofNat' lo (by omega)]
       kfin
@@ -235,7 +231,7 @@ theorem blk_cs_one (s : MachineData) (C : BitVec 64) (cn i : Nat) (hcn : cn < 2 
     (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 cn) (hrbx : s.regs.rbx.toBitVec = C)
     (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 i)
     (hm : (Mem.loadInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4).isSome) :
-    At 95 s (Post 96 s.regs s.zmms
+    At 105 s (Post 106 s.regs s.zmms
       (Mem.storeInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4 (BitVec.ofNat 32 cn).toInt) s.df) := by
   unfold At
   sym =>
@@ -252,7 +248,7 @@ theorem blk_m_one (s : MachineData) (cn i lo hi j : Nat) (hcn : cn < 2 ^ 31)
     (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 cn)
     (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 i) (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 lo)
     (hrsi : s.regs.rsi.toBitVec = BitVec.ofNat 64 hi) (hr9 : s.regs.r9.toBitVec = BitVec.ofNat 64 j) :
-    At 96 s (Post (if i + 1 ≤ j then 89 else 104)
+    At 106 s (Post (if i + 1 ≤ j then 99 else 114)
       { s.regs with
           rbp := .ofBitVec (BitVec.ofNat 64 (min lo cn)), rsi := .ofBitVec (BitVec.ofNat 64 (max hi cn)),
           r8 := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
@@ -274,7 +270,7 @@ theorem blk_m_one (s : MachineData) (cn i lo hi j : Nat) (hcn : cn < 2 ^ 31)
         kfin
 
 /-- The min/max loop of mode `one` is done: to the split path. -/
-theorem blk_jx_one (s : MachineData) : At 104 s (Post 321 s.regs s.zmms s.dmem s.df) := by
+theorem blk_jx_one (s : MachineData) : At 114 s (Post 363 s.regs s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 1
@@ -288,7 +284,7 @@ theorem blk_ft_pair (s : MachineData) (C : BitVec 64) (cn i : Nat) (hcn : cn < 2
     (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 cn) (hrbx : s.regs.rbx.toBitVec = C)
     (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 i)
     (hm : (Mem.loadInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4).isSome) :
-    At 116 s (Post 119
+    At 126 s (Post 129
       { s.regs with rbp := .ofBitVec (BitVec.ofNat 64 cn), r8 := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
       s.zmms (Mem.storeInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4 (BitVec.ofNat 32 cn).toInt) s.df) := by
   unfold At
@@ -306,7 +302,7 @@ theorem blk_et_pair (s : MachineData) (C : BitVec 64) (cn i lo : Nat) (hcn : cn 
     (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 cn) (hrbx : s.regs.rbx.toBitVec = C)
     (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 i) (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 lo)
     (hm : (Mem.loadInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4).isSome) :
-    At 130 s (Post (if cn = lo then 133 else 137) s.regs s.zmms
+    At 140 s (Post (if cn = lo then 143 else 157) s.regs s.zmms
       (Mem.storeInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4 (BitVec.ofNat 32 cn).toInt) s.df) := by
   unfold At
   sym =>
@@ -325,7 +321,7 @@ theorem blk_et_pair (s : MachineData) (C : BitVec 64) (cn i lo : Nat) (hcn : cn 
 /-- Next member of the equality loop of mode `pair`. -/
 theorem blk_ei_pair (s : MachineData) (i j : Nat) (hi1 : i + 1 < 2 ^ 63) (hj : j < 2 ^ 63)
     (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 i) (hr9 : s.regs.r9.toBitVec = BitVec.ofNat 64 j) :
-    At 133 s (Post (if i + 1 ≤ j then 119 else 136) { s.regs with r8 := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
+    At 143 s (Post (if i + 1 ≤ j then 129 else 146) { s.regs with r8 := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
       s.zmms s.dmem s.df) := by
   unfold At
   sym =>
@@ -339,21 +335,17 @@ theorem blk_ei_pair (s : MachineData) (i j : Nat) (hi1 : i + 1 < 2 ^ 63) (hj : j
       · simp only [h, decide_false, Int.ofNat_le, Int.ofNat_lt, Bool.not_false, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
         kfin
 
-/-- Every count of the cell equals `bmin`: to the no-split path (mode `pair`). -/
-theorem blk_js_pair (s : MachineData) : At 136 s (Post 27 s.regs s.zmms s.dmem s.df) := by
+/-- The first count unlike `bmin`: park `a` and `b` for the split path, `bmax = bmin`, into the
+    min/max update (mode `pair`). -/
+theorem blk_d_pair (s : MachineData) (lo : Nat) (hlo : lo < 2 ^ 31) (z : RegZmms) (a b : BitVec 64)
+    (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 lo) (hz : s.zmms = z)
+    (hr12 : s.regs.r12.toBitVec = a) (hr14 : s.regs.r14.toBitVec = b) :
+    At 157 s (Post 174 { s.regs with rsi := .ofBitVec (BitVec.ofNat 64 lo) } { z with zmm7 := vx a, zmm14 := vx b }
+      s.dmem s.df) := by
+  subst hz hr12 hr14
   unfold At
   sym =>
-    kstep 1
-    tactic =>
-      exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
-
-/-- The first count unlike `bmin`: `bmax = bmin`, into the min/max update (mode `pair`). -/
-theorem blk_d_pair (s : MachineData) (lo : Nat) (hlo : lo < 2 ^ 31)
-    (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 lo) :
-    At 137 s (Post 152 { s.regs with rsi := .ofBitVec (BitVec.ofNat 64 lo) } s.zmms s.dmem s.df) := by
-  unfold At
-  sym =>
-    kstep 2
+    kstep 4
     tactic =>
       knorm [hrbp, setWidth_ofNat lo (by omega), setWidth_ofNat' lo (by omega)]
       kfin
@@ -363,7 +355,7 @@ theorem blk_cs_pair (s : MachineData) (C : BitVec 64) (cn i : Nat) (hcn : cn < 2
     (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 cn) (hrbx : s.regs.rbx.toBitVec = C)
     (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 i)
     (hm : (Mem.loadInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4).isSome) :
-    At 151 s (Post 152 s.regs s.zmms
+    At 173 s (Post 174 s.regs s.zmms
       (Mem.storeInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4 (BitVec.ofNat 32 cn).toInt) s.df) := by
   unfold At
   sym =>
@@ -380,7 +372,7 @@ theorem blk_m_pair (s : MachineData) (cn i lo hi j : Nat) (hcn : cn < 2 ^ 31)
     (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 cn)
     (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 i) (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 lo)
     (hrsi : s.regs.rsi.toBitVec = BitVec.ofNat 64 hi) (hr9 : s.regs.r9.toBitVec = BitVec.ofNat 64 j) :
-    At 152 s (Post (if i + 1 ≤ j then 140 else 160)
+    At 174 s (Post (if i + 1 ≤ j then 162 else 182)
       { s.regs with
           rbp := .ofBitVec (BitVec.ofNat 64 (min lo cn)), rsi := .ofBitVec (BitVec.ofNat 64 (max hi cn)),
           r8 := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
@@ -402,7 +394,7 @@ theorem blk_m_pair (s : MachineData) (cn i lo hi j : Nat) (hcn : cn < 2 ^ 31)
         kfin
 
 /-- The min/max loop of mode `pair` is done: to the split path. -/
-theorem blk_jx_pair (s : MachineData) : At 160 s (Post 321 s.regs s.zmms s.dmem s.df) := by
+theorem blk_jx_pair (s : MachineData) : At 182 s (Post 363 s.regs s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 1
@@ -416,7 +408,7 @@ theorem blk_ft_fast (s : MachineData) (C : BitVec 64) (cn i : Nat) (hcn : cn < 2
     (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 cn) (hrbx : s.regs.rbx.toBitVec = C)
     (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 i)
     (hm : (Mem.loadInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4).isSome) :
-    At 172 s (Post 175
+    At 194 s (Post 197
       { s.regs with rbp := .ofBitVec (BitVec.ofNat 64 cn), r8 := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
       s.zmms (Mem.storeInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4 (BitVec.ofNat 32 cn).toInt) s.df) := by
   unfold At
@@ -434,7 +426,7 @@ theorem blk_et_fast (s : MachineData) (C : BitVec 64) (cn i lo : Nat) (hcn : cn 
     (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 cn) (hrbx : s.regs.rbx.toBitVec = C)
     (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 i) (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 lo)
     (hm : (Mem.loadInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4).isSome) :
-    At 186 s (Post (if cn = lo then 189 else 193) s.regs s.zmms
+    At 208 s (Post (if cn = lo then 211 else 226) s.regs s.zmms
       (Mem.storeInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4 (BitVec.ofNat 32 cn).toInt) s.df) := by
   unfold At
   sym =>
@@ -453,7 +445,7 @@ theorem blk_et_fast (s : MachineData) (C : BitVec 64) (cn i lo : Nat) (hcn : cn 
 /-- Next member of the equality loop of mode `fast`. -/
 theorem blk_ei_fast (s : MachineData) (i j : Nat) (hi1 : i + 1 < 2 ^ 63) (hj : j < 2 ^ 63)
     (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 i) (hr9 : s.regs.r9.toBitVec = BitVec.ofNat 64 j) :
-    At 189 s (Post (if i + 1 ≤ j then 175 else 192) { s.regs with r8 := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
+    At 211 s (Post (if i + 1 ≤ j then 197 else 214) { s.regs with r8 := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
       s.zmms s.dmem s.df) := by
   unfold At
   sym =>
@@ -467,21 +459,17 @@ theorem blk_ei_fast (s : MachineData) (i j : Nat) (hi1 : i + 1 < 2 ^ 63) (hj : j
       · simp only [h, decide_false, Int.ofNat_le, Int.ofNat_lt, Bool.not_false, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
         kfin
 
-/-- Every count of the cell equals `bmin`: to the no-split path (mode `fast`). -/
-theorem blk_js_fast (s : MachineData) : At 192 s (Post 27 s.regs s.zmms s.dmem s.df) := by
+/-- The first count unlike `bmin`: park `a` for the split path, `bmax = bmin`, into the
+    min/max update (mode `fast`). -/
+theorem blk_d_fast (s : MachineData) (lo : Nat) (hlo : lo < 2 ^ 31) (z : RegZmms) (a : BitVec 64)
+    (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 lo) (hz : s.zmms = z)
+    (hrdi : s.regs.rdi.toBitVec = a) :
+    At 226 s (Post 242 { s.regs with rsi := .ofBitVec (BitVec.ofNat 64 lo) } { z with zmm14 := vx a }
+      s.dmem s.df) := by
+  subst hz hrdi
   unfold At
   sym =>
-    kstep 1
-    tactic =>
-      exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
-
-/-- The first count unlike `bmin`: `bmax = bmin`, into the min/max update (mode `fast`). -/
-theorem blk_d_fast (s : MachineData) (lo : Nat) (hlo : lo < 2 ^ 31)
-    (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 lo) :
-    At 193 s (Post 208 { s.regs with rsi := .ofBitVec (BitVec.ofNat 64 lo) } s.zmms s.dmem s.df) := by
-  unfold At
-  sym =>
-    kstep 2
+    kstep 3
     tactic =>
       knorm [hrbp, setWidth_ofNat lo (by omega), setWidth_ofNat' lo (by omega)]
       kfin
@@ -491,7 +479,7 @@ theorem blk_cs_fast (s : MachineData) (C : BitVec 64) (cn i : Nat) (hcn : cn < 2
     (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 cn) (hrbx : s.regs.rbx.toBitVec = C)
     (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 i)
     (hm : (Mem.loadInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4).isSome) :
-    At 207 s (Post 208 s.regs s.zmms
+    At 241 s (Post 242 s.regs s.zmms
       (Mem.storeInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4 (BitVec.ofNat 32 cn).toInt) s.df) := by
   unfold At
   sym =>
@@ -508,7 +496,7 @@ theorem blk_m_fast (s : MachineData) (cn i lo hi j : Nat) (hcn : cn < 2 ^ 31)
     (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 cn)
     (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 i) (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 lo)
     (hrsi : s.regs.rsi.toBitVec = BitVec.ofNat 64 hi) (hr9 : s.regs.r9.toBitVec = BitVec.ofNat 64 j) :
-    At 208 s (Post (if i + 1 ≤ j then 196 else 216)
+    At 242 s (Post (if i + 1 ≤ j then 230 else 250)
       { s.regs with
           rbp := .ofBitVec (BitVec.ofNat 64 (min lo cn)), rsi := .ofBitVec (BitVec.ofNat 64 (max hi cn)),
           r8 := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
@@ -530,7 +518,7 @@ theorem blk_m_fast (s : MachineData) (cn i lo hi j : Nat) (hcn : cn < 2 ^ 31)
         kfin
 
 /-- The min/max loop of mode `fast` is done: to the split path. -/
-theorem blk_jx_fast (s : MachineData) : At 216 s (Post 321 s.regs s.zmms s.dmem s.df) := by
+theorem blk_jx_fast (s : MachineData) : At 250 s (Post 363 s.regs s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 1
@@ -544,7 +532,7 @@ theorem blk_ft_mem (s : MachineData) (C : BitVec 64) (cn i : Nat) (hcn : cn < 2 
     (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 cn) (hrbx : s.regs.rbx.toBitVec = C)
     (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 i)
     (hm : (Mem.loadInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4).isSome) :
-    At 241 s (Post 245
+    At 275 s (Post 279
       { s.regs with rbp := .ofBitVec (BitVec.ofNat 64 cn), r8 := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
       s.zmms (Mem.storeInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4 (BitVec.ofNat 32 cn).toInt) s.df) := by
   unfold At
@@ -562,7 +550,7 @@ theorem blk_et_mem (s : MachineData) (C : BitVec 64) (cn i lo : Nat) (hcn : cn <
     (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 cn) (hrbx : s.regs.rbx.toBitVec = C)
     (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 i) (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 lo)
     (hm : (Mem.loadInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4).isSome) :
-    At 269 s (Post (if cn = lo then 273 else 277) s.regs s.zmms
+    At 303 s (Post (if cn = lo then 307 else 324) s.regs s.zmms
       (Mem.storeInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4 (BitVec.ofNat 32 cn).toInt) s.df) := by
   unfold At
   sym =>
@@ -581,7 +569,7 @@ theorem blk_et_mem (s : MachineData) (C : BitVec 64) (cn i lo : Nat) (hcn : cn <
 /-- Next member of the equality loop of mode `mem`. -/
 theorem blk_ei_mem (s : MachineData) (i j : Nat) (hi1 : i + 1 < 2 ^ 63) (hj : j < 2 ^ 63)
     (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 i) (hr9 : s.regs.r9.toBitVec = BitVec.ofNat 64 j) :
-    At 273 s (Post (if i + 1 ≤ j then 245 else 276) { s.regs with r8 := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
+    At 307 s (Post (if i + 1 ≤ j then 279 else 310) { s.regs with r8 := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
       s.zmms s.dmem s.df) := by
   unfold At
   sym =>
@@ -595,21 +583,17 @@ theorem blk_ei_mem (s : MachineData) (i j : Nat) (hi1 : i + 1 < 2 ^ 63) (hj : j 
       · simp only [h, decide_false, Int.ofNat_le, Int.ofNat_lt, Bool.not_false, ↓reduceIte, Kraken.Effects.All, Bool.false_eq_true]
         kfin
 
-/-- Every count of the cell equals `bmin`: to the no-split path (mode `mem`). -/
-theorem blk_js_mem (s : MachineData) : At 276 s (Post 315 s.regs s.zmms s.dmem s.df) := by
+/-- The first count unlike `bmin`: park `a` for the split path, `bmax = bmin`, into the
+    min/max update (mode `mem`). -/
+theorem blk_d_mem (s : MachineData) (lo : Nat) (hlo : lo < 2 ^ 31) (z : RegZmms) (a : BitVec 64)
+    (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 lo) (hz : s.zmms = z)
+    (hrsi : s.regs.rsi.toBitVec = a) :
+    At 324 s (Post 354 { s.regs with rsi := .ofBitVec (BitVec.ofNat 64 lo) } { z with zmm14 := vx a }
+      s.dmem s.df) := by
+  subst hz hrsi
   unfold At
   sym =>
-    kstep 1
-    tactic =>
-      exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
-
-/-- The first count unlike `bmin`: `bmax = bmin`, into the min/max update (mode `mem`). -/
-theorem blk_d_mem (s : MachineData) (lo : Nat) (hlo : lo < 2 ^ 31)
-    (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 lo) :
-    At 277 s (Post 306 { s.regs with rsi := .ofBitVec (BitVec.ofNat 64 lo) } s.zmms s.dmem s.df) := by
-  unfold At
-  sym =>
-    kstep 2
+    kstep 3
     tactic =>
       knorm [hrbp, setWidth_ofNat lo (by omega), setWidth_ofNat' lo (by omega)]
       kfin
@@ -619,7 +603,7 @@ theorem blk_cs_mem (s : MachineData) (C : BitVec 64) (cn i : Nat) (hcn : cn < 2 
     (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 cn) (hrbx : s.regs.rbx.toBitVec = C)
     (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 i)
     (hm : (Mem.loadInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4).isSome) :
-    At 304 s (Post 306 s.regs s.zmms
+    At 352 s (Post 354 s.regs s.zmms
       (Mem.storeInt s.dmem (C + BitVec.ofNat 64 (4 * i)) 4 (BitVec.ofNat 32 cn).toInt) s.df) := by
   unfold At
   sym =>
@@ -636,7 +620,7 @@ theorem blk_m_mem (s : MachineData) (cn i lo hi j : Nat) (hcn : cn < 2 ^ 31)
     (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 cn)
     (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 i) (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 lo)
     (hrsi : s.regs.rsi.toBitVec = BitVec.ofNat 64 hi) (hr9 : s.regs.r9.toBitVec = BitVec.ofNat 64 j) :
-    At 306 s (Post (if i + 1 ≤ j then 280 else 314)
+    At 354 s (Post (if i + 1 ≤ j then 328 else 362)
       { s.regs with
           rbp := .ofBitVec (BitVec.ofNat 64 (min lo cn)), rsi := .ofBitVec (BitVec.ofNat 64 (max hi cn)),
           r8 := .ofBitVec (BitVec.ofNat 64 (i + 1)) }
@@ -658,55 +642,19 @@ theorem blk_m_mem (s : MachineData) (cn i lo hi j : Nat) (hcn : cn < 2 ^ 31)
         kfin
 
 /-- The min/max loop of mode `mem` is done: to the split path. -/
-theorem blk_jx_mem (s : MachineData) : At 314 s (Post 321 s.regs s.zmms s.dmem s.df) := by
+theorem blk_jx_mem (s : MachineData) : At 362 s (Post 363 s.regs s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 1
     tactic =>
       exact Eventually.done _ ⟨rfl, rfl, rfl, rfl, rfl⟩
 
-/-! ### The no-split path and the split entry -/
-
-/-- Instruction 28 (`.Lsame`): reload `n`. -/
-theorem blk_same (s : MachineData) (A : BitVec 64) (n : Nat) (hn : n < 2 ^ 31)
-    (hA : s.regs.rdi.toBitVec = A)
-    (h80 : Mem.loadInt s.dmem (A + 80#64) 4 = some ((BitVec.ofNat 32 n).toNat : Int)) :
-    At 27 s (Post 29 { s.regs with rcx := .ofBitVec (BitVec.ofNat 64 n) } s.zmms s.dmem s.df) := by
-  unfold At
-  sym =>
-    kstep 1
-    case hread => tactic => knorm [hA]; exact kread h80
-    kstep 0
-    tactic =>
-      knorm [ofInt_toNat, ofInt_toNat32, BitVec.ofInt_natCast, setWidth_ofNat' n (by omega)]
-      kfin
-
-/-- Instructions 316-320 (`.LsameR`): restore the struct pointer, reload `n` and `posp`. -/
-theorem blk_sameR (s : MachineData) (A B : BitVec 64) (n : Nat) (hn : n < 2 ^ 31)
-    (hz6 : s.zmms.zmm6 = vx A)
-    (h80 : Mem.loadInt s.dmem (A + 80#64) 4 = some ((BitVec.ofNat 32 n).toNat : Int))
-    (h56 : Mem.loadInt s.dmem (A + 56#64) 8 = some (B.toNat : Int)) :
-    At 315 s (Post 29
-      { s.regs with
-          rdi := .ofBitVec A, rcx := .ofBitVec (BitVec.ofNat 64 n),
-          rsi := .ofBitVec (B + BitVec.ofNat 64 (4 * (n + 2))) }
-      s.zmms s.dmem s.df) := by
-  unfold At
-  sym =>
-    kstep 1
-    kstep 1
-    case hread => tactic => knorm [hz6, vx_low]; exact kread h56
-    kstep 1
-    case hread => tactic => knorm [hz6, vx_low]; exact kread h80
-    kstep 2
-    tactic =>
-      knorm [hz6, vx_low, ofInt_toNat, ofInt_toNat32, BitVec.ofInt_natCast, setWidth_ofNat' n (by omega), lea_posp]
-      kfin
+/-! ### The split entry -/
 
 /-- Instructions 322-323 (`.Lsplit0`): restore the struct pointer and `cell1`. -/
 theorem blk_lsplit0 (s : MachineData) (A : BitVec 64) (c : Nat)
     (hz6 : s.zmms.zmm6 = vx A) (hz7 : s.zmms.zmm7 = vx (BitVec.ofNat 64 c)) :
-    At 321 s (Post 324 { s.regs with rdi := .ofBitVec A, rcx := .ofBitVec (BitVec.ofNat 64 c) }
+    At 363 s (Post 366 { s.regs with rdi := .ofBitVec A, rcx := .ofBitVec (BitVec.ofNat 64 c) }
       s.zmms s.dmem s.df) := by
   unfold At
   sym =>
@@ -720,7 +668,7 @@ theorem blk_lsplit0 (s : MachineData) (A : BitVec 64) (c : Nat)
 theorem blk_cdone (s : MachineData) (a b c d : BitVec 64)
     (hz8 : s.zmms.zmm8 = vx a) (hz9 : s.zmms.zmm9 = vx b) (hz10 : s.zmms.zmm10 = vx c)
     (hz11 : s.zmms.zmm11 = vx d) :
-    At 465 s (Post 22
+    At 507 s (Post 22
       { s.regs with
           r11 := .ofBitVec a, r12 := .ofBitVec b, r13 := .ofBitVec c, r14 := .ofBitVec d,
           r8 := s.regs.rax, r15 := s.regs.r13 }
@@ -738,7 +686,7 @@ theorem blk_done (s : MachineData) (L b0 b1 b2 b3 b4 b5 : BitVec 64) (ra : _root
     (hz2 : s.zmms.zmm2 = vx b2) (hz3 : s.zmms.zmm3 = vx b3) (hz4 : s.zmms.zmm4 = vx b4)
     (hz5 : s.zmms.zmm5 = vx b5)
     (hret : Mem.loadInt s.dmem s.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : Int)) :
-    At 473 s (fun u => u.pc = ra ∧
+    At 515 s (fun u => u.pc = ra ∧
       u.data.regs =
         { s.regs with
             rax := .ofBitVec L, rbx := .ofBitVec b0, rbp := .ofBitVec b1, r12 := .ofBitVec b2,
