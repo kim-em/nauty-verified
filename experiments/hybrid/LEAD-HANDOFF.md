@@ -1,5 +1,17 @@
 # Track 2 lead handoff
 
+## State (seventeenth lead): track 2 dense is at its plateau after check42
+
+Lead notes: `.lake/t2-cl/L17/notes.txt` (opt-track2); agent list `L17/agents.txt`; brief `L17/brief_dp6.txt`. Nothing is running. opt/track2 = e824a4dc plus this note.
+
+- **DP6** (`.lake/t2-cl/DP6/REPORT.txt`, measure-only; every count line in `DP6/results.txt`, all runs under `flock ~/.cache/nv-bench.lock`, load < 64 at start): **no candidate, plateau**.
+  - Premise: check42 dense 6e2002d3 vs track 3 it15 d34f7a0f (copy `~/track3-scratch/l12/base/dense-d34f7a0f`), counts.py r3, outputs identical: 0.9604 total / 0.9841 geomean (load 59.7 / 55.2), i.e. track 3 runs 4.1% more cycles (2.2% at check41). Track 3's per-instance wins sum to 266 Mcyc (2.5% of B).
+  - Candidate 1 (track 3's trivial cell end in count[cell1+1]): bounded by the profile at 0.4-1.2%; it does not touch the dominant `.Lhave` misses; a C-level posp contract change (57 Lean files, 3-6k lines). Not built.
+  - Candidate 3 (isautom after ia2): t2 287 vs t3 341 Mcyc; the best phase-2 screen fr4 1.0040/1.0061 (r3, load 56). Dropped.
+  - Pair-path removal (np): 0.9995/0.9991. Dropped.
+  - What remains, each below the gate alone and each a contract or C change: refine_core per-call O(n) zeroing (1.1%), C I/O nv_read_edges/nv_put (about 1.3%), a port of t3's out-step run t3_rout (<= 1.4%, mixed by family). Track 3's it16 MT2 reworks cells/target, where track 2 already wins; nothing ports.
+- **Next**: no further dense or sparse candidate is proposed. The remaining track-2 work is the write-up: one uncached full run (`NOCACHE=1 L16/bin/cleanrun.sh`), the SDE-test upstreaming items, and the write-up items listed below (I/O must be C; stale `Proofs.Refine.NontrivialList`). Cleanup list: L16 HANDOFF's list, plus `DP5/` and `DP6/` (keep their REPORT.txt and results.txt).
+
 ## State (sixteenth lead): check41 passed and merged; check42 (ia2) frozen and in proof; olean cache
 
 Lead notes: `.lake/t2-cl/L16/notes.txt` (opt-track2); agent list `L16/agents.txt`. Clean-checkout runner with the olean cache: `L16/bin/cleanrun.sh COMMIT NAME SRCWT` (as L14's, plus `env -u LAKE_ARTIFACT_CACHE -u LAKE_CACHE_DIR`, `HYBRID_OLEAN_CACHE=opt-track2/.lake/t2-olean-cache`, `HYBRID_OLEAN_CACHE_FILL=1`; `NOCACHE=1` for an uncached run).
