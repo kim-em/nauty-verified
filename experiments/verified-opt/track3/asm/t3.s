@@ -2399,7 +2399,8 @@ t3_rb2:
 	leaq	1(%r10), %rax
 	cmpq	%rax, %r11
 	je	.Lb2_go
-	jmp	t3_rb4			/* DQ-B4 */
+	jmp	t3_rb4			/* DQ-B4: was movq %r10,%rax; jmp .Ln_zero (8 bytes) */
+	.nops	3, 3			/* D15: keep t3_rb2's length, so that t3_iaex stays at 0x40b4c0 */
 .Lb2_go:
 	xorl	%eax, %eax		/* sum */
 	movq	%r8, %rcx
