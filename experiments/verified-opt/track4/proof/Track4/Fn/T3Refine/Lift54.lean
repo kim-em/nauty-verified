@@ -35,7 +35,7 @@ theorem lift54 {post : MachineState → Prop} {init : MachineState}
 theorem a54 (k : Nat) : (@tA L54 k) = (letI := chunk054_layout; chunk054.toExecutable.addrOf k) := by
   show (letI := L54; t3Prog.toExecutable).addrOf k = _; rw [exe54]
 
-theorem a54d (k : Nat) (hk : k ≤ 596) : (@tA L54 k) = dA3 k := by
+theorem a54d (k : Nat) (hk : k ≤ 595) : (@tA L54 k) = dA3 k := by
   rw [a54]; exact chunk054_addrOf' k hk
 
 end Track3.Refine

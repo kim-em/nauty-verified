@@ -7,7 +7,7 @@ Since the out-step run left `t3_refine` (`t3_rout`), the trivial pass is compose
 program (`TrivD.lean`). Its pieces inside chunk054 (`t3Prog`) are stated here, under any layout,
 with explicit postconditions:
 * `tp_step` (`.Lt_part`, 141): load `lab[c1]`, test it; an in-step back to `.Lt_part` or on to
-  `.Lt_parted` (155), or `.Lt_out`'s `jmp t3_rout` (`tA 155 + 4473`);
+  `.Lt_parted` (155), or `.Lt_out`'s `jmp t3_rout` (`tA 154 + 4473`);
 * `t_parted` (`.Lt_parted`, 155): `trivSplitE`'s bookkeeping, to `.Lt_cell` (the old
   `t_splitcell`'s second half);
 * `tc_step` (`.Lt_cell`, `kTCell`): one listed cell, to `.Lmain` (the end), back to `.Lt_cell`
@@ -25,15 +25,15 @@ variable [WellFormedLayout t3Prog]
 /-- `tp_step`'s exits. -/
 def TPPost (t : MachineData) (P : TP) (v : Nat) (s0 : St) (fr : SF → Int) (cell1 cell2 : Nat)
     (next : Int) (lab : Nat → Int) (c1 : Nat) (c2 : Int) (q : MachineState) : Prop :=
-  (adj P.par v (lab c1).toNat = true ∧ ((c1 : Int) + 1 ≤ c2) ∧ q.pc = tA 141 ∧
+  (adj P.par v (lab c1).toNat = true ∧ ((c1 : Int) + 1 ≤ c2) ∧ q.pc = tA 140 ∧
       TvC t P v { s0 with lab := lab } fr cell1 cell2 next q.data ∧
       q.data.regs.rsi.toBitVec = BitVec.ofNat 64 (c1 + 1) ∧
       q.data.regs.rdx.toBitVec = BitVec.ofInt 64 c2) ∨
-  (adj P.par v (lab c1).toNat = true ∧ c2 < (c1 : Int) + 1 ∧ q.pc = tA 155 ∧
+  (adj P.par v (lab c1).toNat = true ∧ c2 < (c1 : Int) + 1 ∧ q.pc = tA 154 ∧
       TvC t P v { s0 with lab := lab } fr cell1 cell2 next q.data ∧
       q.data.regs.rsi.toBitVec = BitVec.ofNat 64 (c1 + 1) ∧
       q.data.regs.rdx.toBitVec = BitVec.ofInt 64 c2) ∨
-  (adj P.par v (lab c1).toNat = false ∧ q.pc = tA 155 + 4473 ∧
+  (adj P.par v (lab c1).toNat = false ∧ q.pc = tA 154 + 4473 ∧
       TvC t P v { s0 with lab := lab } fr cell1 cell2 next q.data ∧
       q.data.regs.rsi.toBitVec = BitVec.ofNat 64 c1 ∧
       q.data.regs.rdx.toBitVec = BitVec.ofInt 64 c2 ∧
@@ -48,7 +48,7 @@ theorem tp_step (t : MachineData) (P : TP) (v : Nat) (s0 : St) (fr : SF → Int)
     (hrsi : d.regs.rsi.toBitVec = BitVec.ofNat 64 c1) (hrdx : d.regs.rdx.toBitVec = BitVec.ofInt 64 c2)
     (h2 : (c1 : Int) ≤ c2) (h3 : c2 ≤ cell2) (hl : TvLabOk P lab) :
     Eventually (step1 t3Prog.toExecutable) (TPPost t P v s0 fr cell1 cell2 next lab c1 c2)
-      ⟨d, tA 141⟩ := by
+      ⟨d, tA 140⟩ := by
   have hn := hF.nlt
   have hc1 : c1 < P.n := by omega
   have hL : (lab c1).toNat < P.n := by have := hl c1 hc1; omega
@@ -91,7 +91,7 @@ theorem t_parted (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF → Int)
     (heq : c1 = c2 + 1) (hlo : (cell1 : Int) ≤ c1) (hhi : c2 ≤ cell2) (hlab : TvLabOk P lab) :
     Eventually (step1 t3Prog.toExecutable)
       (TPartedPost t P v (trivSplitE P.par cell1 cell2 next c1 c2 { s with lab := lab }) next)
-      ⟨d1, tA 155⟩ := by
+      ⟨d1, tA 154⟩ := by
   have hn := hF.nlt
   have hc1n : cell1 < P.n := by omega
   have hEnd : THide (TvInv P (trivSplitE P.par cell1 cell2 next c1 c2 { s with lab := lab }).1 →
@@ -184,7 +184,7 @@ def TCPost (t : MachineData) (P : TP) (v : Nat) (s' : St) (k cell1 : Nat) (s : S
     (q : MachineState) : Prop :=
   (q.pc = tA kMain ∧ AtT t P s' q.data ∧ Scr P s') ∨
   (q.pc = tA kTCell ∧ 0 < k ∧ ∃ cell1' prev' s1 fr', TCInv t P v s' (k - 1) cell1' prev' s1 fr' q.data) ∨
-  (q.pc = tA 141 ∧ 0 < k ∧ ∃ (cell2 : Nat) (lab : Nat → Int) (c1 c2 : Int) (fr' : SF → Int),
+  (q.pc = tA 140 ∧ 0 < k ∧ ∃ (cell2 : Nat) (lab : Nat → Int) (c1 c2 : Int) (fr' : SF → Int),
       TvInv P s ∧ cell1 ≤ cell2 ∧ cell2 < P.n ∧ I32 (s.count cell1) ∧
       (cell1 : Int) < s.count cell1 ∧
       split P.par v (cell2 + 1 - cell1) s.lab cell1 cell2 = some (lab, c1, c2) ∧

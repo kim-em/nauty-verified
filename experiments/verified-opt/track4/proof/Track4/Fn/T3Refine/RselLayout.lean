@@ -43,28 +43,28 @@ theorem a72 (k : Nat) : (@sA L72 k) = (letI := chunk072_layout; chunk072.toExecu
 
 set_option maxHeartbeats 0
 
-theorem jmp_rsp : @tA L54 297 + 3777 = @sA L72 0 := by
+theorem jmp_rsp : @tA L54 296 + 3777 = @sA L72 0 := by
   rw [a54, a72]; letI := chunk054_layout; letI := chunk072_layout; decide +kernel
 
-theorem jmp_rsw : @tA L54 309 + 3761 = @sA L72 8 := by
+theorem jmp_rsw : @tA L54 308 + 3761 = @sA L72 8 := by
   rw [a54, a72]; letI := chunk054_layout; letI := chunk072_layout; decide +kernel
 
-theorem jmp_rsl : @tA L54 351 + 3630 = @sA L72 12 := by
+theorem jmp_rsl : @tA L54 350 + 3630 = @sA L72 12 := by
   rw [a54, a72]; letI := chunk054_layout; letI := chunk072_layout; decide +kernel
 
-theorem jmp_go0 : @sA L72 3 + -3736 = @tA L54 309 := by
+theorem jmp_go0 : @sA L72 3 + -3736 = @tA L54 308 := by
   rw [a54, a72]; letI := chunk054_layout; letI := chunk072_layout; decide +kernel
 
-theorem jmp_go1 : @sA L72 8 + -3761 = @tA L54 309 := by
+theorem jmp_go1 : @sA L72 8 + -3761 = @tA L54 308 := by
   rw [a54, a72]; letI := chunk054_layout; letI := chunk072_layout; decide +kernel
 
-theorem jmp_go2 : @sA L72 12 + -3786 = @tA L54 309 := by
+theorem jmp_go2 : @sA L72 12 + -3786 = @tA L54 308 := by
   rw [a54, a72]; letI := chunk054_layout; letI := chunk072_layout; decide +kernel
 
-theorem jmp_cnt1 : @sA L72 37 + -3512 = @tA L54 406 := by
+theorem jmp_cnt1 : @sA L72 37 + -3512 = @tA L54 405 := by
   rw [a54, a72]; letI := chunk054_layout; letI := chunk072_layout; decide +kernel
 
-theorem jmp_cnt2 : @sA L72 53 + -3563 = @tA L54 406 := by
+theorem jmp_cnt2 : @sA L72 53 + -3563 = @tA L54 405 := by
   rw [a54, a72]; letI := chunk054_layout; letI := chunk072_layout; decide +kernel
 
 end Track3.Refine

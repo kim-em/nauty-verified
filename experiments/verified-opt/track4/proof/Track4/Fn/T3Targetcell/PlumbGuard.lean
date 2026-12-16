@@ -36,7 +36,7 @@ set_option maxHeartbeats 4000000 in
 /-- `.Ltc_old: jmp 0x4091b0`. -/
 private theorem g_old (s : MachineData) (ha : Agree t s) :
     Eventually (step1 t3tcProg.toExecutable) (GuardPost t vn vM wp bk ws)
-      ⟨s, t3tcProg.toExecutable.addrOf 235⟩ := by
+      ⟨s, t3tcProg.toExecutable.addrOf 233⟩ := by
   sym => kstep 1; tactic =>
   exact .done _ ⟨ha, Or.inl rfl⟩
 

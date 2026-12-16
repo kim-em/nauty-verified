@@ -53,7 +53,7 @@ theorem a70 (k : Nat) : (@rA L70 k) = (letI := chunk070_layout; chunk070.toExecu
   show (letI := L70; t3tcRProg.toExecutable).addrOf k = _; rw [exe70]
 
 theorem jmp_tR : @tR L56 = @rA L70 rH := by
-  show @tA L56 108 + 1763 = _; rw [a56, a70]; letI := chunk056_layout; letI := chunk070_layout
+  show @tA L56 106 + 1763 = _; rw [a56, a70]; letI := chunk056_layout; letI := chunk070_layout
   decide +kernel
 
 theorem jmp_xP : @rXP L70 = @tA L56 kRstore := by
