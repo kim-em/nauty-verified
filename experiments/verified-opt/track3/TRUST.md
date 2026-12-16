@@ -9,6 +9,11 @@ is authoritative for:
   `Track4/Elf.lean`, the process model `Track4/Proc.lean` and the statement
   `Track4/Statement.lean`.
 
+Trusted tool (track 3, until check_trust takes the ELF bytes from the kernel term): `track4/scripts/elf_from_lean.py`,
+which check_trust uses to reassemble each ELF from the proof sources and compare its sha256 with the receipt and the
+built ELF. It parses the source text of the generated `File.lean`/`Pieces*`/`Code*` files, not the kernel term, so
+its correctness is trusted.
+
 This file records only what differs: the artifact and how it is built.
 
 ## The theorem and the artifact
