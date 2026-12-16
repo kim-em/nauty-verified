@@ -1,0 +1,1282 @@
+From 6ed3230a4abdd93291bf760ab40f6b450baee65e Mon Sep 17 00:00:00 2001
+From: Kim Morrison <477956+kim-em@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 11:13:34 +0000
+Subject: [PATCH] X64 tests: exact-form tests for inc, 32-bit cmov/sub, SIB
+ stores, lea/movslq with REX.X, vmovdqu ymm SIB stores
+
+Add 17 atomic asm tests for operand forms that the suite did not yet test
+in that exact form: incl/incq (registers and SIB memory, CF preserved),
+32-bit cmovg/cmovl and subl r32,r32 with REX prefixes (upper half zeroed),
+movl r32 stores and movslq loads with disp(base,index,4), leaq with a
+REX.X index, vmovq to/from xmm8/xmm9, shlq/shrq by %cl and by immediate,
+cmp/add/test/dec followed by jcc, and vmovdqu %ymm0 stores to
+(base,index,1) and (base,index,8). All pass natively and under Intel SDE.
+---
+ Kraken/X64/Test/asm/test_addq_imm_jcc.S       |  59 +++++++++
+ Kraken/X64/Test/asm/test_cmovcc_r32.S         |  73 ++++++++++
+ Kraken/X64/Test/asm/test_cmp_jcc.S            | 125 ++++++++++++++++++
+ Kraken/X64/Test/asm/test_decq_jcc.S           |  93 +++++++++++++
+ Kraken/X64/Test/asm/test_incl.S               |  66 +++++++++
+ Kraken/X64/Test/asm/test_incl_mem_sib.S       |  95 +++++++++++++
+ Kraken/X64/Test/asm/test_incl_r15d.S          |  42 ++++++
+ Kraken/X64/Test/asm/test_incq.S               |  59 +++++++++
+ Kraken/X64/Test/asm/test_lea_rexx.S           |  39 ++++++
+ Kraken/X64/Test/asm/test_movl_store_sib.S     |  62 +++++++++
+ Kraken/X64/Test/asm/test_movslq_sib.S         |  22 +++
+ Kraken/X64/Test/asm/test_shlq_shrq_r64.S      |  99 ++++++++++++++
+ Kraken/X64/Test/asm/test_subl_r32.S           |  44 ++++++
+ Kraken/X64/Test/asm/test_subl_r32_rexb.S      |  44 ++++++
+ Kraken/X64/Test/asm/test_testq_jcc.S          |  82 ++++++++++++
+ .../X64/Test/asm/test_vmovdqu_ymm_store_sib.S | 106 +++++++++++++++
+ Kraken/X64/Test/asm/test_vmovq_xmm8.S         |  17 +++
+ 17 files changed, 1127 insertions(+)
+ create mode 100644 Kraken/X64/Test/asm/test_addq_imm_jcc.S
+ create mode 100644 Kraken/X64/Test/asm/test_cmovcc_r32.S
+ create mode 100644 Kraken/X64/Test/asm/test_cmp_jcc.S
+ create mode 100644 Kraken/X64/Test/asm/test_decq_jcc.S
+ create mode 100644 Kraken/X64/Test/asm/test_incl.S
+ create mode 100644 Kraken/X64/Test/asm/test_incl_mem_sib.S
+ create mode 100644 Kraken/X64/Test/asm/test_incl_r15d.S
+ create mode 100644 Kraken/X64/Test/asm/test_incq.S
+ create mode 100644 Kraken/X64/Test/asm/test_lea_rexx.S
+ create mode 100644 Kraken/X64/Test/asm/test_movl_store_sib.S
+ create mode 100644 Kraken/X64/Test/asm/test_movslq_sib.S
+ create mode 100644 Kraken/X64/Test/asm/test_shlq_shrq_r64.S
+ create mode 100644 Kraken/X64/Test/asm/test_subl_r32.S
+ create mode 100644 Kraken/X64/Test/asm/test_subl_r32_rexb.S
+ create mode 100644 Kraken/X64/Test/asm/test_testq_jcc.S
+ create mode 100644 Kraken/X64/Test/asm/test_vmovdqu_ymm_store_sib.S
+ create mode 100644 Kraken/X64/Test/asm/test_vmovq_xmm8.S
+
+diff --git a/Kraken/X64/Test/asm/test_addq_imm_jcc.S b/Kraken/X64/Test/asm/test_addq_imm_jcc.S
+new file mode 100644
+index 000000000..3fbf2e554
+--- /dev/null
++++ b/Kraken/X64/Test/asm/test_addq_imm_jcc.S
+@@ -0,0 +1,59 @@
++# Test: addq $4,%rcx and addq $2,%rcx (imm8) with carry-out to zero (ZF CF PF AF) and signed overflow,
++# followed by cmpq+jge and by jne, taken and not taken. Results go to qword slots below rsp; flags of each
++# case are recorded with setc/seto/sets/setz/setp. A taken branch writes 1 to byte 5 of the case's slot (the
++# slot's unwritten bytes keep the runner's 0xff stack fill).
++# Origin: exact operand forms from a verified x86-64 graph-canonization routine.
++# case 7: addq $4,%rcx from -4: 0: ZF=1 CF=1 PF=1 AF=1; then cmpq %r15,%rcx; jge with r15=0: taken
++movq $-4, %rcx
++addq $4, %rcx
++setc -704(%rsp)
++seto -703(%rsp)
++sets -702(%rsp)
++setz -701(%rsp)
++setp -700(%rsp)
++movq $0, %r15
++cmpq %r15, %rcx
++jge .L1_8
++jmp .L2_8
++.L1_8:
++movb $1, -699(%rsp)
++.L2_8:
++# case 8: addq $2,%rcx from 0x7ffffffffffffffe: OF=1 SF=1; jne taken. Then from -2 to 0: jne not taken (case 9)
++movq $0x7ffffffffffffffe, %rcx
++addq $2, %rcx
++setc -696(%rsp)
++seto -695(%rsp)
++sets -694(%rsp)
++setz -693(%rsp)
++setp -692(%rsp)
++jne .L1_9
++jmp .L2_9
++.L1_9:
++movb $1, -691(%rsp)
++.L2_9:
++movq $-2, %rcx
++addq $2, %rcx
++setc -688(%rsp)
++seto -687(%rsp)
++sets -686(%rsp)
++setz -685(%rsp)
++setp -684(%rsp)
++jne .L1_10
++jmp .L2_10
++.L1_10:
++movb $1, -683(%rsp)
++.L2_10:
++# read back this test's slots
++movq -704(%rsp), %rbx
++movq -696(%rsp), %rcx
++movq -688(%rsp), %rdx
++# all slots [rsp-760, rsp-600) also go to ymm0..ymm4, 4 slots each
++vmovdqu -760(%rsp), %ymm0
++vmovdqu -728(%rsp), %ymm1
++vmovdqu -696(%rsp), %ymm2
++vmovdqu -664(%rsp), %ymm3
++vmovdqu -632(%rsp), %ymm4
++# last: cmpq, which defines every flag: 0x10 - 0x1f: CF=1 SF=1 AF=1 PF=0
++movq $0x10, %rax
++movq $0x1f, %r13
++cmpq %r13, %rax
+diff --git a/Kraken/X64/Test/asm/test_cmovcc_r32.S b/Kraken/X64/Test/asm/test_cmovcc_r32.S
+new file mode 100644
+index 000000000..cb89660f6
+--- /dev/null
++++ b/Kraken/X64/Test/asm/test_cmovcc_r32.S
+@@ -0,0 +1,73 @@
++# Test: 32-bit cmovg/cmovl r32,r32 (including a REX.B source, cmovg %r12d,%ebp), taken and not taken, with the
++# condition decided by ZF, by SF!=OF and by SF==OF after signed overflow in cmpl. Each destination has nonzero
++# upper 32 bits: a 32-bit cmov zero-extends its destination whether or not the condition holds, and ignores
++# the source's upper 32 bits. Results go to qword slots below rsp; flags of each case are recorded with
++# setc/seto/sets/setz/setp.
++# Origin: exact operand forms from a verified x86-64 graph-canonization routine.
++# A: cmovg %r12d,%ebp taken (5 > 3): rbp = 7
++movq $0xffffffff00000007, %r12
++movq $0xdeadbeef11111111, %rbp
++movl $5, %edx
++movl $3, %ecx
++cmpl %ecx, %edx
++cmovg %r12d, %ebp
++movq %rbp, -600(%rsp)
++# B: cmovg %r12d,%ebp not taken (ZF=1): rbp = 0x11111111 (upper zeroed)
++movq $0xdeadbeef11111111, %rbp
++movl $3, %edx
++cmpl %ecx, %edx
++cmovg %r12d, %ebp
++movq %rbp, -592(%rsp)
++# C: not taken via SF!=OF (INT_MIN - 1 overflows, OF=1 SF=0): rbp = 0x22222222
++movq $0xcafe000022222222, %rbp
++movl $0x80000000, %edx
++movl $1, %ecx
++cmpl %ecx, %edx
++cmovg %r12d, %ebp
++movq %rbp, -584(%rsp)
++# D: taken via SF==OF=1 (INT_MAX - (-1) overflows): rbp = 0xaaaaaaaa
++movq $0x99999999aaaaaaaa, %r12
++movq $0x0102030405060708, %rbp
++movl $0x7fffffff, %edx
++movl $0xffffffff, %ecx
++cmpl %ecx, %edx
++cmovg %r12d, %ebp
++movq %rbp, -576(%rsp)
++# E: cmovl %eax,%ebp taken (-5 < 10): rbp = 0xfffffffb
++movq $0x12345678fffffffb, %rax
++movq $0xabcdef000000000a, %rbp
++cmpl %ebp, %eax
++cmovl %eax, %ebp
++movq %rbp, -568(%rsp)
++# F: cmovl %eax,%ebp not taken (10 < 3 false): rbp = 3
++movq $0x123456780000000a, %rax
++movq $0xffffffff00000003, %rbp
++cmpl %ebp, %eax
++cmovl %eax, %ebp
++movq %rbp, -560(%rsp)
++# G: cmovl not taken via overflow (INT_MAX - (-1): SF=OF=1): rbp = 0xffffffff
++movq $0x000000017fffffff, %rax
++movq $0xabcd0000ffffffff, %rbp
++cmpl %ebp, %eax
++cmovl %eax, %ebp
++movq %rbp, -552(%rsp)
++# H: cmovg %eax,%esi taken (7 > 2): rsi = 7
++movq $0xf0f0f0f000000007, %rax
++movq $0x5555555500000002, %rsi
++cmpl %esi, %eax
++cmovg %eax, %esi
++movq %rsi, -544(%rsp)
++# I (last; final flags compared): cmovg %eax,%esi not taken (2 > 2 false): rsi = 2
++movq $0xf0f0f0f000000002, %rax
++movq $0x5555555500000002, %rsi
++cmpl %esi, %eax
++cmovg %eax, %esi
++movq -600(%rsp), %rbx
++movq -592(%rsp), %rcx
++movq -584(%rsp), %rdx
++movq -576(%rsp), %rdi
++movq -568(%rsp), %r8
++movq -560(%rsp), %r9
++movq -552(%rsp), %r10
++movq -544(%rsp), %r11
++movq %rbp, %r13
+diff --git a/Kraken/X64/Test/asm/test_cmp_jcc.S b/Kraken/X64/Test/asm/test_cmp_jcc.S
+new file mode 100644
+index 000000000..6b3df3ffb
+--- /dev/null
++++ b/Kraken/X64/Test/asm/test_cmp_jcc.S
+@@ -0,0 +1,125 @@
++# Test: cmpl %r9d,d(%r8,%rcx,4) for d = 0, 4, 8, 12 (REX.R+REX.B, SIB index*4) followed by jg, and cmpq
++# %r11,%rcx followed by jl, with equal operands, signed overflow (SF!=OF and SF==OF) and r9's upper 32 bits
++# ignored. Results go to qword slots below rsp; flags of each case are recorded with setc/seto/sets/setz/setp.
++# A taken branch writes 1 to byte 5 of the case's slot (the slot's unwritten bytes keep the runner's 0xff
++# stack fill).
++# Origin: exact operand forms from a verified x86-64 graph-canonization routine.
++movq $0x80000000ffffffff, %rax
++movq %rax, -416(%rsp)          # w0 = ffffffff (-1), w1 = 80000000 (INT_MIN)
++movq $0x7fffffff00000005, %rax
++movq %rax, -408(%rsp)          # w2 = 5, w3 = 7fffffff (INT_MAX)
++leaq -416(%rsp), %r8
++# case 0: cmpl %r9d,(%r8,%rcx,4), rcx=0: -1 - (-1) = 0: ZF=1 PF=1; jg not taken
++movq $0, %rcx
++movq $0xaaaaaaaaffffffff, %r9  # upper half of r9 must be ignored
++cmpl %r9d, (%r8,%rcx,4)
++setc -760(%rsp)
++seto -759(%rsp)
++sets -758(%rsp)
++setz -757(%rsp)
++setp -756(%rsp)
++jg .L1_1
++jmp .L2_1
++.L1_1:
++movb $1, -755(%rsp)
++.L2_1:
++# case 1: cmpl %r9d,4(%r8,%rcx,4), rcx=0, r9d=1: INT_MIN - 1 = 7fffffff: OF=1 SF=0 CF=0; jg not taken (SF!=OF)
++movl $1, %r9d
++cmpl %r9d, 4(%r8,%rcx,4)
++setc -752(%rsp)
++seto -751(%rsp)
++sets -750(%rsp)
++setz -749(%rsp)
++setp -748(%rsp)
++jg .L1_2
++jmp .L2_2
++.L1_2:
++movb $1, -747(%rsp)
++.L2_2:
++# case 2: cmpl %r9d,8(%r8,%rcx,4), rcx=-1 -> w1 = INT_MIN, r9d = 0x7fffffff: 80000000-7fffffff = 1: OF=1 CF=0; jg not taken
++movq $-1, %rcx
++movl $0x7fffffff, %r9d
++cmpl %r9d, 8(%r8,%rcx,4)
++setc -744(%rsp)
++seto -743(%rsp)
++sets -742(%rsp)
++setz -741(%rsp)
++setp -740(%rsp)
++jg .L1_3
++jmp .L2_3
++.L1_3:
++movb $1, -739(%rsp)
++.L2_3:
++# case 3: cmpl %r9d,12(%r8,%rcx,4), rcx=0 -> w3 = INT_MAX, r9d = -1: 7fffffff-ffffffff = 80000000: OF=1 SF=1 CF=1; jg taken
++movq $0, %rcx
++movl $-1, %r9d
++cmpl %r9d, 12(%r8,%rcx,4)
++setc -736(%rsp)
++seto -735(%rsp)
++sets -734(%rsp)
++setz -733(%rsp)
++setp -732(%rsp)
++jg .L1_4
++jmp .L2_4
++.L1_4:
++movb $1, -731(%rsp)
++.L2_4:
++# case 4: cmpl %r9d,4(%r8,%rcx,4), rcx=1 -> w2 = 5, r9d = 3: 5-3=2: all clear; jg taken
++movq $1, %rcx
++movl $3, %r9d
++cmpl %r9d, 4(%r8,%rcx,4)
++setc -728(%rsp)
++seto -727(%rsp)
++sets -726(%rsp)
++setz -725(%rsp)
++setp -724(%rsp)
++jg .L1_5
++jmp .L2_5
++.L1_5:
++movb $1, -723(%rsp)
++.L2_5:
++# case 5: cmpq %r11,%rcx; jl: rcx=-1 < r11=1 signed (CF=0 unsigned-wise: ff..ff - 1, no borrow): jl taken
++movq $-1, %rcx
++movq $1, %r11
++cmpq %r11, %rcx
++setc -720(%rsp)
++seto -719(%rsp)
++sets -718(%rsp)
++setz -717(%rsp)
++setp -716(%rsp)
++jl .L1_6
++jmp .L2_6
++.L1_6:
++movb $1, -715(%rsp)
++.L2_6:
++# case 6: cmpq %r11,%rcx with 8000000000000000 - 1: OF=1 SF=0: jl taken (SF!=OF)
++movq $0x8000000000000000, %rcx
++cmpq %r11, %rcx
++setc -712(%rsp)
++seto -711(%rsp)
++sets -710(%rsp)
++setz -709(%rsp)
++setp -708(%rsp)
++jl .L1_7
++jmp .L2_7
++.L1_7:
++movb $1, -707(%rsp)
++.L2_7:
++# read back this test's slots
++movq -760(%rsp), %rbx
++movq -752(%rsp), %rcx
++movq -744(%rsp), %rdx
++movq -736(%rsp), %rsi
++movq -728(%rsp), %rdi
++movq -720(%rsp), %rbp
++movq -712(%rsp), %r8
++# all slots [rsp-760, rsp-600) also go to ymm0..ymm4, 4 slots each
++vmovdqu -760(%rsp), %ymm0
++vmovdqu -728(%rsp), %ymm1
++vmovdqu -696(%rsp), %ymm2
++vmovdqu -664(%rsp), %ymm3
++vmovdqu -632(%rsp), %ymm4
++# last: cmpq, which defines every flag: 0x10 - 0x1f: CF=1 SF=1 AF=1 PF=0
++movq $0x10, %rax
++movq $0x1f, %r13
++cmpq %r13, %rax
+diff --git a/Kraken/X64/Test/asm/test_decq_jcc.S b/Kraken/X64/Test/asm/test_decq_jcc.S
+new file mode 100644
+index 000000000..86a35486e
+--- /dev/null
++++ b/Kraken/X64/Test/asm/test_decq_jcc.S
+@@ -0,0 +1,93 @@
++# Test: decq %rax (CF unchanged, preset to 0 and to 1; OF on 0x8000..00) followed by cmpq %r13,%rax and jb,
++# and by testq %rax,%rax with js/jns, each taken and not taken. Results go to qword slots below rsp; flags of
++# each case are recorded with setc/seto/sets/setz/setp. A taken branch writes 1 to byte 5 of the case's slot
++# (the slot's unwritten bytes keep the runner's 0xff stack fill).
++# Origin: exact operand forms from a verified x86-64 graph-canonization routine.
++# case 14: rax = 0: decq %rax -> ff..ff (CF preset 0 stays 0); cmpq %r13,%rax with r13 = 0x0f: ff..ff <u 0f false; jb not taken
++movq $0, %rax
++movq $0x0f, %r13
++movl $0, %ebx
++cmpl $0, %ebx                  # CF=0 preset
++decq %rax
++setc -648(%rsp)
++seto -647(%rsp)
++sets -646(%rsp)
++setz -645(%rsp)
++setp -644(%rsp)
++cmpq %r13, %rax
++setc -640(%rsp)
++seto -639(%rsp)
++sets -638(%rsp)
++setz -637(%rsp)
++setp -636(%rsp)
++jb .L1_15
++jmp .L2_15
++.L1_15:
++movb $1, -635(%rsp)
++.L2_15:
++# case 15: rax = 4: decq -> 3 (CF preset 1 stays 1); cmpq %r13,%rax: 3 <u 0f: CF=1; jb taken
++movq $4, %rax
++movl $0, %ebx
++cmpl $1, %ebx                  # CF=1 preset
++decq %rax
++setc -632(%rsp)
++seto -631(%rsp)
++sets -630(%rsp)
++setz -629(%rsp)
++setp -628(%rsp)
++cmpq %r13, %rax
++setc -624(%rsp)
++seto -623(%rsp)
++sets -622(%rsp)
++setz -621(%rsp)
++setp -620(%rsp)
++jb .L1_16
++jmp .L2_16
++.L1_16:
++movb $1, -619(%rsp)
++.L2_16:
++# case 16: rax = 0x10: decq -> 0x0f; cmpq: 0f - 0f = 0: ZF=1 CF=0; jb not taken
++movq $0x10, %rax
++decq %rax
++cmpq %r13, %rax
++setc -616(%rsp)
++seto -615(%rsp)
++sets -614(%rsp)
++setz -613(%rsp)
++setp -612(%rsp)
++jb .L1_17
++jmp .L2_17
++.L1_17:
++movb $1, -611(%rsp)
++.L2_17:
++# case 17: decq from 0x8000000000000000: OF=1; testq %rax,%rax; js not taken (7fff..); then jns taken
++movq $0x8000000000000000, %rax
++decq %rax
++seto -608(%rsp)
++testq %rax, %rax
++sets -607(%rsp)
++js .L1_18
++movb $1, -606(%rsp)
++.L1_18:
++jns .L2_18
++jmp .L3_18
++.L2_18:
++movb $1, -605(%rsp)
++.L3_18:
++# read back this test's slots
++movq -648(%rsp), %rbx
++movq -640(%rsp), %rcx
++movq -632(%rsp), %rdx
++movq -624(%rsp), %rsi
++movq -616(%rsp), %rdi
++movq -608(%rsp), %rbp
++# all slots [rsp-760, rsp-600) also go to ymm0..ymm4, 4 slots each
++vmovdqu -760(%rsp), %ymm0
++vmovdqu -728(%rsp), %ymm1
++vmovdqu -696(%rsp), %ymm2
++vmovdqu -664(%rsp), %ymm3
++vmovdqu -632(%rsp), %ymm4
++# last: cmpq, which defines every flag: 0x10 - 0x1f: CF=1 SF=1 AF=1 PF=0
++movq $0x10, %rax
++movq $0x1f, %r13
++cmpq %r13, %rax
+diff --git a/Kraken/X64/Test/asm/test_incl.S b/Kraken/X64/Test/asm/test_incl.S
+new file mode 100644
+index 000000000..f5f9d3619
+--- /dev/null
++++ b/Kraken/X64/Test/asm/test_incl.S
+@@ -0,0 +1,66 @@
++# Test: incl on registers and memory: incl %eax, incl %ebp, incl (%rax), incl (%r15,%rdx,4) (REX.B base,
++# negative index). inc leaves CF unchanged (preset to 0 and to 1); OF on 0x7fffffff, ZF on 0xffffffff, SF, PF,
++# AF. Register destinations have their upper 32 bits zeroed; neighbouring memory is unchanged. Results go to
++# qword slots below rsp; flags of each case are recorded with setc/seto/sets/setz/setp.
++# Origin: exact operand forms from a verified x86-64 graph-canonization routine.
++movl $0, %r13d
++movq $0xdeadbeef7fffffff, %rbx
++movq %rbx, -448(%rsp)          # word at -448 = 7fffffff, -444 = deadbeef
++movq $0x00000000ffffffff, %rbx
++movq %rbx, -440(%rsp)          # -440 = ffffffff, -436 = 00000000
++movq $0xfffffffefffffffe, %rbx
++movq %rbx, -432(%rsp)          # -432 = fffffffe, -428 = fffffffe
++# 1: incl %eax: ffffffff_fffffffe -> 00000000_ffffffff, CF=1 kept, SF=1
++movq $0xfffffffffffffffe, %rax
++cmpl $1, %r13d
++incl %eax
++movq %rax, -600(%rsp)
++setc -520(%rsp)
++seto -519(%rsp)
++sets -518(%rsp)
++setz -517(%rsp)
++setp -516(%rsp)
++# 2: incl %ebp: 12345678_7fffffff -> 00000000_80000000, CF=0 kept, OF=1 SF=1
++movq $0x123456787fffffff, %rbp
++cmpl $0, %r13d
++incl %ebp
++movq %rbp, -592(%rsp)
++setc -512(%rsp)
++seto -511(%rsp)
++sets -510(%rsp)
++setz -509(%rsp)
++setp -508(%rsp)
++# 3: incl (%rax), rax = rsp-448: 7fffffff -> 80000000, CF=1 kept, OF=1
++leaq -448(%rsp), %rax
++cmpl $1, %r13d
++incl (%rax)
++setc -504(%rsp)
++seto -503(%rsp)
++sets -502(%rsp)
++setz -501(%rsp)
++setp -500(%rsp)
++# 4: incl (%r15,%rdx,4), r15 = rsp-428, rdx = -3: word at -440 ffffffff -> 0, CF=0 kept, ZF=1
++leaq -428(%rsp), %r15
++movq $-3, %rdx
++cmpl $0, %r13d
++incl (%r15,%rdx,4)
++setc -496(%rsp)
++seto -495(%rsp)
++sets -494(%rsp)
++setz -493(%rsp)
++setp -492(%rsp)
++# 5 (last; final flags incl. AF): incl (%r15,%rdx,4), rdx = -1: word at -432 fffffffe -> ffffffff, CF=1 kept
++movq $-1, %rdx
++cmpl $1, %r13d
++incl (%r15,%rdx,4)
++movq -600(%rsp), %rax
++movq -592(%rsp), %rbx
++movq -520(%rsp), %rcx
++movq -512(%rsp), %rsi
++movq -504(%rsp), %rdi
++movq -496(%rsp), %r8
++movq -448(%rsp), %r9           # deadbeef 80000000
++movq -440(%rsp), %r10          # 00000000 00000000
++movq -432(%rsp), %r11          # fffffffe ffffffff
++movq -424(%rsp), %r12          # untouched fill
++movq -456(%rsp), %r14          # untouched fill
+diff --git a/Kraken/X64/Test/asm/test_incl_mem_sib.S b/Kraken/X64/Test/asm/test_incl_mem_sib.S
+new file mode 100644
+index 000000000..af42561c1
+--- /dev/null
++++ b/Kraken/X64/Test/asm/test_incl_mem_sib.S
+@@ -0,0 +1,95 @@
++# Test: incl disp(base,index,4) with a REX.B base and REX.X index: incl (%r14,%rcx,4), incl 4(%r14,%rcx,4),
++# incl (%r14,%r11,4), with negative and positive indices. CF unchanged (preset 0 and 1), OF/ZF/SF/PF/AF; only
++# the target 32-bit word changes (the whole region and the qword above it are read back).
++# Origin: exact operand forms from a verified x86-64 graph-canonization routine.
++# Data region D = [rsp-448, rsp-384), 8 qwords; r14 = rsp-416, so word w is at r14 + 4w, w in -8..7.
++# Per-case flags go to 8-byte slots at rsp-600+8k via setc/seto/sets/setz/setp (bytes 5..7 stay 0xff).
++movq $0x0000000fa5a5a5a5, %rax
++movq %rax, -448(%rsp)          # w-8 = a5a5a5a5 (sentinel), w-7 = 0000000f
++movq $0xfffffffe5a5a5a5a, %rax
++movq %rax, -440(%rsp)          # w-6 = 5a5a5a5a, w-5 = fffffffe
++movq $0x0123456789abcdef, %rax
++movq %rax, -432(%rsp)          # w-4, w-3 sentinels
++movq $0xdeadbeef7fffffff, %rax
++movq %rax, -424(%rsp)          # w-2 = 7fffffff, w-1 = deadbeef
++movq $0xcafebabeffffffff, %rax
++movq %rax, -416(%rsp)          # w0 = ffffffff, w1 = cafebabe
++movq $0x12345678ffffffff, %rax
++movq %rax, -408(%rsp)          # w2 = ffffffff (sentinel), w3 = 12345678
++movq $0x8000000000000000, %rax
++movq %rax, -400(%rsp)          # w4 = 00000000, w5 = 80000000
++movq $0xfedcba9876543210, %rax
++movq %rax, -392(%rsp)          # w6, w7 sentinels
++leaq -416(%rsp), %r14
++movl $0, %ebx
++# case 0: CF=1 preset; incl (%r14,%rcx,4), rcx=-2: 7fffffff -> 80000000, OF=1 SF=1 ZF=0 PF=1, CF stays 1
++movq $-2, %rcx
++cmpl $1, %ebx                  # CF=1
++incl (%r14,%rcx,4)
++setc -600(%rsp)
++seto -599(%rsp)
++sets -598(%rsp)
++setz -597(%rsp)
++setp -596(%rsp)
++# case 1: CF=0 preset; incl 4(%r14,%rcx,4), rcx=-1: ffffffff -> 0, ZF=1 PF=1 OF=0 SF=0, CF stays 0 (no carry-out)
++movq $-1, %rcx
++cmpl $0, %ebx                  # CF=0
++incl 4(%r14,%rcx,4)
++setc -592(%rsp)
++seto -591(%rsp)
++sets -590(%rsp)
++setz -589(%rsp)
++setp -588(%rsp)
++# case 2: CF=1 preset; incl (%r14,%rcx,4), rcx=3: 12345678 -> 12345679, PF=0, CF stays 1
++movq $3, %rcx
++cmpl $1, %ebx
++incl (%r14,%rcx,4)
++setc -584(%rsp)
++seto -583(%rsp)
++sets -582(%rsp)
++setz -581(%rsp)
++setp -580(%rsp)
++# case 3: CF=0 preset; incl 4(%r14,%rcx,4), rcx=-6: fffffffe -> ffffffff, SF=1 PF=1
++movq $-6, %rcx
++cmpl $0, %ebx
++incl 4(%r14,%rcx,4)
++setc -576(%rsp)
++seto -575(%rsp)
++sets -574(%rsp)
++setz -573(%rsp)
++setp -572(%rsp)
++# case 4: CF=1 preset; incl 4(%r14,%rcx,4), rcx=4: 80000000 -> 80000001, SF=1 OF=0 PF=0
++movq $4, %rcx
++cmpl $1, %ebx
++incl 4(%r14,%rcx,4)
++setc -568(%rsp)
++seto -567(%rsp)
++sets -566(%rsp)
++setz -565(%rsp)
++setp -564(%rsp)
++# case 5 (last; final flags incl. AF): CF=1 preset; incl (%r14,%r11,4), r11=-7:
++# 0000000f -> 00000010, AF=1 PF=0 ZF=0 SF=0 OF=0, CF stays 1
++movq $-7, %r11
++cmpl $1, %ebx
++incl (%r14,%r11,4)
++setc -560(%rsp)
++seto -559(%rsp)
++sets -558(%rsp)
++setz -557(%rsp)
++setp -556(%rsp)
++# read back D (independent rsp-relative addressing) and the flag slots
++movq -448(%rsp), %rax          # 00000010 a5a5a5a5
++movq -440(%rsp), %rbx          # ffffffff 5a5a5a5a
++movq -432(%rsp), %rcx          # unchanged
++movq -424(%rsp), %rdx          # deadbeef 80000000
++movq -416(%rsp), %rsi          # cafebabe 00000000
++movq -408(%rsp), %rdi          # 12345679 ffffffff
++movq -400(%rsp), %rbp          # 80000001 00000000
++movq -392(%rsp), %r8           # unchanged
++movq -600(%rsp), %r9
++movq -592(%rsp), %r10
++movq -584(%rsp), %r11
++movq -576(%rsp), %r12
++movq -568(%rsp), %r13
++movq -560(%rsp), %r14
++movq -384(%rsp), %r15          # just above D: untouched 0xff fill
+diff --git a/Kraken/X64/Test/asm/test_incl_r15d.S b/Kraken/X64/Test/asm/test_incl_r15d.S
+new file mode 100644
+index 000000000..f900ac38f
+--- /dev/null
++++ b/Kraken/X64/Test/asm/test_incl_r15d.S
+@@ -0,0 +1,42 @@
++# Test: incl %r15d (32-bit inc of a REX.B register): upper 32 bits zeroed, CF unchanged (preset 0 and 1), OF
++# on 0x7fffffff, ZF on 0xffffffff, AF on 0x2f. Results go to qword slots below rsp; flags of each case are
++# recorded with setc/seto/sets/setz/setp.
++# Origin: exact operand forms from a verified x86-64 graph-canonization routine.
++movl $0, %ebx
++# case 0: CF=0; r15 = ffffffff_7fffffff -> 00000000_80000000, OF=1 SF=1 PF=1
++movq $0xffffffff7fffffff, %r15
++cmpl $0, %ebx
++incl %r15d
++movq %r15, %r8
++setc -600(%rsp)
++seto -599(%rsp)
++sets -598(%rsp)
++setz -597(%rsp)
++setp -596(%rsp)
++# case 1: CF=0; r15 = deadbeef_ffffffff -> 0, ZF=1 PF=1, CF stays 0
++movq $0xdeadbeefffffffff, %r15
++cmpl $0, %ebx
++incl %r15d
++movq %r15, %r9
++setc -592(%rsp)
++seto -591(%rsp)
++sets -590(%rsp)
++setz -589(%rsp)
++setp -588(%rsp)
++# case 2: CF=1; r15 = 12345678_00000041 -> 00000000_00000042, CF stays 1, PF=1
++movq $0x1234567800000041, %r15
++cmpl $1, %ebx
++incl %r15d
++movq %r15, %r10
++setc -584(%rsp)
++seto -583(%rsp)
++sets -582(%rsp)
++setz -581(%rsp)
++setp -580(%rsp)
++# case 3 (last; final flags incl. AF): CF=1; r15 = 0x8000000f_0000002f -> 0x30, AF=1 PF=1
++movq $0x8000000f0000002f, %r15
++cmpl $1, %ebx
++incl %r15d
++movq -600(%rsp), %rax
++movq -592(%rsp), %rcx
++movq -584(%rsp), %rdx
+diff --git a/Kraken/X64/Test/asm/test_incq.S b/Kraken/X64/Test/asm/test_incq.S
+new file mode 100644
+index 000000000..ab7cd802a
+--- /dev/null
++++ b/Kraken/X64/Test/asm/test_incq.S
+@@ -0,0 +1,59 @@
++# Test: incq r64 on rax, rbx, rcx, r8, r9, r11: CF unchanged (preset 0 and 1), OF on 0x7fff..ff, ZF on -1,
++# carry across bit 31, SF, PF, AF. Results go to qword slots below rsp; flags of each case are recorded with
++# setc/seto/sets/setz/setp.
++# Origin: exact operand forms from a verified x86-64 graph-canonization routine.
++movl $0, %r13d
++# r8: 7fffffffffffffff -> 8000000000000000, CF=1 preset kept, OF=1 SF=1 PF=1
++movq $0x7fffffffffffffff, %r8
++cmpl $1, %r13d
++incq %r8
++setc -600(%rsp)
++seto -599(%rsp)
++sets -598(%rsp)
++setz -597(%rsp)
++setp -596(%rsp)
++# r9: ffffffffffffffff -> 0, CF=0 preset kept (no carry-out), ZF=1 PF=1
++movq $0xffffffffffffffff, %r9
++cmpl $0, %r13d
++incq %r9
++setc -592(%rsp)
++seto -591(%rsp)
++sets -590(%rsp)
++setz -589(%rsp)
++setp -588(%rsp)
++# r11: 00000000ffffffff -> 0000000100000000 (64-bit carry across bit 31), CF=1 kept, ZF=0 PF=1
++movq $0x00000000ffffffff, %r11
++cmpl $1, %r13d
++incq %r11
++setc -584(%rsp)
++seto -583(%rsp)
++sets -582(%rsp)
++setz -581(%rsp)
++setp -580(%rsp)
++# rax: -2 -> -1, CF=0 kept, SF=1 PF=1
++movq $-2, %rax
++cmpl $0, %r13d
++incq %rax
++setc -576(%rsp)
++seto -575(%rsp)
++sets -574(%rsp)
++setz -573(%rsp)
++setp -572(%rsp)
++# rcx: -1 -> 0, CF=1 kept, ZF=1
++movq $-1, %rcx
++cmpl $1, %r13d
++incq %rcx
++setc -568(%rsp)
++seto -567(%rsp)
++sets -566(%rsp)
++setz -565(%rsp)
++setp -564(%rsp)
++# rbx (last; final flags incl. AF): 0x123456789abcdeff -> ...df00, CF=1 kept, AF=1 PF=1
++movq $0x123456789abcdeff, %rbx
++cmpl $1, %r13d
++incq %rbx
++movq -600(%rsp), %rdx
++movq -592(%rsp), %rsi
++movq -584(%rsp), %rdi
++movq -576(%rsp), %rbp
++movq -568(%rsp), %r10
+diff --git a/Kraken/X64/Test/asm/test_lea_rexx.S b/Kraken/X64/Test/asm/test_lea_rexx.S
+new file mode 100644
+index 000000000..1a4d15912
+--- /dev/null
++++ b/Kraken/X64/Test/asm/test_lea_rexx.S
+@@ -0,0 +1,39 @@
++# Test: leaq (%rdx,%r9,4),%rsi (REX.X index, no displacement) with positive and negative indices, 64-bit
++# wraparound and an index with upper bits set; plus leaq/leal disp(base) forms (leal truncates to 32 bits and
++# zeroes the upper half). lea changes no flag: the flags set once by cmpl (CF=1 SF=1 AF=1 PF=1 ZF=0 OF=0) must
++# survive.
++# Origin: exact operand forms from a verified x86-64 graph-canonization routine.
++movl $0, %ebx
++cmpl $1, %ebx                  # CF=1 SF=1 AF=1 PF=1 ZF=0 OF=0
++# case 0: lab + e + 1 with a realistic pointer and positive index
++movq $0x00007ffe12340000, %rdx
++movq $0x25, %r9
++leaq (%rdx,%r9,4), %rsi        # 7ffe12340094
++movq %rsi, %r8
++# case 1: negative index (signed)
++movq $-7, %r9
++leaq (%rdx,%r9,4), %rsi        # 7ffe1233ffe4
++movq %rsi, %r10
++# case 2: 64-bit wraparound, index with upper bits set
++movq $0xfffffffffffffff0, %rdx
++movq $0x4000000000000008, %r9
++leaq (%rdx,%r9,4), %rsi        # (2^64-16) + 2^64 + 32 mod 2^64 = 0x10
++movq %rsi, %r12
++# case 3: index*4 overflow into bit 63 only
++movq $0x1, %rdx
++movq $0x2000000000000000, %r9
++leaq (%rdx,%r9,4), %rsi        # 8000000000000001
++# neighbours
++movq $0xffffffffffffffff, %rax
++leaq 1(%rax), %rbx             # 0
++leaq -1(%rsi), %r13            # 8000000000000000 (rsi from case 3)
++movq $0, %rdi
++leaq -1(%rdi), %r14            # ffffffffffffffff
++movq $2, %r15
++leaq -3(%r15), %r11            # ffffffffffffffff
++movq $0xdeadbeefffffffff, %rcx
++leal 1(%rcx), %eax             # 00000000 (upper 32 zeroed, no carry into bit 32)
++leal 2(%rcx), %r15d            # 00000001 (REX.R variant of the same class shape)
++movq $0x000000017ffffffe, %rcx
++leal 3(%rcx), %edx             # 80000001
++leal 1(%rcx), %ebp             # 7fffffff
+diff --git a/Kraken/X64/Test/asm/test_movl_store_sib.S b/Kraken/X64/Test/asm/test_movl_store_sib.S
+new file mode 100644
+index 000000000..032b952a0
+--- /dev/null
++++ b/Kraken/X64/Test/asm/test_movl_store_sib.S
+@@ -0,0 +1,62 @@
++# Test: 32-bit stores movl %eax,d(%rsi,%rcx,4) for d = 4, 8, 12 (SIB base+index*4, disp8) and movl
++# %ecx,(%rsi,%rcx,4), with positive and negative indices. Every source has nonzero upper 32 bits; only the low
++# 32 bits reach memory, neighbouring bytes are unchanged, and the flags (set once by cmpl before the stores:
++# CF=1 SF=1 AF=1 PF=1 ZF=0 OF=0) are unchanged.
++# Origin: exact operand forms from a verified x86-64 graph-canonization routine.
++movq $0x0001020304050607, %rax
++movq %rax, -448(%rsp)          # w-4 = 04050607, w-3 = 00010203
++movq $0x18191a1b1c1d1e1f, %rax
++movq %rax, -440(%rsp)          # w-2, w-1
++movq $0x2021222324252627, %rax
++movq %rax, -432(%rsp)          # w0, w1
++movq $0x28292a2b2c2d2e2f, %rax
++movq %rax, -424(%rsp)          # w2, w3
++movq $0x3031323334353637, %rax
++movq %rax, -416(%rsp)          # w4, w5
++movq $0x38393a3b3c3d3e3f, %rax
++movq %rax, -408(%rsp)          # w6, w7
++movq $0x4041424344454647, %rax
++movq %rax, -400(%rsp)          # w8, w9
++movq $0x48494a4b4c4d4e4f, %rax
++movq %rax, -392(%rsp)          # w10, w11
++leaq -432(%rsp), %rsi
++movl $0, %ebx
++cmpl $1, %ebx                  # 0 - 1: CF=1 SF=1 AF=1 PF=1 (low byte ff) ZF=0 OF=0
++# case 0: rcx=0, movl %eax,4(%rsi,%rcx,4) -> w1 = 11111111
++movq $0, %rcx
++movq $0xdeadbeef11111111, %rax
++movl %eax, 4(%rsi,%rcx,4)
++# case 1: rcx=1, movl %eax,8(%rsi,%rcx,4) -> w3 = 80000000
++movq $1, %rcx
++movq $0xcafebabe80000000, %rax
++movl %eax, 8(%rsi,%rcx,4)
++# case 2: rcx=2, movl %eax,12(%rsi,%rcx,4) -> w5 = ffffffff
++movq $2, %rcx
++movq $0x00000001ffffffff, %rax
++movl %eax, 12(%rsi,%rcx,4)
++# case 3: negative index rcx=-4, movl %eax,12(%rsi,%rcx,4) -> rsi-4 = w-1 = 00000000
++movq $-4, %rcx
++movq $0xffffffff00000000, %rax
++movl %eax, 12(%rsi,%rcx,4)
++# case 4: negative index rcx=-3, movl %eax,4(%rsi,%rcx,4) -> rsi-8 = w-2 = 7fffffff
++movq $-3, %rcx
++movq $0x123456787fffffff, %rax
++movl %eax, 4(%rsi,%rcx,4)
++# case 5: rcx=4, movl %eax,8(%rsi,%rcx,4) -> w6 = 01234567 (8-byte aligned address)
++movq $4, %rcx
++movq $0x8000000001234567, %rax
++movl %eax, 8(%rsi,%rcx,4)
++# case 6 (neighbour form, old class): rcx=9, movl %ecx,(%rsi,%rcx,4) -> w9 = 00000009
++movq $9, %rcx
++movl %ecx, (%rsi,%rcx,4)
++# read back D (independent rsp-relative addressing)
++movq -448(%rsp), %rax          # 00010203 04050607 (unchanged)
++movq -440(%rsp), %rbx          # 00000000 7fffffff
++movq -432(%rsp), %rcx          # 11111111 24252627
++movq -424(%rsp), %rdx          # 80000000 2c2d2e2f
++movq -416(%rsp), %rdi          # ffffffff 34353637
++movq -408(%rsp), %r8           # 38393a3b 01234567
++movq -400(%rsp), %r9           # 00000009 44454647
++movq -392(%rsp), %r10          # 48494a4b 4c4d4e4f (unchanged)
++movq -456(%rsp), %r11          # just below D: ff fill
++movq -384(%rsp), %r12          # just above D: ff fill
+diff --git a/Kraken/X64/Test/asm/test_movslq_sib.S b/Kraken/X64/Test/asm/test_movslq_sib.S
+new file mode 100644
+index 000000000..a1c5b94a5
+--- /dev/null
++++ b/Kraken/X64/Test/asm/test_movslq_sib.S
+@@ -0,0 +1,22 @@
++# Test: movslq disp(base,index,4),r64 (movslq 0(%r10,%rcx,4),%rax, movslq 4(%r10,%rcx,4),%rax (REX.B base),
++# movslq (%rsi,%r9,4),%rdx (REX.X index)): sign extension of negative and positive words, with negative and
++# zero indices.
++# Origin: exact operand forms from a verified x86-64 graph-canonization routine.
++# movslq 0(%r10,%rcx,4) / 4(%r10,%rcx,4) / (%rsi,%r9,4): sign extension, negative and positive index
++movq $0x7fffffff80000000, %rbx
++movq %rbx, -480(%rsp)          # w0 = 80000000, w1 = 7fffffff
++movq $0x00000005ffffffff, %rbx
++movq %rbx, -472(%rsp)          # w2 = ffffffff, w3 = 00000005
++leaq -472(%rsp), %r10          # r10 -> w2
++movq $-2, %rcx
++movslq 0(%r10,%rcx,4), %rax    # w0 -> ffffffff80000000
++movq %rax, %r13
++movslq 4(%r10,%rcx,4), %rax    # w1 -> 000000007fffffff
++movq %rax, %r14
++movq $0, %rcx
++movslq 4(%r10,%rcx,4), %rax    # w3 -> 5
++movq %rax, %rbx
++leaq -464(%rsp), %rsi          # rsi -> w4 (one past w3)
++movq $-2, %r9
++movslq (%rsi,%r9,4), %rdx      # w2 -> ffffffffffffffff
++movq %rdx, %rdi
+diff --git a/Kraken/X64/Test/asm/test_shlq_shrq_r64.S b/Kraken/X64/Test/asm/test_shlq_shrq_r64.S
+new file mode 100644
+index 000000000..c75b8c572
+--- /dev/null
++++ b/Kraken/X64/Test/asm/test_shlq_shrq_r64.S
+@@ -0,0 +1,99 @@
++# Test: shlq/shrq on r64 by %cl (count masked to 6 bits; counts 0, 1, 5, 6, 63) and by immediate ($3, $6).
++# Flags (SDM): with a masked count c = 0 no flag changes; with c >= 1 CF is the last bit shifted out and
++# SF/ZF/PF come from the result, AF is undefined and OF is defined only for c = 1. So OF is recorded only for
++# c = 0 and c = 1, and AF never. Results go to qword slots below rsp; flags of each case are recorded with
++# setc/seto/sets/setz/setp. All slots go to ymm0..ymm4 at the end, and the last instruction is a cmpq, which
++# defines every flag.
++# Origin: exact operand forms from a verified x86-64 graph-canonization routine.
++# case 0: shrq %cl,%rdi, rcx = 70: count masked to 6 -> 0200000000000000; CF=0 ZF=0 SF=0 PF=1
++movabsq $-9223372036854775808, %rdi
++movq $70, %rcx
++shrq %cl, %rdi
++setc -760(%rsp)
++sets -758(%rsp)
++setz -757(%rsp)
++setp -756(%rsp)
++movq %rdi, %r8
++# case 1: shrq %cl,%rdi with rcx = 63 -> 1; CF=0 (bit 62 of 8000..), ZF=0, PF=0 (low byte 01)
++movabsq $-9223372036854775808, %rdi
++movq $63, %rcx
++shrq %cl, %rdi
++setc -752(%rsp)
++sets -750(%rsp)
++setz -749(%rsp)
++setp -748(%rsp)
++movq %rdi, %r9
++# case 2: count 0 (rcx = 64): flags unchanged from the preset (CF=1 SF=1 AF=1 PF=1 ZF=0 OF=0), rdi unchanged
++movl $0, %ebx
++cmpl $1, %ebx
++movabsq $-9223372036854775808, %rdi
++movq $64, %rcx
++shrq %cl, %rdi
++setc -744(%rsp)
++seto -743(%rsp)
++sets -742(%rsp)
++setz -741(%rsp)
++setp -740(%rsp)
++# case 3: shrq %cl,%rdi count 1: 8000.. -> 4000..; CF=0, OF = MSB of the original operand = 1
++movq $1, %rcx
++shrq %cl, %rdi
++setc -736(%rsp)
++seto -735(%rsp)
++sets -734(%rsp)
++setz -733(%rsp)
++setp -732(%rsp)
++movq %rdi, %r10
++# case 4: movl %edx,%ecx; shrq $6,%rdx; shlq %cl,%rdx. edx = 0x45 (69): word 1, bit 5 (count 69&63 = 5)
++movq $0xffffffff00000045, %rdx
++movl %edx, %ecx                # ecx = 45, upper rcx zeroed
++shrq $6, %rdx                  # 03fffffffc000001; CF = bit 5 of 0x45 = 0; PF (01) = 0
++setc -728(%rsp)
++sets -726(%rsp)
++setz -725(%rsp)
++setp -724(%rsp)
++movq %rcx, %r11
++movq $0x0400000000000000, %rdx # bit 58 set: shl by 5 moves it to bit 63
++shlq %cl, %rdx                 # 8000000000000000: CF = bit 59 = 0, SF=1, ZF=0, PF=1
++setc -720(%rsp)
++sets -718(%rsp)
++setz -717(%rsp)
++setp -716(%rsp)
++movq %rdx, %r12
++# case 5: shlq %cl,%rdx count 1 with carry out and OF: 0x8000000000000001 -> 2: CF=1, OF = CF xor MSB(result) = 1
++movq $1, %rcx
++movq $0x8000000000000001, %rdx
++shlq %cl, %rdx
++setc -712(%rsp)
++seto -711(%rsp)
++sets -710(%rsp)
++setz -709(%rsp)
++setp -708(%rsp)
++# case 6: shlq $3,%r15 and shlq $3,%rax: CF = bit 61; ZF case
++movq $0x2000000000000005, %r15
++shlq $3, %r15                  # 0000000000000028, CF=1
++setc -704(%rsp)
++sets -702(%rsp)
++setz -701(%rsp)
++setp -700(%rsp)
++movq $0xe000000000000000, %rax
++shlq $3, %rax                  # 0, CF=1 ZF=1 PF=1
++setc -696(%rsp)
++sets -694(%rsp)
++setz -693(%rsp)
++setp -692(%rsp)
++# case 7: shrq $6,%rbp: rbp = 0x7f -> 1, CF = bit 5 = 1
++movq $0x7f, %rbp
++shrq $6, %rbp
++setc -688(%rsp)
++sets -686(%rsp)
++setz -685(%rsp)
++setp -684(%rsp)
++# store the slots to ymm0..ymm4, then a final cmpq (all six flags defined): 5 - 0x80000005: CF=1 SF=1 PF (00) =1, AF=0
++vmovdqu -760(%rsp), %ymm0
++vmovdqu -728(%rsp), %ymm1
++vmovdqu -696(%rsp), %ymm2
++vmovdqu -664(%rsp), %ymm3
++vmovdqu -632(%rsp), %ymm4
++movq $5, %rsi
++movq $0x80000005, %r15
++cmpq %r15, %rsi
+diff --git a/Kraken/X64/Test/asm/test_subl_r32.S b/Kraken/X64/Test/asm/test_subl_r32.S
+new file mode 100644
+index 000000000..d999bbf94
+--- /dev/null
++++ b/Kraken/X64/Test/asm/test_subl_r32.S
+@@ -0,0 +1,44 @@
++# Test: subl r32,r32 without REX and with REX.R (subl %r14d,%eax, subl %ebp,%ecx): result and all six flags.
++# Destination and source carry nonzero upper 32 bits: the destination's are zeroed, the source's ignored.
++# Results go to qword slots below rsp; flags of each case are recorded with setc/seto/sets/setz/setp.
++# Origin: exact operand forms from a verified x86-64 graph-canonization routine.
++# 1: 5 - 7 = fffffffe: CF=1 SF=1 OF=0 ZF=0 PF=0
++movq $0xffffffff00000005, %rax
++movq $0x7777777700000007, %r14
++subl %r14d, %eax
++movq %rax, -600(%rsp)
++setc -500(%rsp)
++seto -499(%rsp)
++sets -498(%rsp)
++setz -497(%rsp)
++setp -496(%rsp)
++# 2: 80000000 - 1 = 7fffffff: OF=1 CF=0 SF=0 PF=1
++movq $0x1234567880000000, %rax
++movq $0xffffffff00000001, %r14
++subl %r14d, %eax
++movq %rax, -592(%rsp)
++setc -492(%rsp)
++seto -491(%rsp)
++sets -490(%rsp)
++setz -489(%rsp)
++setp -488(%rsp)
++# 3: x - x = 0: ZF=1 PF=1 CF=0
++movq $0xdead000012345678, %rcx
++movq $0xbeef000012345678, %rbp
++subl %ebp, %ecx
++movq %rcx, -584(%rsp)
++setc -484(%rsp)
++seto -483(%rsp)
++sets -482(%rsp)
++setz -481(%rsp)
++setp -480(%rsp)
++# 4 (last; final flags incl. AF): 7fffffff - ffffffff = 80000000: OF=1 SF=1 CF=1 AF=0
++movq $0x000000007fffffff, %rcx
++movq $0x00000000ffffffff, %rbp
++subl %ebp, %ecx
++movq -600(%rsp), %rbx
++movq -592(%rsp), %rdx
++movq -584(%rsp), %rsi
++movq -500(%rsp), %rdi
++movq -492(%rsp), %r8
++movq -484(%rsp), %r9
+diff --git a/Kraken/X64/Test/asm/test_subl_r32_rexb.S b/Kraken/X64/Test/asm/test_subl_r32_rexb.S
+new file mode 100644
+index 000000000..8fc3f4dc9
+--- /dev/null
++++ b/Kraken/X64/Test/asm/test_subl_r32_rexb.S
+@@ -0,0 +1,44 @@
++# Test: subl r32,r32 without REX and with REX.B / REX.R+REX.B (subl %edx,%eax, subl %eax,%r14d, subl
++# %r14d,%r9d, subl %ecx,%edx): result and all six flags, upper 32 bits of the destination zeroed. Results go
++# to qword slots below rsp; flags of each case are recorded with setc/seto/sets/setz/setp.
++# Origin: exact operand forms from a verified x86-64 graph-canonization routine.
++# 5: 0 - 1 = ffffffff: CF=1 SF=1 PF=1 AF=1
++movq $0x0000000100000000, %rax
++movq $0xffffffff00000001, %rdx
++subl %edx, %eax
++movq %rax, -600(%rsp)
++setc -500(%rsp)
++seto -499(%rsp)
++sets -498(%rsp)
++setz -497(%rsp)
++setp -496(%rsp)
++# 6: subl %eax,%r14d: 100 - 300 = ffffff38: CF=1 SF=1
++movq $0x4444444400000064, %r14
++movq $0x000000000000012c, %rax
++subl %eax, %r14d
++movq %r14, -592(%rsp)
++setc -492(%rsp)
++seto -491(%rsp)
++sets -490(%rsp)
++setz -489(%rsp)
++setp -488(%rsp)
++# 7: subl %r14d,%r9d: 80000000 - 7fffffff = 1: OF=1? (INT_MIN - INT_MAX overflows) CF=0
++movq $0x9999999980000000, %r9
++movq $0x000000017fffffff, %r14
++subl %r14d, %r9d
++movq %r9, -584(%rsp)
++setc -484(%rsp)
++seto -483(%rsp)
++sets -482(%rsp)
++setz -481(%rsp)
++setp -480(%rsp)
++# 8 (last; final flags incl. AF): subl %ecx,%edx: 10 - 1 = 0f: AF=1 PF=1 CF=0
++movq $0x00000abc00000010, %rdx
++movq $0xfffffff000000001, %rcx
++subl %ecx, %edx
++movq -600(%rsp), %rbx
++movq -592(%rsp), %rsi
++movq -584(%rsp), %rdi
++movq -500(%rsp), %r8
++movq -492(%rsp), %r10
++movq -484(%rsp), %r11
+diff --git a/Kraken/X64/Test/asm/test_testq_jcc.S b/Kraken/X64/Test/asm/test_testq_jcc.S
+new file mode 100644
+index 000000000..6c9aed893
+--- /dev/null
++++ b/Kraken/X64/Test/asm/test_testq_jcc.S
+@@ -0,0 +1,82 @@
++# Test: testq %rdi,(%rax,%rbp,8) (register against memory, SIB index*8) followed by jne, and testq $1,r64
++# followed by je, each taken and not taken. test clears CF (preset to 1) and OF; AF is undefined after test
++# and is not recorded. Results go to qword slots below rsp; flags of each case are recorded with
++# setc/seto/sets/setz/setp. A taken branch writes 1 to byte 5 of the case's slot (the slot's unwritten bytes
++# keep the runner's 0xff stack fill).
++# Origin: exact operand forms from a verified x86-64 graph-canonization routine.
++# case 10: testq %rdi,(%rax,%rbp,8): row word 2 = 0x8000000000000001, rdi = bit 63: nonzero, SF=1, CF=OF=0; jne taken
++movq $0x0000000000000002, %rbx
++movq %rbx, -480(%rsp)
++movq $0x4000000000000000, %rbx
++movq %rbx, -472(%rsp)
++movq $0x8000000000000001, %rbx
++movq %rbx, -464(%rsp)
++leaq -480(%rsp), %rax
++movq $2, %rbp
++movabsq $-9223372036854775808, %rdi
++movl $0, %ebx
++cmpl $1, %ebx                  # CF=1 preset: test must clear it
++testq %rdi, (%rax,%rbp,8)
++setc -680(%rsp)
++seto -679(%rsp)
++sets -678(%rsp)
++setz -677(%rsp)
++setp -676(%rsp)
++jne .L1_11
++jmp .L2_11
++.L1_11:
++movb $1, -675(%rsp)
++.L2_11:
++# case 11: testq %rdi,(%rax,%rbp,8), rbp=1: 4000.. & 8000.. = 0: ZF=1 PF=1; jne not taken
++movq $1, %rbp
++testq %rdi, (%rax,%rbp,8)
++setc -672(%rsp)
++seto -671(%rsp)
++sets -670(%rsp)
++setz -669(%rsp)
++setp -668(%rsp)
++jne .L1_12
++jmp .L2_12
++.L1_12:
++movb $1, -667(%rsp)
++.L2_12:
++# case 12: testq $1,%rcx with rcx=-3 (odd): ZF=0; je not taken. testq $1,%rdx with rdx=0x...fe: ZF=1; je taken (case 13)
++movq $-3, %rcx
++testq $1, %rcx
++setc -664(%rsp)
++seto -663(%rsp)
++sets -662(%rsp)
++setz -661(%rsp)
++setp -660(%rsp)
++je .L1_13
++jmp .L2_13
++.L1_13:
++movb $1, -659(%rsp)
++.L2_13:
++movq $0xfffffffffffffffe, %rdx
++testq $1, %rdx
++setc -656(%rsp)
++seto -655(%rsp)
++sets -654(%rsp)
++setz -653(%rsp)
++setp -652(%rsp)
++je .L1_14
++jmp .L2_14
++.L1_14:
++movb $1, -651(%rsp)
++.L2_14:
++# read back this test's slots
++movq -680(%rsp), %rbx
++movq -672(%rsp), %rcx
++movq -664(%rsp), %rdx
++movq -656(%rsp), %rsi
++# all slots [rsp-760, rsp-600) also go to ymm0..ymm4, 4 slots each
++vmovdqu -760(%rsp), %ymm0
++vmovdqu -728(%rsp), %ymm1
++vmovdqu -696(%rsp), %ymm2
++vmovdqu -664(%rsp), %ymm3
++vmovdqu -632(%rsp), %ymm4
++# last: cmpq, which defines every flag: 0x10 - 0x1f: CF=1 SF=1 AF=1 PF=0
++movq $0x10, %rax
++movq $0x1f, %r13
++cmpq %r13, %rax
+diff --git a/Kraken/X64/Test/asm/test_vmovdqu_ymm_store_sib.S b/Kraken/X64/Test/asm/test_vmovdqu_ymm_store_sib.S
+new file mode 100644
+index 000000000..955816fa4
+--- /dev/null
++++ b/Kraken/X64/Test/asm/test_vmovdqu_ymm_store_sib.S
+@@ -0,0 +1,106 @@
++# Test: 32-byte stores vmovdqu %ymm0,(base,index,1) (VEX2 c5 fe 7f) after vmovq r64,%xmm0, and vmovdqu
++# %ymm0,(%rsi,%r8,8) (VEX3, REX.X index). Before each store ymm0 holds four distinct nonzero qwords, so a
++# store of stale upper bits would show: vmovq zeroes bits 64..255, so each store after vmovq writes the source
++# qword and 24 zero bytes. The region below rsp starts as the runner's 0xff stack fill and the stores leave
++# 0xff gaps between them. The region is read back into ymm1..ymm8; r9 = OR of bytes 16..31 of the five
++# vmovq-then-store blocks (must be 0), r10 = AND of every gap and neighbouring qword (must be all ones). The
++# last instruction is a cmpq, so every flag is defined.
++# Origin: exact operand forms from a verified x86-64 graph-canonization routine.
++movabsq $0x0123456789abcdef, %rax
++movq %rax, -800(%rsp)
++movabsq $0xfedcba9876543210, %rax
++movq %rax, -792(%rsp)
++movabsq $0x00ff00ff55aa55aa, %rax
++movq %rax, -784(%rsp)
++movabsq $0x8000000000000001, %rax
++movq %rax, -776(%rsp)
++# rc 1: (%rdi,%rcx,1), rax = 0
++vmovdqu -800(%rsp), %ymm0
++movq $0, %rax
++vmovq %rax, %xmm0
++leaq -512(%rsp), %rdi
++movq $0, %rcx                         # (xor would leave AF undefined)
++vmovdqu %ymm0, (%rdi,%rcx,1)          # [-512, -480)
++# rc 2: (%rsi,%rcx,1), rax nonzero
++vmovdqu -800(%rsp), %ymm0
++movabsq $0x1122334455667788, %rax
++vmovq %rax, %xmm0
++leaq -400(%rsp), %rsi
++movq $-72, %rcx
++vmovdqu %ymm0, (%rsi,%rcx,1)          # [-472, -440)
++# rc 3: (%rdx,%rcx,1), rax nonzero
++vmovdqu -800(%rsp), %ymm0
++movabsq $0x7f00000000000080, %rax
++vmovq %rax, %xmm0
++leaq -300(%rsp), %rdx
++movq $-132, %rcx
++vmovdqu %ymm0, (%rdx,%rcx,1)          # [-432, -400)
++# bc 1: (%rsi,%rdx,1), r11 = 0
++vmovdqu -800(%rsp), %ymm0
++movq $0, %r11
++vmovq %r11, %xmm0
++movq $8, %rdx
++vmovdqu %ymm0, (%rsi,%rdx,1)          # [-392, -360)
++# bc 2: (%rax,%rdx,1), r11 nonzero
++vmovdqu -800(%rsp), %ymm0
++movabsq $0x8877665544332211, %r11
++vmovq %r11, %xmm0
++leaq -400(%rsp), %rax
++movq $48, %rdx
++vmovdqu %ymm0, (%rax,%rdx,1)          # [-352, -320)
++# ps: (%rsi,%r8,8), full P
++vmovdqu -800(%rsp), %ymm0
++movq $12, %r8
++vmovdqu %ymm0, (%rsi,%r8,8)           # [-304, -272)
++# read back
++vmovdqu -512(%rsp), %ymm1
++vmovdqu -480(%rsp), %ymm2
++vmovdqu -448(%rsp), %ymm3
++vmovdqu -416(%rsp), %ymm4
++vmovdqu -384(%rsp), %ymm5
++vmovdqu -352(%rsp), %ymm6
++vmovdqu -320(%rsp), %ymm7
++vmovdqu -288(%rsp), %ymm8
++# r9: bytes 16..31 of the five rc/bc stores
++movq -496(%rsp), %r9
++movq -488(%rsp), %r12
++orq %r12, %r9
++movq -456(%rsp), %r12
++orq %r12, %r9
++movq -448(%rsp), %r12
++orq %r12, %r9
++movq -416(%rsp), %r12
++orq %r12, %r9
++movq -408(%rsp), %r12
++orq %r12, %r9
++movq -376(%rsp), %r12
++orq %r12, %r9
++movq -368(%rsp), %r12
++orq %r12, %r9
++movq -336(%rsp), %r12
++orq %r12, %r9
++movq -328(%rsp), %r12
++orq %r12, %r9
++# r10: neighbours: gaps [-480,-472) [-440,-432) [-400,-392) [-360,-352) [-320,-304) [-272,-256)
++movq -480(%rsp), %r10
++movq -440(%rsp), %r12
++andq %r12, %r10
++movq -400(%rsp), %r12
++andq %r12, %r10
++movq -360(%rsp), %r12
++andq %r12, %r10
++movq -320(%rsp), %r12
++andq %r12, %r10
++movq -312(%rsp), %r12
++andq %r12, %r10
++movq -272(%rsp), %r12
++andq %r12, %r10
++movq -264(%rsp), %r12
++andq %r12, %r10
++# and just outside D: [-520,-512) and [-256,-248)
++movq -520(%rsp), %r12
++andq %r12, %r10
++movq -256(%rsp), %r12
++andq %r12, %r10
++# and/or leave AF undefined; end with cmp, which defines every flag (ZF = 1 iff r9 = 0)
++cmpq $0, %r9
+diff --git a/Kraken/X64/Test/asm/test_vmovq_xmm8.S b/Kraken/X64/Test/asm/test_vmovq_xmm8.S
+new file mode 100644
+index 000000000..92e8bc3d4
+--- /dev/null
++++ b/Kraken/X64/Test/asm/test_vmovq_xmm8.S
+@@ -0,0 +1,17 @@
++# Test: vmovq between r64 and xmm8/xmm9 (VEX3 with REX.R/REX.B: vmovq %rax,%xmm8, %rax,%xmm9, %r15,%xmm8,
++# %xmm8,%rax, %xmm9,%rax). vmovq into xmm zeroes bits 64 and up; ymm8/ymm9 are first loaded with all ones from
++# the runner's 0xff stack fill.
++# Origin: exact operand forms from a verified x86-64 graph-canonization routine.
++# vmovq to xmm8/xmm9 zeroes bits 64..; xmm8/9 first loaded with all-ones (the runner's 0xff stack fill)
++vmovdqu -800(%rsp), %ymm8
++vmovdqu -800(%rsp), %ymm9
++movq $-1, %rax
++vmovq %rax, %xmm8              # zmm8 = 00..00 ffffffffffffffff
++vmovq %rax, %xmm9
++vmovq %xmm8, %rax              # ff..ff
++movq $0x123456789abcdef0, %r15
++vmovq %r15, %xmm8              # zmm8 = 123456789abcdef0
++vmovq %xmm8, %rcx
++movq %rcx, %r11
++vmovq %xmm9, %rax              # ff..ff (exact form: c4 61 f9 7e c8)
++movq %rax, %rdx
+-- 
+2.50.1
+

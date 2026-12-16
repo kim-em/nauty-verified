@@ -54,3 +54,14 @@ VEX3 form `(%rsi,%r8,8)`, which no routine uses. It was run on `asm_tests.py` fr
 sha256 `b7e63fb7221cea9bd66546c179433d8199b9388cf6050c30fe3b3ef64ef2f864`) and on the runner built from the
 pinned tree as above (`run-t40-pin.log`, sha256 `8ade1b7ccf1315940f1d8a4740e9e735014b80842671eea50f1af8536f8eb90b`),
 natively and under Intel SDE 10.13.1: 1/1 PASS on both, with native, SDE and Kraken agreeing on every value.
+
+`upstream/` packages these twelve tests for submission to Kraken (`AeneasVerif/kraken`). Nothing has been submitted yet.
+None of them is redundant at upstream/main `1d6033323b15cdf3d822d5493a1f1292ce09817a`: its asm suite still has no `inc`
+test, no 32-bit `cmovcc` or `subl r32,r32` test, no REX.X index and no `vmovdqu` ymm store to a SIB address. The
+tests are renamed to `test_*.S`, given neutral headers, and split into 17 atomic files following Kraken's test README:
+`t37f_cmp_test_jcc.S` becomes four files (cmp, add, test, dec, each followed by jcc) and `t37f_shift_movslq_vmovq.S`
+becomes three (shifts, `movslq`, `vmovq`). Every instruction under test is kept byte for byte; only comments and the
+final read-backs of the split files differ. `kraken-tests.patch` (`git format-patch` against `1d603332`) adds the 17
+files. `PR-DESCRIPTION.md` is the draft PR text. On upstream/main with the patch applied, `run-upstream.log` records
+17/17 PASS natively and under Intel SDE 10.13.1. On the runner built from the pinned tree `7e805ea8`,
+`run-pin-adapted.log` records 17/17 PASS.

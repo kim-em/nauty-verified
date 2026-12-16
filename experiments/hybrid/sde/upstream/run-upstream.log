@@ -1,0 +1,22 @@
+# asm_tests.py on Kraken upstream/main 1d6033323b15cdf3d822d5493a1f1292ce09817a (git archive, kraken-tests.patch applied as the 17 files below), lake build krakenrunner_x64 att2intel (leanprover/lean4:v4.37.0); SDE 10.13.1 external (2026-07-28); native x86_64; 2026-12-16
+test_addq_imm_jcc.S                               [[92mPASS[0m] (native, SDE)
+test_cmovcc_r32.S                                 [[92mPASS[0m] (native, SDE)
+test_cmp_jcc.S                                    [[92mPASS[0m] (native, SDE)
+test_decq_jcc.S                                   [[92mPASS[0m] (native, SDE)
+test_incl.S                                       [[92mPASS[0m] (native, SDE)
+test_incl_mem_sib.S                               [[92mPASS[0m] (native, SDE)
+test_incl_r15d.S                                  [[92mPASS[0m] (native, SDE)
+test_incq.S                                       [[92mPASS[0m] (native, SDE)
+test_lea_rexx.S                                   [[92mPASS[0m] (native, SDE)
+test_movl_store_sib.S                             [[92mPASS[0m] (native, SDE)
+test_movslq_sib.S                                 [[92mPASS[0m] (native, SDE)
+test_shlq_shrq_r64.S                              [[92mPASS[0m] (native, SDE)
+test_subl_r32.S                                   [[92mPASS[0m] (native, SDE)
+test_subl_r32_rexb.S                              [[92mPASS[0m] (native, SDE)
+test_testq_jcc.S                                  [[92mPASS[0m] (native, SDE)
+test_vmovdqu_ymm_store_sib.S                      [[92mPASS[0m] (native, SDE)
+test_vmovq_xmm8.S                                 [[92mPASS[0m] (native, SDE)
+
+[1m============================================================[0m
+Result: 17/17 passed
+[1m============================================================[0m

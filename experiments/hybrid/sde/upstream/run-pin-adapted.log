@@ -1,0 +1,22 @@
+# asm_tests.py and runner built at Kraken 7e805ea8254e3a1e30fcb95de92c1ad9e71dbd21 (track 2's pinned tree, .lake/t2-cl/S39/kt, nightly-2026-09-21) on the 17 adapted tests of kraken-tests.patch; SDE 10.13.1 external (2026-07-28); native x86_64; 2026-12-16
+test_addq_imm_jcc.S                               [[92mPASS[0m] (native, SDE)
+test_cmovcc_r32.S                                 [[92mPASS[0m] (native, SDE)
+test_cmp_jcc.S                                    [[92mPASS[0m] (native, SDE)
+test_decq_jcc.S                                   [[92mPASS[0m] (native, SDE)
+test_incl.S                                       [[92mPASS[0m] (native, SDE)
+test_incl_mem_sib.S                               [[92mPASS[0m] (native, SDE)
+test_incl_r15d.S                                  [[92mPASS[0m] (native, SDE)
+test_incq.S                                       [[92mPASS[0m] (native, SDE)
+test_lea_rexx.S                                   [[92mPASS[0m] (native, SDE)
+test_movl_store_sib.S                             [[92mPASS[0m] (native, SDE)
+test_movslq_sib.S                                 [[92mPASS[0m] (native, SDE)
+test_shlq_shrq_r64.S                              [[92mPASS[0m] (native, SDE)
+test_subl_r32.S                                   [[92mPASS[0m] (native, SDE)
+test_subl_r32_rexb.S                              [[92mPASS[0m] (native, SDE)
+test_testq_jcc.S                                  [[92mPASS[0m] (native, SDE)
+test_vmovdqu_ymm_store_sib.S                      [[92mPASS[0m] (native, SDE)
+test_vmovq_xmm8.S                                 [[92mPASS[0m] (native, SDE)
+
+[1m============================================================[0m
+Result: 17/17 passed
+[1m============================================================[0m
