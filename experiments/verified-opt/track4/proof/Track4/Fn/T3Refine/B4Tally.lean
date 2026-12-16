@@ -409,4 +409,48 @@ theorem b4_bk_loop (P : TP) (s : St) (fr : SF → Int) (T : Nat → Int) (bmin b
       rw [hje] at hm1
       exact .done _ ⟨rfl, hm1, rfl, rfl, by regk⟩
 
+/-- `r11` in the group loop: `bmax` in the low half, `bmin` in the high half. -/
+abbrev rR (bmin bmax : Nat) : BitVec 64 := BitVec.ofNat 64 (2 ^ 32 * bmin + bmax)
+
+theorem rR_lo (bmin bmax : Nat) (h1 : bmin < 2 ^ 31) (h2 : bmax < 2 ^ 31) :
+    (rR bmin bmax).setWidth 32 = BitVec.ofNat 32 bmax := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
+  rw [Nat.mod_eq_of_lt (show 2 ^ 32 * bmin + bmax < 2 ^ 64 by omega)]
+  omega
+
+set_option maxHeartbeats 4000000 in
+/-- 27 .. 29: `r11 = bmax | bmin << 32`. -/
+theorem b4_pack (d : MachineData) (bmin bmax : Nat) (h1 : bmin < 2 ^ 31) (h2 : bmax < 2 ^ 31)
+    (h10 : d.regs.r10.toBitVec = BitVec.ofNat 64 bmin) (h11 : d.regs.r11.toBitVec = BitVec.ofNat 64 bmax) :
+    Eventually (step1 t3rb4Prog.toExecutable) (fun st => st.pc = b4A 30 ∧
+      st.data.dmem = d.dmem ∧ st.data.rom = d.rom ∧ st.data.df = d.df ∧ RegK [.rax, .r11] d st.data ∧
+      st.data.regs.r11.toBitVec = rR bmin bmax)
+      ⟨d, b4A 27⟩ := by
+  have hsh : BitVec.ofNat 64 bmin <<< 32 = BitVec.ofNat 64 (2 ^ 32 * bmin) :=
+    b4_shl bmin 32 (by omega)
+  have hor : BitVec.ofNat 64 bmax ||| BitVec.ofNat 64 (2 ^ 32 * bmin) = rR bmin bmax := by
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_or, BitVec.toNat_ofNat]
+    rw [Nat.mod_eq_of_lt (show bmax < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show 2 ^ 32 * bmin < 2 ^ 64 by omega),
+      Nat.mod_eq_of_lt (show 2 ^ 32 * bmin + bmax < 2 ^ 64 by omega), Nat.or_comm,
+      ← Nat.two_pow_add_eq_or_of_lt (show bmax < 2 ^ 32 by omega)]
+  generalize rR bmin bmax = R at hor ⊢
+  sym =>
+  kstep 2
+  tactic =>
+  try (rename_i cnt; have hcnt : cnt = 32 := rfl; clear_value cnt; subst hcnt)
+  try simp only [Nat.reduceBEq, Nat.reduceLT, Bool.false_eq_true, ↓reduceIte, Kraken.Effects.All]
+  intro af of
+  simp only [Nat.shiftRight_zero, BitVec.ofNat_toNat, BitVec.setWidth_eq, Track4.Fn.ofNat_toNat_bv, h10, hsh]
+  sym =>
+  kstep 1
+  tactic =>
+  refine .done _ ⟨rfl, rfl, rfl, rfl,
+    (by intro r hr; cases r <;> (try simp at hr) <;> rfl), ?_⟩
+  rename_i v _
+  simp (config := { zetaDelta := true }) only [v, Nat.shiftRight_zero, BitVec.ofNat_toNat, BitVec.setWidth_eq,
+    Track4.Fn.ofNat_toNat_bv, h11]
+  exact hor
+
 end Track3.Refine.Nc
