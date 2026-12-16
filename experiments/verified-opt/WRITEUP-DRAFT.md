@@ -539,14 +539,19 @@ qualifications) was folded into iteration 16, whose sparse check is the evidence
 then: every track-3 merge needs a passing check for both variants, unless the dense/sparse split
 shows the other closure is untouched [T3T "Process gap"], [P:1935].
 
-### 8.8 `bv_decide` lemmas outside the theorem closure
+### 8.8 `bv_decide` lemmas
 
-`bv_decide` is a Lean tactic that can rely on the axiom `Lean.ofReduceBool`, which trusts Lean's
-compiler. Some proof files inherited from track 4 use it: the plan names `Fn/Memcpy.lean` and
-`Fn/Shortprune.lean` [P:1916]. The final trust checks report no `ofReduceBool` (and no
-`trustCompiler`) in any end-to-end theorem's closure, so those lemmas do not reach the theorems:
-the dense iteration-15 check [P:1922], and both final E5 checks (zero occurrences, counted while
-drafting). See appendix E for a discrepancy found while drafting.
+`bv_decide` is a Lean tactic for bit-vector goals that can rely on the axiom `Lean.ofReduceBool`,
+which trusts Lean's compiler. Some proof files inherited from track 4 use it: `Fn/Memcpy.lean`,
+`Fn/Shortprune.lean`, `Sp/Fn/Memcpy.lean`, `Sp/Fn/Shortprune.lean` and
+`Sp/Fn/Sortindirect/PartRunL.lean`. These modules are in the import closure of the final theorems:
+both final checks build them (e.g. `check_trust_e5d.log` "Built Track4.Fn.Shortprune"). They add
+no axiom. Track 4's `check_trust.lean` requires every constant declared in any imported `Track4`
+module to depend only on `propext`, `Classical.choice` and `Quot.sound`, and both final checks pass
+that test. A direct spot check agrees: `#print axioms Track4.Fn.Prune.low128`, a lemma proved by
+`bv_decide` (`Fn/Shortprune.lean:126-131`), reports `[propext, Classical.choice, Quot.sound]`.
+Earlier notes calling these lemmas "outside the closure" were imprecise. The accurate claim is that
+they are inside the closure and use no extra axiom.
 
 ### 8.9 Other recorded items
 
@@ -683,24 +688,18 @@ drafting.
 
 ## Appendix E. Discrepancies found between sources
 
-- **Track 3 reflink.** The decision-14 note says track 3's checks reflink "in the same way" as
-  track 2's. The final track-3 logs and script suggest only the Kraken checkout's build was
-  copied, and the project was built in the run (section 8.2).
-- **Track 3 TRUST.md change log.** Its change-log entry says `check_trust.sh` "rebuilds the ELF
-  from the byte literals (`elf_from_lean.py`) and compares hashes, as before". The same file's
-  header says that since step D the bytes come from the kernel term and `elf_from_lean.py` is
-  only a cross-check. The change-log line is stale.
+- **Track 3 reflink.** The decision-14 note first said track 3's checks reflink "in the same way" as
+  track 2's. They do not: only the trusted Kraken checkout's build is copied, and the project is
+  compiled in the run (section 8.2). The decision file has been corrected.
+- **Track 3 TRUST.md change log.** Its diff-A entry described the check before step D. A note was
+  added on opt/track3 (b7bdc131). The comment next to `HDR` in `gen_dense.py`, a trusted file, still
+  reads the old way. It is only a comment and is left unchanged.
 - **Track 1 and decision 10.** TRACK1.md's G0 trust list calls the order lint
   (`scripts/lint_order.py`) "the evidence" for evaluation order. The resolution of decision 10
   says no lint is needed and records gcc `-Wall` cleanliness as informal evidence; TRACK1.md's
   later G1 wording follows the resolution. The G0 text predates it.
-- **`bv_decide` files.** Besides `Fn/Memcpy.lean` and `Fn/Shortprune.lean`, `bv_decide` also
-  appears in `Sp/Fn/Memcpy.lean`, `Sp/Fn/Shortprune.lean` and `Sp/Fn/Sortindirect/PartRunL.lean`
-  (all present on opt/track4 too). These files are imported by other proof modules (for example
-  `Fn/Search/Firstpath/SpProc.lean` imports `Fn/Shortprune`), so "outside the closure" may be
-  inaccurate as an import statement. The axiom evidence stands either way: no final check reports
-  `ofReduceBool`. One possible explanation, not verified, is that `bv_decide` closed those goals
-  in its normalization step without the reflection proof.
+- **`bv_decide` files.** Earlier notes said the `bv_decide` lemmas were "outside the closure". They
+  are imported, and use no extra axiom (resolved in section 8.8, with a direct `#print axioms` check).
 - **Proof-caught bug numbering.** The numbered list (#1–#4) starts at track 2's check31, but the
   plan records an earlier proof-stage catch, track 3's CT3 design (section 7, "Earlier and
   related cases").
