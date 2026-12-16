@@ -1127,6 +1127,8 @@ t3_pad1:
 	.globl t3_isautom
 	.type t3_isautom,@function
 t3_isautom:
+	jmp	t3_iaex			/* DQ-EW3 */
+.Lia_orig:
 	pushq	%rbx
 	pushq	%rbp
 	pushq	%r12
@@ -2491,6 +2493,224 @@ t3_rb2:
 	movl	%r11d, 4(%rax,%r8,4)	/* bucket[bmax] = pb */
 	jmp	.Ln_placed
 	.size t3_rb2, .-t3_rb2
+
+	.globl t3_pad14
+	.type t3_pad14,@function
+t3_pad14:
+	.nops (0x40 - ((0x4098c0 + (. - t3_refine)) & 0x3f)) & 0x3f, 11
+	.size t3_pad14, .-t3_pad14
+
+/* t3_iaex (DQ-EW3): t3_isautom's entry (rdi g, rsi perm, ecx m, r8d n; edx ignored).
+   k = |{i < n : perm[i] != i}|. If 4 k > n: the old routine (.Lia_orig, registers as at entry).
+   Else (6 pushes and one slot = 56 bytes of the 96):
+   phase 1: for each i with perm[i] != i, the old row loop (j > i in row i: perm j in row perm i);
+   phase 2: for each word w, M = its moved points; each row i: the bits j > i of g[i][w] & M
+   need perm[j] in row perm[i].
+   TRUE iff both pass; that is the old result (see ex.py). Clobbers rax rcx rdx r9 r10 r11. */
+	.globl t3_iaex
+	.type t3_iaex,@function
+t3_iaex:
+	movl	%r8d, %r9d		/* n */
+	xorl	%r10d, %r10d		/* i */
+	movq	%r9, %r11
+	shrq	$2, %r11		/* budget floor(n / 4) - k */
+.Lex_cnt:
+	cmpq	%r9, %r10
+	jae	.Lex_cntd
+	movslq	(%rsi,%r10,4), %rax
+	xorl	%edx, %edx
+	cmpq	%r10, %rax
+	setne	%dl
+	subq	%rdx, %r11
+	js	.Lex_old		/* k > n / 4 */
+	incq	%r10
+	jmp	.Lex_cnt
+.Lex_old:
+	jmp	.Lia_orig
+.Lex_cntd:				/* 4 k <= n */
+	pushq	%rbx
+	pushq	%rbp
+	pushq	%r12
+	pushq	%r13
+	pushq	%r14
+	pushq	%r15
+	subq	$8, %rsp		/* (rsp): phase 2's row-pointer limit */
+	movl	%ecx, %r9d		/* m */
+	movl	%r8d, %r8d		/* n */
+	xorl	%r12d, %r12d		/* i = 0 */
+	leaq	(%rdi,%r9,8), %rbp	/* pgend = g + m (row i + 1) */
+.Lex_row:				/* phase 1 (the old loop, fixed rows skipped) */
+	cmpq	%r8, %r12
+	jae	.Lex_p2
+	movslq	(%rsi,%r12,4), %rax	/* perm[i] */
+	cmpq	%r12, %rax
+	je	.Lex_next		/* fixed row */
+	imulq	%r9, %rax
+	leaq	(%rdi,%rax,8), %r10	/* pgp */
+	movq	%r12, %rbx
+	shrq	$6, %rbx
+	movq	%rbx, %r11
+	shlq	$8, %r11
+	addq	%rsi, %r11		/* pw = perm + 64 w */
+	subq	%r9, %rbx		/* k = w - m < 0 */
+	movl	%r12d, %ecx
+	movabsq	$0x7fffffffffffffff, %rax
+	shrq	%cl, %rax
+	andq	(%rbp,%rbx,8), %rax	/* x = pg[w] & bits after i */
+	testq	%rax, %rax
+	je	.Lex_word
+.Lex_bits:
+	movq	%rax, %rdx
+	negq	%rdx
+	xorq	%rax, %rdx
+	popcntq	%rdx, %rcx
+	leaq	-1(%rax), %rdx
+	andq	%rdx, %rax
+	movslq	(%r11,%rcx,4), %rdx
+	movl	%edx, %ecx
+	shrq	$6, %rdx
+	movq	(%r10,%rdx,8), %rdx
+	shlq	%cl, %rdx
+	testq	%rdx, %rdx
+	jns	.Lex_false
+	testq	%rax, %rax
+	jne	.Lex_bits
+.Lex_word:
+	incq	%rbx
+	je	.Lex_next
+	addq	$256, %r11
+	movq	(%rbp,%rbx,8), %rax
+	testq	%rax, %rax
+	je	.Lex_word
+	jmp	.Lex_bits
+.Lex_next:
+	incq	%r12
+	leaq	(%rbp,%r9,8), %rbp
+	jmp	.Lex_row
+	/* phase 2: for each word w with M = moved bits of word w (j < n, perm[j] != j) nonzero,
+	   for each row i < min(n, 64 w + 64): x = g[i][w] & M (& bits after i when SETWD(i) = w),
+	   each bit j of x: perm[j] in row perm[i]. r12 w, r13 M, r14 pw = perm + 256 w, rbp &g[i][w],
+	   rbx i, r15 limit, r11 8 m. */
+.Lex_p2:
+	leaq	(,%r9,8), %r11
+	xorl	%r12d, %r12d		/* w */
+	movq	%rsi, %r14		/* pw */
+.Lex_w:
+	cmpq	%r9, %r12
+	jae	.Lex_true
+	movq	%r12, %rbx
+	shlq	$6, %rbx		/* jj = 64 w */
+	leaq	64(%rbx), %r15
+	cmpq	%r8, %r15
+	cmovgq	%r8, %r15		/* min(n, 64 w + 64) */
+	xorl	%r13d, %r13d		/* M */
+.Lex_m:
+	cmpq	%r15, %rbx
+	jae	.Lex_md
+	movslq	(%rsi,%rbx,4), %rax
+	movl	%ebx, %ecx
+	movabsq	$MIN, %r10
+	shrq	%cl, %r10		/* bit(jj) */
+	xorl	%edx, %edx
+	cmpq	%rbx, %rax
+	cmovneq	%r10, %rdx
+	orq	%rdx, %r13
+	incq	%rbx
+	jmp	.Lex_m
+.Lex_md:
+	testq	%r13, %r13
+	je	.Lex_wnext
+	leaq	(%rdi,%r12,8), %rbp	/* &g[0][w] */
+	xorl	%ebx, %ebx		/* i */
+	movq	%r12, %rax
+	shlq	$6, %rax		/* 64 w (<= n - 1 here: M != 0) */
+	movq	%rax, (%rsp)		/* 64 w: iA compares the index i, not the pointer (no-wrap not in IsautomC) */
+.Lex_iA:				/* i < 64 w: every j of word w is > i */
+	cmpq	(%rsp), %rbx
+	jae	.Lex_iBs
+	movq	(%rbp), %rax
+	andq	%r13, %rax
+	jne	.Lex_hA
+.Lex_nA:
+	addq	%r11, %rbp
+	incq	%rbx
+	jmp	.Lex_iA
+.Lex_iBs:
+.Lex_iB:				/* 64 w <= i < min(n, 64 w + 64) */
+	cmpq	%r15, %rbx
+	jae	.Lex_wnext
+	movl	%ebx, %ecx
+	movabsq	$0x7fffffffffffffff, %rax
+	shrq	%cl, %rax		/* bits after i */
+	movq	(%rbp), %rdx
+	andq	%rdx, %rax
+	andq	%r13, %rax
+	jne	.Lex_hB
+.Lex_nB:
+	addq	%r11, %rbp
+	incq	%rbx
+	jmp	.Lex_iB
+.Lex_wnext:
+	incq	%r12
+	addq	$256, %r14
+	jmp	.Lex_w
+.Lex_hA:				/* x = rax != 0: bits j of word w in row i, moved, j > i */
+	movslq	(%rsi,%rbx,4), %rdx	/* perm[i] */
+	imulq	%r9, %rdx
+	leaq	(%rdi,%rdx,8), %r10	/* pgp = row perm[i] */
+.Lex_bA:
+	movq	%rax, %rdx
+	negq	%rdx
+	xorq	%rax, %rdx
+	popcntq	%rdx, %rcx
+	leaq	-1(%rax), %rdx
+	andq	%rdx, %rax
+	movslq	(%r14,%rcx,4), %rdx	/* pj = perm[64 w + b] */
+	movl	%edx, %ecx
+	shrq	$6, %rdx
+	movq	(%r10,%rdx,8), %rdx
+	shlq	%cl, %rdx
+	testq	%rdx, %rdx
+	jns	.Lex_false
+	testq	%rax, %rax
+	jne	.Lex_bA
+	jmp	.Lex_nA
+.Lex_hB:				/* x = rax != 0: bits j of word w in row i, moved, j > i */
+	movslq	(%rsi,%rbx,4), %rdx	/* perm[i] */
+	imulq	%r9, %rdx
+	leaq	(%rdi,%rdx,8), %r10	/* pgp = row perm[i] */
+.Lex_bB:
+	movq	%rax, %rdx
+	negq	%rdx
+	xorq	%rax, %rdx
+	popcntq	%rdx, %rcx
+	leaq	-1(%rax), %rdx
+	andq	%rdx, %rax
+	movslq	(%r14,%rcx,4), %rdx	/* pj = perm[64 w + b] */
+	movl	%edx, %ecx
+	shrq	$6, %rdx
+	movq	(%r10,%rdx,8), %rdx
+	shlq	%cl, %rdx
+	testq	%rdx, %rdx
+	jns	.Lex_false
+	testq	%rax, %rax
+	jne	.Lex_bB
+	jmp	.Lex_nB
+.Lex_false:
+	xorl	%eax, %eax
+	jmp	.Lex_ret
+.Lex_true:
+	movl	$1, %eax
+.Lex_ret:
+	addq	$8, %rsp
+	popq	%r15
+	popq	%r14
+	popq	%r13
+	popq	%r12
+	popq	%rbp
+	popq	%rbx
+	ret
+	.size t3_iaex, .-t3_iaex
 
 	/* filler up to the end of track 4's code segment; its own symbol makes it its own chunk
 	   in gen_dense.py, so that t3_refine's chunk holds only t3_refine */
