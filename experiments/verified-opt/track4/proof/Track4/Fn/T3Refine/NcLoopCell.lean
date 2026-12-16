@@ -60,10 +60,12 @@ theorem rsp_of_regK {l : List Reg64} {d d' : MachineData} (h : RegK l d d') (hl 
 
 variable [WellFormedLayout t3Prog]
 
-/-- After one nonsingleton cell, at `.Ln_cell` (CT3): the model state `s1` and the new `prev`. -/
-def CellPostE (t : MachineData) (P : TP) (sp : Spl) (s1 : St) (prev : Nat) (nx : Int)
+/-- After one nonsingleton cell, at `.Ln_subdone`'s jump target `.Lm_r` (`aLmr`, iteration 16; CT3:
+`.Ln_cell`): the model state `s1`, the new `prev`, and `S_MODE` unchanged (`m`). -/
+def CellPostE (t : MachineData) (P : TP) (sp : Spl) (m : Int) (s1 : St) (prev : Nat) (nx : Int)
     (st : MachineState) : Prop :=
   st.pc = aLmr ∧ ∃ fr', At t P s1 fr' st.data ∧ Loc s1 fr' ∧ MapN P sp s1.ws fr' st.data ∧
+    fr' .mode = m ∧
     st.data.regs.r8.toBitVec = BitVec.ofInt 64 nx ∧
     st.data.regs.r11.toBitVec = BitVec.ofNat 64 prev ∧ NcInv P s1 ∧ prev < P.n
 
@@ -146,7 +148,7 @@ theorem nc_cell_mashE (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF �
     (h8 : d.regs.r8.toBitVec = BitVec.ofNat 64 cell1) (h9 : d.regs.r9.toBitVec = BitVec.ofNat 64 cell2)
     (h10 : d.regs.r10.toBitVec = BitVec.ofNat 64 bmin) :
     Eventually (step1 t3Prog.toExecutable)
-      (CellPostE t P sp { mS s C B bmin cell1 with count := upd (upd C cell1 nx) (cell1 + 1) cell2 }
+      (CellPostE t P sp (fr .mode) { mS s C B bmin cell1 with count := upd (upd C cell1 nx) (cell1 + 1) cell2 }
         cell1 nx) ⟨d, tA kNMash⟩ := by
   have hn := hF.nlt
   have hlc : ncFr fr cell1 nx .lc = (s.longcode : Int) := by
@@ -176,7 +178,7 @@ theorem nc_cell_mashE (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF �
     hm4 ▸ hm3, hfix2⟩, ⟨?_, ?_, ?_⟩,
     RegK.mapN (RegK.trans (hreg2.mono (l' := [.rax, .rcx, .r10, .r11, .r8]) (by simp))
       (RegK.trans (hreg3.mono (by simp)) (hreg4.mono (by simp)))) (by simp)
-      (hN.ncFr (by simp [setF])), by rw [h84]; exact h103, hreg4.v .r11 (by simp) h113,
+      (hN.ncFr (by simp [setF])), by simp [setF, ncFr], by rw [h84]; exact h103, hreg4.v .r11 (by simp) h113,
     ⟨hI.lab, hI.ptn, hI.last, hI.nc, ⟨hCI, hB, hI.scr.workperm, ?_⟩, mash_lt _ _⟩, by omega⟩
   · simp [setF, mS]
   · simp [setF, ncFr, mS]; exact hl.hint

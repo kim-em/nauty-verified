@@ -45,7 +45,7 @@ theorem b2_tail (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int)
     (hhint3 : fr3 .hint = (scR P s B bmin bmax cell1 cell2).hint)
     (hmp3 : fr3 .maxpos = (scR P s B bmin bmax cell1 cell2).maxpos) :
     Eventually (step1 t3Prog.toExecutable)
-      (CellPostE t P sp (cellSE P (sS P s C B bmin bmax cell1 cell2) cell1 cell2 nx)
+      (CellPostE t P sp (fr .mode) (cellSE P (sS P s C B bmin bmax cell1 cell2) cell1 cell2 nx)
         (rlRE P (sS P s C B bmin bmax cell1 cell2) cell1 cell2 nx).2 nx) ⟨d5, tA 499⟩ := by
   have hn := hF.nlt
   have hnM := hF.nM
@@ -81,7 +81,7 @@ theorem b2_tail (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int)
   have hmode : fr3 .mode = ncFr fr cell1 nx .mode := by
     rw [hK3 .mode (by simp)]; simp [setF]
   refine .done _ ⟨rfl, fr3, ⟨k9.v .rsp (by simp) ha.rsp, ?_, ?_, hm9, hfix3⟩,
-    ⟨hlc3, hhint3, hmp3⟩, RegK.mapN k9 (by simp) (hN.ncFr hmode), h89, h119, hInv,
+    ⟨hlc3, hhint3, hmp3⟩, RegK.mapN k9 (by simp) (hN.ncFr hmode), hmode.trans (by simp [setF, ncFr]), h89, h119, hInv,
     hprev⟩
   · rw [hdf9, hdf8, hdf7, hdf6, hdf5]; exact ha.df
   · rw [hro9, hro8, hro7, hro6, hro5]; exact ha.rom
