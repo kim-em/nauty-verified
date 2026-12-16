@@ -2465,7 +2465,7 @@ theorem chunk054_presize : ((denseSizeLists.take 54).map List.sum).sum = 35008 :
 theorem chunk054_start : chunk054_WF.start = 0x4098c0 :=
   (dense_chunk_start 54 (by decide)).trans (by rw [chunk054_presize]; decide)
 
-theorem chunk054_addrOf (k : Nat) (hk : k ≤ 595) :
+theorem chunk054_addrOf (k : Nat) (hk : k ≤ 594) :
     (letI := chunk054_WF; chunk054.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (9480 + k) :=
   (dense_addrOf_chunk 54 (by decide) k
     (chunk054_length ▸ hk)).trans
@@ -2487,7 +2487,7 @@ theorem chunk054_exe :
     (letI := chunk054_WF; chunk054.toExecutable) = (letI := chunk054_layout; chunk054.toExecutable) :=
   dense_chunk_exe 54 (by decide) _ chunk054_start
 
-theorem chunk054_addrOf' (k : Nat) (hk : k ≤ 595) :
+theorem chunk054_addrOf' (k : Nat) (hk : k ≤ 594) :
     (letI := chunk054_layout; chunk054.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (9480 + k) := by
   rw [← chunk054_exe]; exact chunk054_addrOf k hk
 
@@ -2501,7 +2501,7 @@ theorem chunk054_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk055_WF : WellFormedLayout chunk055 :=
   dense_chunkWF 55 (by decide)
 
-theorem chunk055_off : ((denseProgs.take 55).map List.length).sum = 10075 :=
+theorem chunk055_off : ((denseProgs.take 55).map List.length).sum = 10074 :=
   (sum_map_take_eq denseProgs_lengths 55).trans rfl
 
 theorem chunk055_presize : ((denseSizeLists.take 55).map List.sum).sum = 37132 :=
@@ -2511,7 +2511,7 @@ theorem chunk055_start : chunk055_WF.start = 0x40a10c :=
   (dense_chunk_start 55 (by decide)).trans (by rw [chunk055_presize]; decide)
 
 theorem chunk055_addrOf (k : Nat) (hk : k ≤ 6) :
-    (letI := chunk055_WF; chunk055.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10075 + k) :=
+    (letI := chunk055_WF; chunk055.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10074 + k) :=
   (dense_addrOf_chunk 55 (by decide) k
     (chunk055_length ▸ hk)).trans
     (by rw [chunk055_off])
@@ -2533,7 +2533,7 @@ theorem chunk055_exe :
   dense_chunk_exe 55 (by decide) _ chunk055_start
 
 theorem chunk055_addrOf' (k : Nat) (hk : k ≤ 6) :
-    (letI := chunk055_layout; chunk055.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10075 + k) := by
+    (letI := chunk055_layout; chunk055.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10074 + k) := by
   rw [← chunk055_exe]; exact chunk055_addrOf k hk
 
 theorem chunk055_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -2546,7 +2546,7 @@ theorem chunk055_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk056_WF : WellFormedLayout chunk056 :=
   dense_chunkWF 56 (by decide)
 
-theorem chunk056_off : ((denseProgs.take 56).map List.length).sum = 10081 :=
+theorem chunk056_off : ((denseProgs.take 56).map List.length).sum = 10080 :=
   (sum_map_take_eq denseProgs_lengths 56).trans rfl
 
 theorem chunk056_presize : ((denseSizeLists.take 56).map List.sum).sum = 37184 :=
@@ -2556,7 +2556,7 @@ theorem chunk056_start : chunk056_WF.start = 0x40a140 :=
   (dense_chunk_start 56 (by decide)).trans (by rw [chunk056_presize]; decide)
 
 theorem chunk056_addrOf (k : Nat) (hk : k ≤ 235) :
-    (letI := chunk056_WF; chunk056.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10081 + k) :=
+    (letI := chunk056_WF; chunk056.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10080 + k) :=
   (dense_addrOf_chunk 56 (by decide) k
     (chunk056_length ▸ hk)).trans
     (by rw [chunk056_off])
@@ -2578,7 +2578,7 @@ theorem chunk056_exe :
   dense_chunk_exe 56 (by decide) _ chunk056_start
 
 theorem chunk056_addrOf' (k : Nat) (hk : k ≤ 235) :
-    (letI := chunk056_layout; chunk056.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10081 + k) := by
+    (letI := chunk056_layout; chunk056.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10080 + k) := by
   rw [← chunk056_exe]; exact chunk056_addrOf k hk
 
 theorem chunk056_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -2591,7 +2591,7 @@ theorem chunk056_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk057_WF : WellFormedLayout chunk057 :=
   dense_chunkWF 57 (by decide)
 
-theorem chunk057_off : ((denseProgs.take 57).map List.length).sum = 10316 :=
+theorem chunk057_off : ((denseProgs.take 57).map List.length).sum = 10315 :=
   (sum_map_take_eq denseProgs_lengths 57).trans rfl
 
 theorem chunk057_presize : ((denseSizeLists.take 57).map List.sum).sum = 37949 :=
@@ -2601,7 +2601,7 @@ theorem chunk057_start : chunk057_WF.start = 0x40a43d :=
   (dense_chunk_start 57 (by decide)).trans (by rw [chunk057_presize]; decide)
 
 theorem chunk057_addrOf (k : Nat) (hk : k ≤ 1) :
-    (letI := chunk057_WF; chunk057.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10316 + k) :=
+    (letI := chunk057_WF; chunk057.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10315 + k) :=
   (dense_addrOf_chunk 57 (by decide) k
     (chunk057_length ▸ hk)).trans
     (by rw [chunk057_off])
@@ -2623,7 +2623,7 @@ theorem chunk057_exe :
   dense_chunk_exe 57 (by decide) _ chunk057_start
 
 theorem chunk057_addrOf' (k : Nat) (hk : k ≤ 1) :
-    (letI := chunk057_layout; chunk057.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10316 + k) := by
+    (letI := chunk057_layout; chunk057.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10315 + k) := by
   rw [← chunk057_exe]; exact chunk057_addrOf k hk
 
 theorem chunk057_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -2636,7 +2636,7 @@ theorem chunk057_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk058_WF : WellFormedLayout chunk058 :=
   dense_chunkWF 58 (by decide)
 
-theorem chunk058_off : ((denseProgs.take 58).map List.length).sum = 10317 :=
+theorem chunk058_off : ((denseProgs.take 58).map List.length).sum = 10316 :=
   (sum_map_take_eq denseProgs_lengths 58).trans rfl
 
 theorem chunk058_presize : ((denseSizeLists.take 58).map List.sum).sum = 37952 :=
@@ -2646,7 +2646,7 @@ theorem chunk058_start : chunk058_WF.start = 0x40a440 :=
   (dense_chunk_start 58 (by decide)).trans (by rw [chunk058_presize]; decide)
 
 theorem chunk058_addrOf (k : Nat) (hk : k ≤ 66) :
-    (letI := chunk058_WF; chunk058.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10317 + k) :=
+    (letI := chunk058_WF; chunk058.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10316 + k) :=
   (dense_addrOf_chunk 58 (by decide) k
     (chunk058_length ▸ hk)).trans
     (by rw [chunk058_off])
@@ -2668,7 +2668,7 @@ theorem chunk058_exe :
   dense_chunk_exe 58 (by decide) _ chunk058_start
 
 theorem chunk058_addrOf' (k : Nat) (hk : k ≤ 66) :
-    (letI := chunk058_layout; chunk058.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10317 + k) := by
+    (letI := chunk058_layout; chunk058.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10316 + k) := by
   rw [← chunk058_exe]; exact chunk058_addrOf k hk
 
 theorem chunk058_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -2681,7 +2681,7 @@ theorem chunk058_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk059_WF : WellFormedLayout chunk059 :=
   dense_chunkWF 59 (by decide)
 
-theorem chunk059_off : ((denseProgs.take 59).map List.length).sum = 10383 :=
+theorem chunk059_off : ((denseProgs.take 59).map List.length).sum = 10382 :=
   (sum_map_take_eq denseProgs_lengths 59).trans rfl
 
 theorem chunk059_presize : ((denseSizeLists.take 59).map List.sum).sum = 38143 :=
@@ -2691,7 +2691,7 @@ theorem chunk059_start : chunk059_WF.start = 0x40a4ff :=
   (dense_chunk_start 59 (by decide)).trans (by rw [chunk059_presize]; decide)
 
 theorem chunk059_addrOf (k : Nat) (hk : k ≤ 1) :
-    (letI := chunk059_WF; chunk059.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10383 + k) :=
+    (letI := chunk059_WF; chunk059.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10382 + k) :=
   (dense_addrOf_chunk 59 (by decide) k
     (chunk059_length ▸ hk)).trans
     (by rw [chunk059_off])
@@ -2713,7 +2713,7 @@ theorem chunk059_exe :
   dense_chunk_exe 59 (by decide) _ chunk059_start
 
 theorem chunk059_addrOf' (k : Nat) (hk : k ≤ 1) :
-    (letI := chunk059_layout; chunk059.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10383 + k) := by
+    (letI := chunk059_layout; chunk059.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10382 + k) := by
   rw [← chunk059_exe]; exact chunk059_addrOf k hk
 
 theorem chunk059_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -2726,7 +2726,7 @@ theorem chunk059_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk060_WF : WellFormedLayout chunk060 :=
   dense_chunkWF 60 (by decide)
 
-theorem chunk060_off : ((denseProgs.take 60).map List.length).sum = 10384 :=
+theorem chunk060_off : ((denseProgs.take 60).map List.length).sum = 10383 :=
   (sum_map_take_eq denseProgs_lengths 60).trans rfl
 
 theorem chunk060_presize : ((denseSizeLists.take 60).map List.sum).sum = 38144 :=
@@ -2736,7 +2736,7 @@ theorem chunk060_start : chunk060_WF.start = 0x40a500 :=
   (dense_chunk_start 60 (by decide)).trans (by rw [chunk060_presize]; decide)
 
 theorem chunk060_addrOf (k : Nat) (hk : k ≤ 82) :
-    (letI := chunk060_WF; chunk060.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10384 + k) :=
+    (letI := chunk060_WF; chunk060.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10383 + k) :=
   (dense_addrOf_chunk 60 (by decide) k
     (chunk060_length ▸ hk)).trans
     (by rw [chunk060_off])
@@ -2758,7 +2758,7 @@ theorem chunk060_exe :
   dense_chunk_exe 60 (by decide) _ chunk060_start
 
 theorem chunk060_addrOf' (k : Nat) (hk : k ≤ 82) :
-    (letI := chunk060_layout; chunk060.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10384 + k) := by
+    (letI := chunk060_layout; chunk060.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10383 + k) := by
   rw [← chunk060_exe]; exact chunk060_addrOf k hk
 
 theorem chunk060_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -2771,7 +2771,7 @@ theorem chunk060_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk061_WF : WellFormedLayout chunk061 :=
   dense_chunkWF 61 (by decide)
 
-theorem chunk061_off : ((denseProgs.take 61).map List.length).sum = 10466 :=
+theorem chunk061_off : ((denseProgs.take 61).map List.length).sum = 10465 :=
   (sum_map_take_eq denseProgs_lengths 61).trans rfl
 
 theorem chunk061_presize : ((denseSizeLists.take 61).map List.sum).sum = 38469 :=
@@ -2781,7 +2781,7 @@ theorem chunk061_start : chunk061_WF.start = 0x40a645 :=
   (dense_chunk_start 61 (by decide)).trans (by rw [chunk061_presize]; decide)
 
 theorem chunk061_addrOf (k : Nat) (hk : k ≤ 7) :
-    (letI := chunk061_WF; chunk061.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10466 + k) :=
+    (letI := chunk061_WF; chunk061.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10465 + k) :=
   (dense_addrOf_chunk 61 (by decide) k
     (chunk061_length ▸ hk)).trans
     (by rw [chunk061_off])
@@ -2803,7 +2803,7 @@ theorem chunk061_exe :
   dense_chunk_exe 61 (by decide) _ chunk061_start
 
 theorem chunk061_addrOf' (k : Nat) (hk : k ≤ 7) :
-    (letI := chunk061_layout; chunk061.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10466 + k) := by
+    (letI := chunk061_layout; chunk061.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10465 + k) := by
   rw [← chunk061_exe]; exact chunk061_addrOf k hk
 
 theorem chunk061_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -2816,7 +2816,7 @@ theorem chunk061_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk062_WF : WellFormedLayout chunk062 :=
   dense_chunkWF 62 (by decide)
 
-theorem chunk062_off : ((denseProgs.take 62).map List.length).sum = 10473 :=
+theorem chunk062_off : ((denseProgs.take 62).map List.length).sum = 10472 :=
   (sum_map_take_eq denseProgs_lengths 62).trans rfl
 
 theorem chunk062_presize : ((denseSizeLists.take 62).map List.sum).sum = 38528 :=
@@ -2826,7 +2826,7 @@ theorem chunk062_start : chunk062_WF.start = 0x40a680 :=
   (dense_chunk_start 62 (by decide)).trans (by rw [chunk062_presize]; decide)
 
 theorem chunk062_addrOf (k : Nat) (hk : k ≤ 79) :
-    (letI := chunk062_WF; chunk062.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10473 + k) :=
+    (letI := chunk062_WF; chunk062.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10472 + k) :=
   (dense_addrOf_chunk 62 (by decide) k
     (chunk062_length ▸ hk)).trans
     (by rw [chunk062_off])
@@ -2848,7 +2848,7 @@ theorem chunk062_exe :
   dense_chunk_exe 62 (by decide) _ chunk062_start
 
 theorem chunk062_addrOf' (k : Nat) (hk : k ≤ 79) :
-    (letI := chunk062_layout; chunk062.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10473 + k) := by
+    (letI := chunk062_layout; chunk062.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10472 + k) := by
   rw [← chunk062_exe]; exact chunk062_addrOf k hk
 
 theorem chunk062_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -2861,7 +2861,7 @@ theorem chunk062_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk063_WF : WellFormedLayout chunk063 :=
   dense_chunkWF 63 (by decide)
 
-theorem chunk063_off : ((denseProgs.take 63).map List.length).sum = 10552 :=
+theorem chunk063_off : ((denseProgs.take 63).map List.length).sum = 10551 :=
   (sum_map_take_eq denseProgs_lengths 63).trans rfl
 
 theorem chunk063_presize : ((denseSizeLists.take 63).map List.sum).sum = 38843 :=
@@ -2871,7 +2871,7 @@ theorem chunk063_start : chunk063_WF.start = 0x40a7bb :=
   (dense_chunk_start 63 (by decide)).trans (by rw [chunk063_presize]; decide)
 
 theorem chunk063_addrOf (k : Nat) (hk : k ≤ 2) :
-    (letI := chunk063_WF; chunk063.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10552 + k) :=
+    (letI := chunk063_WF; chunk063.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10551 + k) :=
   (dense_addrOf_chunk 63 (by decide) k
     (chunk063_length ▸ hk)).trans
     (by rw [chunk063_off])
@@ -2893,7 +2893,7 @@ theorem chunk063_exe :
   dense_chunk_exe 63 (by decide) _ chunk063_start
 
 theorem chunk063_addrOf' (k : Nat) (hk : k ≤ 2) :
-    (letI := chunk063_layout; chunk063.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10552 + k) := by
+    (letI := chunk063_layout; chunk063.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10551 + k) := by
   rw [← chunk063_exe]; exact chunk063_addrOf k hk
 
 theorem chunk063_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -2906,7 +2906,7 @@ theorem chunk063_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk064_WF : WellFormedLayout chunk064 :=
   dense_chunkWF 64 (by decide)
 
-theorem chunk064_off : ((denseProgs.take 64).map List.length).sum = 10554 :=
+theorem chunk064_off : ((denseProgs.take 64).map List.length).sum = 10553 :=
   (sum_map_take_eq denseProgs_lengths 64).trans rfl
 
 theorem chunk064_presize : ((denseSizeLists.take 64).map List.sum).sum = 38848 :=
@@ -2916,7 +2916,7 @@ theorem chunk064_start : chunk064_WF.start = 0x40a7c0 :=
   (dense_chunk_start 64 (by decide)).trans (by rw [chunk064_presize]; decide)
 
 theorem chunk064_addrOf (k : Nat) (hk : k ≤ 36) :
-    (letI := chunk064_WF; chunk064.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10554 + k) :=
+    (letI := chunk064_WF; chunk064.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10553 + k) :=
   (dense_addrOf_chunk 64 (by decide) k
     (chunk064_length ▸ hk)).trans
     (by rw [chunk064_off])
@@ -2938,7 +2938,7 @@ theorem chunk064_exe :
   dense_chunk_exe 64 (by decide) _ chunk064_start
 
 theorem chunk064_addrOf' (k : Nat) (hk : k ≤ 36) :
-    (letI := chunk064_layout; chunk064.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10554 + k) := by
+    (letI := chunk064_layout; chunk064.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10553 + k) := by
   rw [← chunk064_exe]; exact chunk064_addrOf k hk
 
 theorem chunk064_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -2951,7 +2951,7 @@ theorem chunk064_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk065_WF : WellFormedLayout chunk065 :=
   dense_chunkWF 65 (by decide)
 
-theorem chunk065_off : ((denseProgs.take 65).map List.length).sum = 10590 :=
+theorem chunk065_off : ((denseProgs.take 65).map List.length).sum = 10589 :=
   (sum_map_take_eq denseProgs_lengths 65).trans rfl
 
 theorem chunk065_presize : ((denseSizeLists.take 65).map List.sum).sum = 39024 :=
@@ -2961,7 +2961,7 @@ theorem chunk065_start : chunk065_WF.start = 0x40a870 :=
   (dense_chunk_start 65 (by decide)).trans (by rw [chunk065_presize]; decide)
 
 theorem chunk065_addrOf (k : Nat) (hk : k ≤ 3) :
-    (letI := chunk065_WF; chunk065.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10590 + k) :=
+    (letI := chunk065_WF; chunk065.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10589 + k) :=
   (dense_addrOf_chunk 65 (by decide) k
     (chunk065_length ▸ hk)).trans
     (by rw [chunk065_off])
@@ -2983,7 +2983,7 @@ theorem chunk065_exe :
   dense_chunk_exe 65 (by decide) _ chunk065_start
 
 theorem chunk065_addrOf' (k : Nat) (hk : k ≤ 3) :
-    (letI := chunk065_layout; chunk065.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10590 + k) := by
+    (letI := chunk065_layout; chunk065.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10589 + k) := by
   rw [← chunk065_exe]; exact chunk065_addrOf k hk
 
 theorem chunk065_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -2996,7 +2996,7 @@ theorem chunk065_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk066_WF : WellFormedLayout chunk066 :=
   dense_chunkWF 66 (by decide)
 
-theorem chunk066_off : ((denseProgs.take 66).map List.length).sum = 10593 :=
+theorem chunk066_off : ((denseProgs.take 66).map List.length).sum = 10592 :=
   (sum_map_take_eq denseProgs_lengths 66).trans rfl
 
 theorem chunk066_presize : ((denseSizeLists.take 66).map List.sum).sum = 39040 :=
@@ -3006,7 +3006,7 @@ theorem chunk066_start : chunk066_WF.start = 0x40a880 :=
   (dense_chunk_start 66 (by decide)).trans (by rw [chunk066_presize]; decide)
 
 theorem chunk066_addrOf (k : Nat) (hk : k ≤ 44) :
-    (letI := chunk066_WF; chunk066.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10593 + k) :=
+    (letI := chunk066_WF; chunk066.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10592 + k) :=
   (dense_addrOf_chunk 66 (by decide) k
     (chunk066_length ▸ hk)).trans
     (by rw [chunk066_off])
@@ -3028,7 +3028,7 @@ theorem chunk066_exe :
   dense_chunk_exe 66 (by decide) _ chunk066_start
 
 theorem chunk066_addrOf' (k : Nat) (hk : k ≤ 44) :
-    (letI := chunk066_layout; chunk066.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10593 + k) := by
+    (letI := chunk066_layout; chunk066.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10592 + k) := by
   rw [← chunk066_exe]; exact chunk066_addrOf k hk
 
 theorem chunk066_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -3041,7 +3041,7 @@ theorem chunk066_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk067_WF : WellFormedLayout chunk067 :=
   dense_chunkWF 67 (by decide)
 
-theorem chunk067_off : ((denseProgs.take 67).map List.length).sum = 10637 :=
+theorem chunk067_off : ((denseProgs.take 67).map List.length).sum = 10636 :=
   (sum_map_take_eq denseProgs_lengths 67).trans rfl
 
 theorem chunk067_presize : ((denseSizeLists.take 67).map List.sum).sum = 39145 :=
@@ -3051,7 +3051,7 @@ theorem chunk067_start : chunk067_WF.start = 0x40a8e9 :=
   (dense_chunk_start 67 (by decide)).trans (by rw [chunk067_presize]; decide)
 
 theorem chunk067_addrOf (k : Nat) (hk : k ≤ 3) :
-    (letI := chunk067_WF; chunk067.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10637 + k) :=
+    (letI := chunk067_WF; chunk067.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10636 + k) :=
   (dense_addrOf_chunk 67 (by decide) k
     (chunk067_length ▸ hk)).trans
     (by rw [chunk067_off])
@@ -3073,7 +3073,7 @@ theorem chunk067_exe :
   dense_chunk_exe 67 (by decide) _ chunk067_start
 
 theorem chunk067_addrOf' (k : Nat) (hk : k ≤ 3) :
-    (letI := chunk067_layout; chunk067.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10637 + k) := by
+    (letI := chunk067_layout; chunk067.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10636 + k) := by
   rw [← chunk067_exe]; exact chunk067_addrOf k hk
 
 theorem chunk067_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -3086,7 +3086,7 @@ theorem chunk067_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk068_WF : WellFormedLayout chunk068 :=
   dense_chunkWF 68 (by decide)
 
-theorem chunk068_off : ((denseProgs.take 68).map List.length).sum = 10640 :=
+theorem chunk068_off : ((denseProgs.take 68).map List.length).sum = 10639 :=
   (sum_map_take_eq denseProgs_lengths 68).trans rfl
 
 theorem chunk068_presize : ((denseSizeLists.take 68).map List.sum).sum = 39168 :=
@@ -3096,7 +3096,7 @@ theorem chunk068_start : chunk068_WF.start = 0x40a900 :=
   (dense_chunk_start 68 (by decide)).trans (by rw [chunk068_presize]; decide)
 
 theorem chunk068_addrOf (k : Nat) (hk : k ≤ 40) :
-    (letI := chunk068_WF; chunk068.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10640 + k) :=
+    (letI := chunk068_WF; chunk068.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10639 + k) :=
   (dense_addrOf_chunk 68 (by decide) k
     (chunk068_length ▸ hk)).trans
     (by rw [chunk068_off])
@@ -3118,7 +3118,7 @@ theorem chunk068_exe :
   dense_chunk_exe 68 (by decide) _ chunk068_start
 
 theorem chunk068_addrOf' (k : Nat) (hk : k ≤ 40) :
-    (letI := chunk068_layout; chunk068.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10640 + k) := by
+    (letI := chunk068_layout; chunk068.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10639 + k) := by
   rw [← chunk068_exe]; exact chunk068_addrOf k hk
 
 theorem chunk068_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -3131,7 +3131,7 @@ theorem chunk068_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk069_WF : WellFormedLayout chunk069 :=
   dense_chunkWF 69 (by decide)
 
-theorem chunk069_off : ((denseProgs.take 69).map List.length).sum = 10680 :=
+theorem chunk069_off : ((denseProgs.take 69).map List.length).sum = 10679 :=
   (sum_map_take_eq denseProgs_lengths 69).trans rfl
 
 theorem chunk069_presize : ((denseSizeLists.take 69).map List.sum).sum = 39291 :=
@@ -3141,7 +3141,7 @@ theorem chunk069_start : chunk069_WF.start = 0x40a97b :=
   (dense_chunk_start 69 (by decide)).trans (by rw [chunk069_presize]; decide)
 
 theorem chunk069_addrOf (k : Nat) (hk : k ≤ 2) :
-    (letI := chunk069_WF; chunk069.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10680 + k) :=
+    (letI := chunk069_WF; chunk069.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10679 + k) :=
   (dense_addrOf_chunk 69 (by decide) k
     (chunk069_length ▸ hk)).trans
     (by rw [chunk069_off])
@@ -3163,7 +3163,7 @@ theorem chunk069_exe :
   dense_chunk_exe 69 (by decide) _ chunk069_start
 
 theorem chunk069_addrOf' (k : Nat) (hk : k ≤ 2) :
-    (letI := chunk069_layout; chunk069.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10680 + k) := by
+    (letI := chunk069_layout; chunk069.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10679 + k) := by
   rw [← chunk069_exe]; exact chunk069_addrOf k hk
 
 theorem chunk069_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -3176,7 +3176,7 @@ theorem chunk069_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk070_WF : WellFormedLayout chunk070 :=
   dense_chunkWF 70 (by decide)
 
-theorem chunk070_off : ((denseProgs.take 70).map List.length).sum = 10682 :=
+theorem chunk070_off : ((denseProgs.take 70).map List.length).sum = 10681 :=
   (sum_map_take_eq denseProgs_lengths 70).trans rfl
 
 theorem chunk070_presize : ((denseSizeLists.take 70).map List.sum).sum = 39296 :=
@@ -3186,7 +3186,7 @@ theorem chunk070_start : chunk070_WF.start = 0x40a980 :=
   (dense_chunk_start 70 (by decide)).trans (by rw [chunk070_presize]; decide)
 
 theorem chunk070_addrOf (k : Nat) (hk : k ≤ 163) :
-    (letI := chunk070_WF; chunk070.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10682 + k) :=
+    (letI := chunk070_WF; chunk070.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10681 + k) :=
   (dense_addrOf_chunk 70 (by decide) k
     (chunk070_length ▸ hk)).trans
     (by rw [chunk070_off])
@@ -3208,7 +3208,7 @@ theorem chunk070_exe :
   dense_chunk_exe 70 (by decide) _ chunk070_start
 
 theorem chunk070_addrOf' (k : Nat) (hk : k ≤ 163) :
-    (letI := chunk070_layout; chunk070.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10682 + k) := by
+    (letI := chunk070_layout; chunk070.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10681 + k) := by
   rw [← chunk070_exe]; exact chunk070_addrOf k hk
 
 theorem chunk070_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -3221,7 +3221,7 @@ theorem chunk070_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk071_WF : WellFormedLayout chunk071 :=
   dense_chunkWF 71 (by decide)
 
-theorem chunk071_off : ((denseProgs.take 71).map List.length).sum = 10845 :=
+theorem chunk071_off : ((denseProgs.take 71).map List.length).sum = 10844 :=
   (sum_map_take_eq denseProgs_lengths 71).trans rfl
 
 theorem chunk071_presize : ((denseSizeLists.take 71).map List.sum).sum = 39845 :=
@@ -3231,7 +3231,7 @@ theorem chunk071_start : chunk071_WF.start = 0x40aba5 :=
   (dense_chunk_start 71 (by decide)).trans (by rw [chunk071_presize]; decide)
 
 theorem chunk071_addrOf (k : Nat) (hk : k ≤ 4) :
-    (letI := chunk071_WF; chunk071.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10845 + k) :=
+    (letI := chunk071_WF; chunk071.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10844 + k) :=
   (dense_addrOf_chunk 71 (by decide) k
     (chunk071_length ▸ hk)).trans
     (by rw [chunk071_off])
@@ -3253,7 +3253,7 @@ theorem chunk071_exe :
   dense_chunk_exe 71 (by decide) _ chunk071_start
 
 theorem chunk071_addrOf' (k : Nat) (hk : k ≤ 4) :
-    (letI := chunk071_layout; chunk071.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10845 + k) := by
+    (letI := chunk071_layout; chunk071.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10844 + k) := by
   rw [← chunk071_exe]; exact chunk071_addrOf k hk
 
 theorem chunk071_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -3266,7 +3266,7 @@ theorem chunk071_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk072_WF : WellFormedLayout chunk072 :=
   dense_chunkWF 72 (by decide)
 
-theorem chunk072_off : ((denseProgs.take 72).map List.length).sum = 10849 :=
+theorem chunk072_off : ((denseProgs.take 72).map List.length).sum = 10848 :=
   (sum_map_take_eq denseProgs_lengths 72).trans rfl
 
 theorem chunk072_presize : ((denseSizeLists.take 72).map List.sum).sum = 39872 :=
@@ -3276,7 +3276,7 @@ theorem chunk072_start : chunk072_WF.start = 0x40abc0 :=
   (dense_chunk_start 72 (by decide)).trans (by rw [chunk072_presize]; decide)
 
 theorem chunk072_addrOf (k : Nat) (hk : k ≤ 53) :
-    (letI := chunk072_WF; chunk072.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10849 + k) :=
+    (letI := chunk072_WF; chunk072.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10848 + k) :=
   (dense_addrOf_chunk 72 (by decide) k
     (chunk072_length ▸ hk)).trans
     (by rw [chunk072_off])
@@ -3298,7 +3298,7 @@ theorem chunk072_exe :
   dense_chunk_exe 72 (by decide) _ chunk072_start
 
 theorem chunk072_addrOf' (k : Nat) (hk : k ≤ 53) :
-    (letI := chunk072_layout; chunk072.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10849 + k) := by
+    (letI := chunk072_layout; chunk072.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10848 + k) := by
   rw [← chunk072_exe]; exact chunk072_addrOf k hk
 
 theorem chunk072_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -3311,7 +3311,7 @@ theorem chunk072_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk073_WF : WellFormedLayout chunk073 :=
   dense_chunkWF 73 (by decide)
 
-theorem chunk073_off : ((denseProgs.take 73).map List.length).sum = 10902 :=
+theorem chunk073_off : ((denseProgs.take 73).map List.length).sum = 10901 :=
   (sum_map_take_eq denseProgs_lengths 73).trans rfl
 
 theorem chunk073_presize : ((denseSizeLists.take 73).map List.sum).sum = 40063 :=
@@ -3321,7 +3321,7 @@ theorem chunk073_start : chunk073_WF.start = 0x40ac7f :=
   (dense_chunk_start 73 (by decide)).trans (by rw [chunk073_presize]; decide)
 
 theorem chunk073_addrOf (k : Nat) (hk : k ≤ 1) :
-    (letI := chunk073_WF; chunk073.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10902 + k) :=
+    (letI := chunk073_WF; chunk073.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10901 + k) :=
   (dense_addrOf_chunk 73 (by decide) k
     (chunk073_length ▸ hk)).trans
     (by rw [chunk073_off])
@@ -3343,7 +3343,7 @@ theorem chunk073_exe :
   dense_chunk_exe 73 (by decide) _ chunk073_start
 
 theorem chunk073_addrOf' (k : Nat) (hk : k ≤ 1) :
-    (letI := chunk073_layout; chunk073.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10902 + k) := by
+    (letI := chunk073_layout; chunk073.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10901 + k) := by
   rw [← chunk073_exe]; exact chunk073_addrOf k hk
 
 theorem chunk073_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -3356,7 +3356,7 @@ theorem chunk073_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk074_WF : WellFormedLayout chunk074 :=
   dense_chunkWF 74 (by decide)
 
-theorem chunk074_off : ((denseProgs.take 74).map List.length).sum = 10903 :=
+theorem chunk074_off : ((denseProgs.take 74).map List.length).sum = 10902 :=
   (sum_map_take_eq denseProgs_lengths 74).trans rfl
 
 theorem chunk074_presize : ((denseSizeLists.take 74).map List.sum).sum = 40064 :=
@@ -3366,7 +3366,7 @@ theorem chunk074_start : chunk074_WF.start = 0x40ac80 :=
   (dense_chunk_start 74 (by decide)).trans (by rw [chunk074_presize]; decide)
 
 theorem chunk074_addrOf (k : Nat) (hk : k ≤ 56) :
-    (letI := chunk074_WF; chunk074.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10903 + k) :=
+    (letI := chunk074_WF; chunk074.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10902 + k) :=
   (dense_addrOf_chunk 74 (by decide) k
     (chunk074_length ▸ hk)).trans
     (by rw [chunk074_off])
@@ -3388,7 +3388,7 @@ theorem chunk074_exe :
   dense_chunk_exe 74 (by decide) _ chunk074_start
 
 theorem chunk074_addrOf' (k : Nat) (hk : k ≤ 56) :
-    (letI := chunk074_layout; chunk074.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10903 + k) := by
+    (letI := chunk074_layout; chunk074.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10902 + k) := by
   rw [← chunk074_exe]; exact chunk074_addrOf k hk
 
 theorem chunk074_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -3401,7 +3401,7 @@ theorem chunk074_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk075_WF : WellFormedLayout chunk075 :=
   dense_chunkWF 75 (by decide)
 
-theorem chunk075_off : ((denseProgs.take 75).map List.length).sum = 10959 :=
+theorem chunk075_off : ((denseProgs.take 75).map List.length).sum = 10958 :=
   (sum_map_take_eq denseProgs_lengths 75).trans rfl
 
 theorem chunk075_presize : ((denseSizeLists.take 75).map List.sum).sum = 40228 :=
@@ -3411,7 +3411,7 @@ theorem chunk075_start : chunk075_WF.start = 0x40ad24 :=
   (dense_chunk_start 75 (by decide)).trans (by rw [chunk075_presize]; decide)
 
 theorem chunk075_addrOf (k : Nat) (hk : k ≤ 4) :
-    (letI := chunk075_WF; chunk075.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10959 + k) :=
+    (letI := chunk075_WF; chunk075.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10958 + k) :=
   (dense_addrOf_chunk 75 (by decide) k
     (chunk075_length ▸ hk)).trans
     (by rw [chunk075_off])
@@ -3433,7 +3433,7 @@ theorem chunk075_exe :
   dense_chunk_exe 75 (by decide) _ chunk075_start
 
 theorem chunk075_addrOf' (k : Nat) (hk : k ≤ 4) :
-    (letI := chunk075_layout; chunk075.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10959 + k) := by
+    (letI := chunk075_layout; chunk075.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10958 + k) := by
   rw [← chunk075_exe]; exact chunk075_addrOf k hk
 
 theorem chunk075_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -3446,7 +3446,7 @@ theorem chunk075_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk076_WF : WellFormedLayout chunk076 :=
   dense_chunkWF 76 (by decide)
 
-theorem chunk076_off : ((denseProgs.take 76).map List.length).sum = 10963 :=
+theorem chunk076_off : ((denseProgs.take 76).map List.length).sum = 10962 :=
   (sum_map_take_eq denseProgs_lengths 76).trans rfl
 
 theorem chunk076_presize : ((denseSizeLists.take 76).map List.sum).sum = 40256 :=
@@ -3456,7 +3456,7 @@ theorem chunk076_start : chunk076_WF.start = 0x40ad40 :=
   (dense_chunk_start 76 (by decide)).trans (by rw [chunk076_presize]; decide)
 
 theorem chunk076_addrOf (k : Nat) (hk : k ≤ 419) :
-    (letI := chunk076_WF; chunk076.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10963 + k) :=
+    (letI := chunk076_WF; chunk076.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10962 + k) :=
   (dense_addrOf_chunk 76 (by decide) k
     (chunk076_length ▸ hk)).trans
     (by rw [chunk076_off])
@@ -3478,7 +3478,7 @@ theorem chunk076_exe :
   dense_chunk_exe 76 (by decide) _ chunk076_start
 
 theorem chunk076_addrOf' (k : Nat) (hk : k ≤ 419) :
-    (letI := chunk076_layout; chunk076.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10963 + k) := by
+    (letI := chunk076_layout; chunk076.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (10962 + k) := by
   rw [← chunk076_exe]; exact chunk076_addrOf k hk
 
 theorem chunk076_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -3491,7 +3491,7 @@ theorem chunk076_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk077_WF : WellFormedLayout chunk077 :=
   dense_chunkWF 77 (by decide)
 
-theorem chunk077_off : ((denseProgs.take 77).map List.length).sum = 11382 :=
+theorem chunk077_off : ((denseProgs.take 77).map List.length).sum = 11381 :=
   (sum_map_take_eq denseProgs_lengths 77).trans rfl
 
 theorem chunk077_presize : ((denseSizeLists.take 77).map List.sum).sum = 41735 :=
@@ -3501,7 +3501,7 @@ theorem chunk077_start : chunk077_WF.start = 0x40b307 :=
   (dense_chunk_start 77 (by decide)).trans (by rw [chunk077_presize]; decide)
 
 theorem chunk077_addrOf (k : Nat) (hk : k ≤ 7) :
-    (letI := chunk077_WF; chunk077.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11382 + k) :=
+    (letI := chunk077_WF; chunk077.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11381 + k) :=
   (dense_addrOf_chunk 77 (by decide) k
     (chunk077_length ▸ hk)).trans
     (by rw [chunk077_off])
@@ -3523,7 +3523,7 @@ theorem chunk077_exe :
   dense_chunk_exe 77 (by decide) _ chunk077_start
 
 theorem chunk077_addrOf' (k : Nat) (hk : k ≤ 7) :
-    (letI := chunk077_layout; chunk077.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11382 + k) := by
+    (letI := chunk077_layout; chunk077.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11381 + k) := by
   rw [← chunk077_exe]; exact chunk077_addrOf k hk
 
 theorem chunk077_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -3536,7 +3536,7 @@ theorem chunk077_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk078_WF : WellFormedLayout chunk078 :=
   dense_chunkWF 78 (by decide)
 
-theorem chunk078_off : ((denseProgs.take 78).map List.length).sum = 11389 :=
+theorem chunk078_off : ((denseProgs.take 78).map List.length).sum = 11388 :=
   (sum_map_take_eq denseProgs_lengths 78).trans rfl
 
 theorem chunk078_presize : ((denseSizeLists.take 78).map List.sum).sum = 41792 :=
@@ -3546,7 +3546,7 @@ theorem chunk078_start : chunk078_WF.start = 0x40b340 :=
   (dense_chunk_start 78 (by decide)).trans (by rw [chunk078_presize]; decide)
 
 theorem chunk078_addrOf (k : Nat) (hk : k ≤ 94) :
-    (letI := chunk078_WF; chunk078.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11389 + k) :=
+    (letI := chunk078_WF; chunk078.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11388 + k) :=
   (dense_addrOf_chunk 78 (by decide) k
     (chunk078_length ▸ hk)).trans
     (by rw [chunk078_off])
@@ -3568,7 +3568,7 @@ theorem chunk078_exe :
   dense_chunk_exe 78 (by decide) _ chunk078_start
 
 theorem chunk078_addrOf' (k : Nat) (hk : k ≤ 94) :
-    (letI := chunk078_layout; chunk078.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11389 + k) := by
+    (letI := chunk078_layout; chunk078.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11388 + k) := by
   rw [← chunk078_exe]; exact chunk078_addrOf k hk
 
 theorem chunk078_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -3581,7 +3581,7 @@ theorem chunk078_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk079_WF : WellFormedLayout chunk079 :=
   dense_chunkWF 79 (by decide)
 
-theorem chunk079_off : ((denseProgs.take 79).map List.length).sum = 11483 :=
+theorem chunk079_off : ((denseProgs.take 79).map List.length).sum = 11482 :=
   (sum_map_take_eq denseProgs_lengths 79).trans rfl
 
 theorem chunk079_presize : ((denseSizeLists.take 79).map List.sum).sum = 42115 :=
@@ -3591,7 +3591,7 @@ theorem chunk079_start : chunk079_WF.start = 0x40b483 :=
   (dense_chunk_start 79 (by decide)).trans (by rw [chunk079_presize]; decide)
 
 theorem chunk079_addrOf (k : Nat) (hk : k ≤ 7) :
-    (letI := chunk079_WF; chunk079.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11483 + k) :=
+    (letI := chunk079_WF; chunk079.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11482 + k) :=
   (dense_addrOf_chunk 79 (by decide) k
     (chunk079_length ▸ hk)).trans
     (by rw [chunk079_off])
@@ -3613,7 +3613,7 @@ theorem chunk079_exe :
   dense_chunk_exe 79 (by decide) _ chunk079_start
 
 theorem chunk079_addrOf' (k : Nat) (hk : k ≤ 7) :
-    (letI := chunk079_layout; chunk079.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11483 + k) := by
+    (letI := chunk079_layout; chunk079.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11482 + k) := by
   rw [← chunk079_exe]; exact chunk079_addrOf k hk
 
 theorem chunk079_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -3626,7 +3626,7 @@ theorem chunk079_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk080_WF : WellFormedLayout chunk080 :=
   dense_chunkWF 80 (by decide)
 
-theorem chunk080_off : ((denseProgs.take 80).map List.length).sum = 11490 :=
+theorem chunk080_off : ((denseProgs.take 80).map List.length).sum = 11489 :=
   (sum_map_take_eq denseProgs_lengths 80).trans rfl
 
 theorem chunk080_presize : ((denseSizeLists.take 80).map List.sum).sum = 42176 :=
@@ -3636,7 +3636,7 @@ theorem chunk080_start : chunk080_WF.start = 0x40b4c0 :=
   (dense_chunk_start 80 (by decide)).trans (by rw [chunk080_presize]; decide)
 
 theorem chunk080_addrOf (k : Nat) (hk : k ≤ 195) :
-    (letI := chunk080_WF; chunk080.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11490 + k) :=
+    (letI := chunk080_WF; chunk080.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11489 + k) :=
   (dense_addrOf_chunk 80 (by decide) k
     (chunk080_length ▸ hk)).trans
     (by rw [chunk080_off])
@@ -3658,7 +3658,7 @@ theorem chunk080_exe :
   dense_chunk_exe 80 (by decide) _ chunk080_start
 
 theorem chunk080_addrOf' (k : Nat) (hk : k ≤ 195) :
-    (letI := chunk080_layout; chunk080.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11490 + k) := by
+    (letI := chunk080_layout; chunk080.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11489 + k) := by
   rw [← chunk080_exe]; exact chunk080_addrOf k hk
 
 theorem chunk080_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -3671,7 +3671,7 @@ theorem chunk080_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk081_WF : WellFormedLayout chunk081 :=
   dense_chunkWF 81 (by decide)
 
-theorem chunk081_off : ((denseProgs.take 81).map List.length).sum = 11685 :=
+theorem chunk081_off : ((denseProgs.take 81).map List.length).sum = 11684 :=
   (sum_map_take_eq denseProgs_lengths 81).trans rfl
 
 theorem chunk081_presize : ((denseSizeLists.take 81).map List.sum).sum = 42749 :=
@@ -3681,7 +3681,7 @@ theorem chunk081_start : chunk081_WF.start = 0x40b6fd :=
   (dense_chunk_start 81 (by decide)).trans (by rw [chunk081_presize]; decide)
 
 theorem chunk081_addrOf (k : Nat) (hk : k ≤ 2) :
-    (letI := chunk081_WF; chunk081.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11685 + k) :=
+    (letI := chunk081_WF; chunk081.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11684 + k) :=
   (dense_addrOf_chunk 81 (by decide) k
     (chunk081_length ▸ hk)).trans
     (by rw [chunk081_off])
@@ -3703,7 +3703,7 @@ theorem chunk081_exe :
   dense_chunk_exe 81 (by decide) _ chunk081_start
 
 theorem chunk081_addrOf' (k : Nat) (hk : k ≤ 2) :
-    (letI := chunk081_layout; chunk081.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11685 + k) := by
+    (letI := chunk081_layout; chunk081.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11684 + k) := by
   rw [← chunk081_exe]; exact chunk081_addrOf k hk
 
 theorem chunk081_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -3716,7 +3716,7 @@ theorem chunk081_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk082_WF : WellFormedLayout chunk082 :=
   dense_chunkWF 82 (by decide)
 
-theorem chunk082_off : ((denseProgs.take 82).map List.length).sum = 11687 :=
+theorem chunk082_off : ((denseProgs.take 82).map List.length).sum = 11686 :=
   (sum_map_take_eq denseProgs_lengths 82).trans rfl
 
 theorem chunk082_presize : ((denseSizeLists.take 82).map List.sum).sum = 42752 :=
@@ -3726,7 +3726,7 @@ theorem chunk082_start : chunk082_WF.start = 0x40b700 :=
   (dense_chunk_start 82 (by decide)).trans (by rw [chunk082_presize]; decide)
 
 theorem chunk082_addrOf (k : Nat) (hk : k ≤ 129) :
-    (letI := chunk082_WF; chunk082.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11687 + k) :=
+    (letI := chunk082_WF; chunk082.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11686 + k) :=
   (dense_addrOf_chunk 82 (by decide) k
     (chunk082_length ▸ hk)).trans
     (by rw [chunk082_off])
@@ -3748,7 +3748,7 @@ theorem chunk082_exe :
   dense_chunk_exe 82 (by decide) _ chunk082_start
 
 theorem chunk082_addrOf' (k : Nat) (hk : k ≤ 129) :
-    (letI := chunk082_layout; chunk082.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11687 + k) := by
+    (letI := chunk082_layout; chunk082.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11686 + k) := by
   rw [← chunk082_exe]; exact chunk082_addrOf k hk
 
 theorem chunk082_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -3761,7 +3761,7 @@ theorem chunk082_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk083_WF : WellFormedLayout chunk083 :=
   dense_chunkWF 83 (by decide)
 
-theorem chunk083_off : ((denseProgs.take 83).map List.length).sum = 11816 :=
+theorem chunk083_off : ((denseProgs.take 83).map List.length).sum = 11815 :=
   (sum_map_take_eq denseProgs_lengths 83).trans rfl
 
 theorem chunk083_presize : ((denseSizeLists.take 83).map List.sum).sum = 43300 :=
@@ -3771,7 +3771,7 @@ theorem chunk083_start : chunk083_WF.start = 0x40b924 :=
   (dense_chunk_start 83 (by decide)).trans (by rw [chunk083_presize]; decide)
 
 theorem chunk083_addrOf (k : Nat) (hk : k ≤ 4) :
-    (letI := chunk083_WF; chunk083.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11816 + k) :=
+    (letI := chunk083_WF; chunk083.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11815 + k) :=
   (dense_addrOf_chunk 83 (by decide) k
     (chunk083_length ▸ hk)).trans
     (by rw [chunk083_off])
@@ -3793,7 +3793,7 @@ theorem chunk083_exe :
   dense_chunk_exe 83 (by decide) _ chunk083_start
 
 theorem chunk083_addrOf' (k : Nat) (hk : k ≤ 4) :
-    (letI := chunk083_layout; chunk083.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11816 + k) := by
+    (letI := chunk083_layout; chunk083.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11815 + k) := by
   rw [← chunk083_exe]; exact chunk083_addrOf k hk
 
 theorem chunk083_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -3806,7 +3806,7 @@ theorem chunk083_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk084_WF : WellFormedLayout chunk084 :=
   dense_chunkWF 84 (by decide)
 
-theorem chunk084_off : ((denseProgs.take 84).map List.length).sum = 11820 :=
+theorem chunk084_off : ((denseProgs.take 84).map List.length).sum = 11819 :=
   (sum_map_take_eq denseProgs_lengths 84).trans rfl
 
 theorem chunk084_presize : ((denseSizeLists.take 84).map List.sum).sum = 43328 :=
@@ -3816,7 +3816,7 @@ theorem chunk084_start : chunk084_WF.start = 0x40b940 :=
   (dense_chunk_start 84 (by decide)).trans (by rw [chunk084_presize]; decide)
 
 theorem chunk084_addrOf (k : Nat) (hk : k ≤ 31) :
-    (letI := chunk084_WF; chunk084.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11820 + k) :=
+    (letI := chunk084_WF; chunk084.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11819 + k) :=
   (dense_addrOf_chunk 84 (by decide) k
     (chunk084_length ▸ hk)).trans
     (by rw [chunk084_off])
@@ -3838,7 +3838,7 @@ theorem chunk084_exe :
   dense_chunk_exe 84 (by decide) _ chunk084_start
 
 theorem chunk084_addrOf' (k : Nat) (hk : k ≤ 31) :
-    (letI := chunk084_layout; chunk084.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11820 + k) := by
+    (letI := chunk084_layout; chunk084.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11819 + k) := by
   rw [← chunk084_exe]; exact chunk084_addrOf k hk
 
 theorem chunk084_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -3851,7 +3851,7 @@ theorem chunk084_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk085_WF : WellFormedLayout chunk085 :=
   dense_chunkWF 85 (by decide)
 
-theorem chunk085_off : ((denseProgs.take 85).map List.length).sum = 11851 :=
+theorem chunk085_off : ((denseProgs.take 85).map List.length).sum = 11850 :=
   (sum_map_take_eq denseProgs_lengths 85).trans rfl
 
 theorem chunk085_presize : ((denseSizeLists.take 85).map List.sum).sum = 43406 :=
@@ -3861,7 +3861,7 @@ theorem chunk085_start : chunk085_WF.start = 0x40b98e :=
   (dense_chunk_start 85 (by decide)).trans (by rw [chunk085_presize]; decide)
 
 theorem chunk085_addrOf (k : Nat) (hk : k ≤ 6) :
-    (letI := chunk085_WF; chunk085.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11851 + k) :=
+    (letI := chunk085_WF; chunk085.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11850 + k) :=
   (dense_addrOf_chunk 85 (by decide) k
     (chunk085_length ▸ hk)).trans
     (by rw [chunk085_off])
@@ -3883,7 +3883,7 @@ theorem chunk085_exe :
   dense_chunk_exe 85 (by decide) _ chunk085_start
 
 theorem chunk085_addrOf' (k : Nat) (hk : k ≤ 6) :
-    (letI := chunk085_layout; chunk085.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11851 + k) := by
+    (letI := chunk085_layout; chunk085.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11850 + k) := by
   rw [← chunk085_exe]; exact chunk085_addrOf k hk
 
 theorem chunk085_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -3896,7 +3896,7 @@ theorem chunk085_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk086_WF : WellFormedLayout chunk086 :=
   dense_chunkWF 86 (by decide)
 
-theorem chunk086_off : ((denseProgs.take 86).map List.length).sum = 11857 :=
+theorem chunk086_off : ((denseProgs.take 86).map List.length).sum = 11856 :=
   (sum_map_take_eq denseProgs_lengths 86).trans rfl
 
 theorem chunk086_presize : ((denseSizeLists.take 86).map List.sum).sum = 43456 :=
@@ -3906,7 +3906,7 @@ theorem chunk086_start : chunk086_WF.start = 0x40b9c0 :=
   (dense_chunk_start 86 (by decide)).trans (by rw [chunk086_presize]; decide)
 
 theorem chunk086_addrOf (k : Nat) (hk : k ≤ 122) :
-    (letI := chunk086_WF; chunk086.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11857 + k) :=
+    (letI := chunk086_WF; chunk086.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11856 + k) :=
   (dense_addrOf_chunk 86 (by decide) k
     (chunk086_length ▸ hk)).trans
     (by rw [chunk086_off])
@@ -3928,7 +3928,7 @@ theorem chunk086_exe :
   dense_chunk_exe 86 (by decide) _ chunk086_start
 
 theorem chunk086_addrOf' (k : Nat) (hk : k ≤ 122) :
-    (letI := chunk086_layout; chunk086.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11857 + k) := by
+    (letI := chunk086_layout; chunk086.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11856 + k) := by
   rw [← chunk086_exe]; exact chunk086_addrOf k hk
 
 theorem chunk086_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -3941,7 +3941,7 @@ theorem chunk086_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk087_WF : WellFormedLayout chunk087 :=
   dense_chunkWF 87 (by decide)
 
-theorem chunk087_off : ((denseProgs.take 87).map List.length).sum = 11979 :=
+theorem chunk087_off : ((denseProgs.take 87).map List.length).sum = 11978 :=
   (sum_map_take_eq denseProgs_lengths 87).trans rfl
 
 theorem chunk087_presize : ((denseSizeLists.take 87).map List.sum).sum = 43873 :=
@@ -3951,7 +3951,7 @@ theorem chunk087_start : chunk087_WF.start = 0x40bb61 :=
   (dense_chunk_start 87 (by decide)).trans (by rw [chunk087_presize]; decide)
 
 theorem chunk087_addrOf (k : Nat) (hk : k ≤ 4) :
-    (letI := chunk087_WF; chunk087.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11979 + k) :=
+    (letI := chunk087_WF; chunk087.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11978 + k) :=
   (dense_addrOf_chunk 87 (by decide) k
     (chunk087_length ▸ hk)).trans
     (by rw [chunk087_off])
@@ -3973,7 +3973,7 @@ theorem chunk087_exe :
   dense_chunk_exe 87 (by decide) _ chunk087_start
 
 theorem chunk087_addrOf' (k : Nat) (hk : k ≤ 4) :
-    (letI := chunk087_layout; chunk087.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11979 + k) := by
+    (letI := chunk087_layout; chunk087.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11978 + k) := by
   rw [← chunk087_exe]; exact chunk087_addrOf k hk
 
 theorem chunk087_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -3986,7 +3986,7 @@ theorem chunk087_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk088_WF : WellFormedLayout chunk088 :=
   dense_chunkWF 88 (by decide)
 
-theorem chunk088_off : ((denseProgs.take 88).map List.length).sum = 11983 :=
+theorem chunk088_off : ((denseProgs.take 88).map List.length).sum = 11982 :=
   (sum_map_take_eq denseProgs_lengths 88).trans rfl
 
 theorem chunk088_presize : ((denseSizeLists.take 88).map List.sum).sum = 43904 :=
@@ -3996,7 +3996,7 @@ theorem chunk088_start : chunk088_WF.start = 0x40bb80 :=
   (dense_chunk_start 88 (by decide)).trans (by rw [chunk088_presize]; decide)
 
 theorem chunk088_addrOf (k : Nat) (hk : k ≤ 38) :
-    (letI := chunk088_WF; chunk088.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11983 + k) :=
+    (letI := chunk088_WF; chunk088.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11982 + k) :=
   (dense_addrOf_chunk 88 (by decide) k
     (chunk088_length ▸ hk)).trans
     (by rw [chunk088_off])
@@ -4018,7 +4018,7 @@ theorem chunk088_exe :
   dense_chunk_exe 88 (by decide) _ chunk088_start
 
 theorem chunk088_addrOf' (k : Nat) (hk : k ≤ 38) :
-    (letI := chunk088_layout; chunk088.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11983 + k) := by
+    (letI := chunk088_layout; chunk088.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (11982 + k) := by
   rw [← chunk088_exe]; exact chunk088_addrOf k hk
 
 theorem chunk088_eventually' {post : MachineState → Prop} {init : MachineState}
@@ -4031,7 +4031,7 @@ theorem chunk088_eventually' {post : MachineState → Prop} {init : MachineState
 noncomputable def chunk089_WF : WellFormedLayout chunk089 :=
   dense_chunkWF 89 (by decide)
 
-theorem chunk089_off : ((denseProgs.take 89).map List.length).sum = 12021 :=
+theorem chunk089_off : ((denseProgs.take 89).map List.length).sum = 12020 :=
   (sum_map_take_eq denseProgs_lengths 89).trans rfl
 
 theorem chunk089_presize : ((denseSizeLists.take 89).map List.sum).sum = 43999 :=
@@ -4040,8 +4040,8 @@ theorem chunk089_presize : ((denseSizeLists.take 89).map List.sum).sum = 43999 :
 theorem chunk089_start : chunk089_WF.start = 0x40bbdf :=
   (dense_chunk_start 89 (by decide)).trans (by rw [chunk089_presize]; decide)
 
-theorem chunk089_addrOf (k : Nat) (hk : k ≤ 426) :
-    (letI := chunk089_WF; chunk089.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (12021 + k) :=
+theorem chunk089_addrOf (k : Nat) (hk : k ≤ 4) :
+    (letI := chunk089_WF; chunk089.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (12020 + k) :=
   (dense_addrOf_chunk 89 (by decide) k
     (chunk089_length ▸ hk)).trans
     (by rw [chunk089_off])
@@ -4062,13 +4062,373 @@ theorem chunk089_exe :
     (letI := chunk089_WF; chunk089.toExecutable) = (letI := chunk089_layout; chunk089.toExecutable) :=
   dense_chunk_exe 89 (by decide) _ chunk089_start
 
-theorem chunk089_addrOf' (k : Nat) (hk : k ≤ 426) :
-    (letI := chunk089_layout; chunk089.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (12021 + k) := by
+theorem chunk089_addrOf' (k : Nat) (hk : k ≤ 4) :
+    (letI := chunk089_layout; chunk089.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (12020 + k) := by
   rw [← chunk089_exe]; exact chunk089_addrOf k hk
 
 theorem chunk089_eventually' {post : MachineState → Prop} {init : MachineState}
     (h : letI := chunk089_layout; Eventually (step1 chunk089.toExecutable) post init) :
     Eventually (step1 denseProg.toExecutable) post init :=
   chunk089_eventually (by rw [chunk089_exe]; exact h)
+
+/-- The layout of `chunk090` induced by `denseLayout`. -/
+@[instance_reducible]
+noncomputable def chunk090_WF : WellFormedLayout chunk090 :=
+  dense_chunkWF 90 (by decide)
+
+theorem chunk090_off : ((denseProgs.take 90).map List.length).sum = 12024 :=
+  (sum_map_take_eq denseProgs_lengths 90).trans rfl
+
+theorem chunk090_presize : ((denseSizeLists.take 90).map List.sum).sum = 44032 :=
+  (sum_map_take_eq denseSizeLists_sums 90).trans rfl
+
+theorem chunk090_start : chunk090_WF.start = 0x40bc00 :=
+  (dense_chunk_start 90 (by decide)).trans (by rw [chunk090_presize]; decide)
+
+theorem chunk090_addrOf (k : Nat) (hk : k ≤ 80) :
+    (letI := chunk090_WF; chunk090.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (12024 + k) :=
+  (dense_addrOf_chunk 90 (by decide) k
+    (chunk090_length ▸ hk)).trans
+    (by rw [chunk090_off])
+
+theorem chunk090_eventually {post : MachineState → Prop} {init : MachineState}
+    (h : letI := chunk090_WF; Eventually (step1 chunk090.toExecutable) post init) :
+    Eventually (step1 denseProg.toExecutable) post init :=
+  dense_eventually 90 (by decide) h
+
+/-- `chunk090` on its own: at 0x40bc00, with its own sizes. -/
+@[instance_reducible]
+noncomputable def chunk090_layout : WellFormedLayout chunk090 :=
+  @WellFormedLayout.mk _ _ chunk090 (sizedLayout 0x40bc00 chunk090 chunk090_sizes)
+    (by rw [size_sizedLayout (p := chunk090) (sz := chunk090_sizes) rfl rfl chunk090_sizeOk, chunk090_sizes_sum]
+        decide) chunk090_between.nodup
+
+theorem chunk090_exe :
+    (letI := chunk090_WF; chunk090.toExecutable) = (letI := chunk090_layout; chunk090.toExecutable) :=
+  dense_chunk_exe 90 (by decide) _ chunk090_start
+
+theorem chunk090_addrOf' (k : Nat) (hk : k ≤ 80) :
+    (letI := chunk090_layout; chunk090.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (12024 + k) := by
+  rw [← chunk090_exe]; exact chunk090_addrOf k hk
+
+theorem chunk090_eventually' {post : MachineState → Prop} {init : MachineState}
+    (h : letI := chunk090_layout; Eventually (step1 chunk090.toExecutable) post init) :
+    Eventually (step1 denseProg.toExecutable) post init :=
+  chunk090_eventually (by rw [chunk090_exe]; exact h)
+
+/-- The layout of `chunk091` induced by `denseLayout`. -/
+@[instance_reducible]
+noncomputable def chunk091_WF : WellFormedLayout chunk091 :=
+  dense_chunkWF 91 (by decide)
+
+theorem chunk091_off : ((denseProgs.take 91).map List.length).sum = 12104 :=
+  (sum_map_take_eq denseProgs_lengths 91).trans rfl
+
+theorem chunk091_presize : ((denseSizeLists.take 91).map List.sum).sum = 44325 :=
+  (sum_map_take_eq denseSizeLists_sums 91).trans rfl
+
+theorem chunk091_start : chunk091_WF.start = 0x40bd25 :=
+  (dense_chunk_start 91 (by decide)).trans (by rw [chunk091_presize]; decide)
+
+theorem chunk091_addrOf (k : Nat) (hk : k ≤ 4) :
+    (letI := chunk091_WF; chunk091.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (12104 + k) :=
+  (dense_addrOf_chunk 91 (by decide) k
+    (chunk091_length ▸ hk)).trans
+    (by rw [chunk091_off])
+
+theorem chunk091_eventually {post : MachineState → Prop} {init : MachineState}
+    (h : letI := chunk091_WF; Eventually (step1 chunk091.toExecutable) post init) :
+    Eventually (step1 denseProg.toExecutable) post init :=
+  dense_eventually 91 (by decide) h
+
+/-- `chunk091` on its own: at 0x40bd25, with its own sizes. -/
+@[instance_reducible]
+noncomputable def chunk091_layout : WellFormedLayout chunk091 :=
+  @WellFormedLayout.mk _ _ chunk091 (sizedLayout 0x40bd25 chunk091 chunk091_sizes)
+    (by rw [size_sizedLayout (p := chunk091) (sz := chunk091_sizes) rfl rfl chunk091_sizeOk, chunk091_sizes_sum]
+        decide) chunk091_between.nodup
+
+theorem chunk091_exe :
+    (letI := chunk091_WF; chunk091.toExecutable) = (letI := chunk091_layout; chunk091.toExecutable) :=
+  dense_chunk_exe 91 (by decide) _ chunk091_start
+
+theorem chunk091_addrOf' (k : Nat) (hk : k ≤ 4) :
+    (letI := chunk091_layout; chunk091.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (12104 + k) := by
+  rw [← chunk091_exe]; exact chunk091_addrOf k hk
+
+theorem chunk091_eventually' {post : MachineState → Prop} {init : MachineState}
+    (h : letI := chunk091_layout; Eventually (step1 chunk091.toExecutable) post init) :
+    Eventually (step1 denseProg.toExecutable) post init :=
+  chunk091_eventually (by rw [chunk091_exe]; exact h)
+
+/-- The layout of `chunk092` induced by `denseLayout`. -/
+@[instance_reducible]
+noncomputable def chunk092_WF : WellFormedLayout chunk092 :=
+  dense_chunkWF 92 (by decide)
+
+theorem chunk092_off : ((denseProgs.take 92).map List.length).sum = 12108 :=
+  (sum_map_take_eq denseProgs_lengths 92).trans rfl
+
+theorem chunk092_presize : ((denseSizeLists.take 92).map List.sum).sum = 44352 :=
+  (sum_map_take_eq denseSizeLists_sums 92).trans rfl
+
+theorem chunk092_start : chunk092_WF.start = 0x40bd40 :=
+  (dense_chunk_start 92 (by decide)).trans (by rw [chunk092_presize]; decide)
+
+theorem chunk092_addrOf (k : Nat) (hk : k ≤ 117) :
+    (letI := chunk092_WF; chunk092.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (12108 + k) :=
+  (dense_addrOf_chunk 92 (by decide) k
+    (chunk092_length ▸ hk)).trans
+    (by rw [chunk092_off])
+
+theorem chunk092_eventually {post : MachineState → Prop} {init : MachineState}
+    (h : letI := chunk092_WF; Eventually (step1 chunk092.toExecutable) post init) :
+    Eventually (step1 denseProg.toExecutable) post init :=
+  dense_eventually 92 (by decide) h
+
+/-- `chunk092` on its own: at 0x40bd40, with its own sizes. -/
+@[instance_reducible]
+noncomputable def chunk092_layout : WellFormedLayout chunk092 :=
+  @WellFormedLayout.mk _ _ chunk092 (sizedLayout 0x40bd40 chunk092 chunk092_sizes)
+    (by rw [size_sizedLayout (p := chunk092) (sz := chunk092_sizes) rfl rfl chunk092_sizeOk, chunk092_sizes_sum]
+        decide) chunk092_between.nodup
+
+theorem chunk092_exe :
+    (letI := chunk092_WF; chunk092.toExecutable) = (letI := chunk092_layout; chunk092.toExecutable) :=
+  dense_chunk_exe 92 (by decide) _ chunk092_start
+
+theorem chunk092_addrOf' (k : Nat) (hk : k ≤ 117) :
+    (letI := chunk092_layout; chunk092.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (12108 + k) := by
+  rw [← chunk092_exe]; exact chunk092_addrOf k hk
+
+theorem chunk092_eventually' {post : MachineState → Prop} {init : MachineState}
+    (h : letI := chunk092_layout; Eventually (step1 chunk092.toExecutable) post init) :
+    Eventually (step1 denseProg.toExecutable) post init :=
+  chunk092_eventually (by rw [chunk092_exe]; exact h)
+
+/-- The layout of `chunk093` induced by `denseLayout`. -/
+@[instance_reducible]
+noncomputable def chunk093_WF : WellFormedLayout chunk093 :=
+  dense_chunkWF 93 (by decide)
+
+theorem chunk093_off : ((denseProgs.take 93).map List.length).sum = 12225 :=
+  (sum_map_take_eq denseProgs_lengths 93).trans rfl
+
+theorem chunk093_presize : ((denseSizeLists.take 93).map List.sum).sum = 44761 :=
+  (sum_map_take_eq denseSizeLists_sums 93).trans rfl
+
+theorem chunk093_start : chunk093_WF.start = 0x40bed9 :=
+  (dense_chunk_start 93 (by decide)).trans (by rw [chunk093_presize]; decide)
+
+theorem chunk093_addrOf (k : Nat) (hk : k ≤ 5) :
+    (letI := chunk093_WF; chunk093.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (12225 + k) :=
+  (dense_addrOf_chunk 93 (by decide) k
+    (chunk093_length ▸ hk)).trans
+    (by rw [chunk093_off])
+
+theorem chunk093_eventually {post : MachineState → Prop} {init : MachineState}
+    (h : letI := chunk093_WF; Eventually (step1 chunk093.toExecutable) post init) :
+    Eventually (step1 denseProg.toExecutable) post init :=
+  dense_eventually 93 (by decide) h
+
+/-- `chunk093` on its own: at 0x40bed9, with its own sizes. -/
+@[instance_reducible]
+noncomputable def chunk093_layout : WellFormedLayout chunk093 :=
+  @WellFormedLayout.mk _ _ chunk093 (sizedLayout 0x40bed9 chunk093 chunk093_sizes)
+    (by rw [size_sizedLayout (p := chunk093) (sz := chunk093_sizes) rfl rfl chunk093_sizeOk, chunk093_sizes_sum]
+        decide) chunk093_between.nodup
+
+theorem chunk093_exe :
+    (letI := chunk093_WF; chunk093.toExecutable) = (letI := chunk093_layout; chunk093.toExecutable) :=
+  dense_chunk_exe 93 (by decide) _ chunk093_start
+
+theorem chunk093_addrOf' (k : Nat) (hk : k ≤ 5) :
+    (letI := chunk093_layout; chunk093.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (12225 + k) := by
+  rw [← chunk093_exe]; exact chunk093_addrOf k hk
+
+theorem chunk093_eventually' {post : MachineState → Prop} {init : MachineState}
+    (h : letI := chunk093_layout; Eventually (step1 chunk093.toExecutable) post init) :
+    Eventually (step1 denseProg.toExecutable) post init :=
+  chunk093_eventually (by rw [chunk093_exe]; exact h)
+
+/-- The layout of `chunk094` induced by `denseLayout`. -/
+@[instance_reducible]
+noncomputable def chunk094_WF : WellFormedLayout chunk094 :=
+  dense_chunkWF 94 (by decide)
+
+theorem chunk094_off : ((denseProgs.take 94).map List.length).sum = 12230 :=
+  (sum_map_take_eq denseProgs_lengths 94).trans rfl
+
+theorem chunk094_presize : ((denseSizeLists.take 94).map List.sum).sum = 44800 :=
+  (sum_map_take_eq denseSizeLists_sums 94).trans rfl
+
+theorem chunk094_start : chunk094_WF.start = 0x40bf00 :=
+  (dense_chunk_start 94 (by decide)).trans (by rw [chunk094_presize]; decide)
+
+theorem chunk094_addrOf (k : Nat) (hk : k ≤ 76) :
+    (letI := chunk094_WF; chunk094.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (12230 + k) :=
+  (dense_addrOf_chunk 94 (by decide) k
+    (chunk094_length ▸ hk)).trans
+    (by rw [chunk094_off])
+
+theorem chunk094_eventually {post : MachineState → Prop} {init : MachineState}
+    (h : letI := chunk094_WF; Eventually (step1 chunk094.toExecutable) post init) :
+    Eventually (step1 denseProg.toExecutable) post init :=
+  dense_eventually 94 (by decide) h
+
+/-- `chunk094` on its own: at 0x40bf00, with its own sizes. -/
+@[instance_reducible]
+noncomputable def chunk094_layout : WellFormedLayout chunk094 :=
+  @WellFormedLayout.mk _ _ chunk094 (sizedLayout 0x40bf00 chunk094 chunk094_sizes)
+    (by rw [size_sizedLayout (p := chunk094) (sz := chunk094_sizes) rfl rfl chunk094_sizeOk, chunk094_sizes_sum]
+        decide) chunk094_between.nodup
+
+theorem chunk094_exe :
+    (letI := chunk094_WF; chunk094.toExecutable) = (letI := chunk094_layout; chunk094.toExecutable) :=
+  dense_chunk_exe 94 (by decide) _ chunk094_start
+
+theorem chunk094_addrOf' (k : Nat) (hk : k ≤ 76) :
+    (letI := chunk094_layout; chunk094.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (12230 + k) := by
+  rw [← chunk094_exe]; exact chunk094_addrOf k hk
+
+theorem chunk094_eventually' {post : MachineState → Prop} {init : MachineState}
+    (h : letI := chunk094_layout; Eventually (step1 chunk094.toExecutable) post init) :
+    Eventually (step1 denseProg.toExecutable) post init :=
+  chunk094_eventually (by rw [chunk094_exe]; exact h)
+
+/-- The layout of `chunk095` induced by `denseLayout`. -/
+@[instance_reducible]
+noncomputable def chunk095_WF : WellFormedLayout chunk095 :=
+  dense_chunkWF 95 (by decide)
+
+theorem chunk095_off : ((denseProgs.take 95).map List.length).sum = 12306 :=
+  (sum_map_take_eq denseProgs_lengths 95).trans rfl
+
+theorem chunk095_presize : ((denseSizeLists.take 95).map List.sum).sum = 45066 :=
+  (sum_map_take_eq denseSizeLists_sums 95).trans rfl
+
+theorem chunk095_start : chunk095_WF.start = 0x40c00a :=
+  (dense_chunk_start 95 (by decide)).trans (by rw [chunk095_presize]; decide)
+
+theorem chunk095_addrOf (k : Nat) (hk : k ≤ 6) :
+    (letI := chunk095_WF; chunk095.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (12306 + k) :=
+  (dense_addrOf_chunk 95 (by decide) k
+    (chunk095_length ▸ hk)).trans
+    (by rw [chunk095_off])
+
+theorem chunk095_eventually {post : MachineState → Prop} {init : MachineState}
+    (h : letI := chunk095_WF; Eventually (step1 chunk095.toExecutable) post init) :
+    Eventually (step1 denseProg.toExecutable) post init :=
+  dense_eventually 95 (by decide) h
+
+/-- `chunk095` on its own: at 0x40c00a, with its own sizes. -/
+@[instance_reducible]
+noncomputable def chunk095_layout : WellFormedLayout chunk095 :=
+  @WellFormedLayout.mk _ _ chunk095 (sizedLayout 0x40c00a chunk095 chunk095_sizes)
+    (by rw [size_sizedLayout (p := chunk095) (sz := chunk095_sizes) rfl rfl chunk095_sizeOk, chunk095_sizes_sum]
+        decide) chunk095_between.nodup
+
+theorem chunk095_exe :
+    (letI := chunk095_WF; chunk095.toExecutable) = (letI := chunk095_layout; chunk095.toExecutable) :=
+  dense_chunk_exe 95 (by decide) _ chunk095_start
+
+theorem chunk095_addrOf' (k : Nat) (hk : k ≤ 6) :
+    (letI := chunk095_layout; chunk095.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (12306 + k) := by
+  rw [← chunk095_exe]; exact chunk095_addrOf k hk
+
+theorem chunk095_eventually' {post : MachineState → Prop} {init : MachineState}
+    (h : letI := chunk095_layout; Eventually (step1 chunk095.toExecutable) post init) :
+    Eventually (step1 denseProg.toExecutable) post init :=
+  chunk095_eventually (by rw [chunk095_exe]; exact h)
+
+/-- The layout of `chunk096` induced by `denseLayout`. -/
+@[instance_reducible]
+noncomputable def chunk096_WF : WellFormedLayout chunk096 :=
+  dense_chunkWF 96 (by decide)
+
+theorem chunk096_off : ((denseProgs.take 96).map List.length).sum = 12312 :=
+  (sum_map_take_eq denseProgs_lengths 96).trans rfl
+
+theorem chunk096_presize : ((denseSizeLists.take 96).map List.sum).sum = 45120 :=
+  (sum_map_take_eq denseSizeLists_sums 96).trans rfl
+
+theorem chunk096_start : chunk096_WF.start = 0x40c040 :=
+  (dense_chunk_start 96 (by decide)).trans (by rw [chunk096_presize]; decide)
+
+theorem chunk096_addrOf (k : Nat) (hk : k ≤ 19) :
+    (letI := chunk096_WF; chunk096.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (12312 + k) :=
+  (dense_addrOf_chunk 96 (by decide) k
+    (chunk096_length ▸ hk)).trans
+    (by rw [chunk096_off])
+
+theorem chunk096_eventually {post : MachineState → Prop} {init : MachineState}
+    (h : letI := chunk096_WF; Eventually (step1 chunk096.toExecutable) post init) :
+    Eventually (step1 denseProg.toExecutable) post init :=
+  dense_eventually 96 (by decide) h
+
+/-- `chunk096` on its own: at 0x40c040, with its own sizes. -/
+@[instance_reducible]
+noncomputable def chunk096_layout : WellFormedLayout chunk096 :=
+  @WellFormedLayout.mk _ _ chunk096 (sizedLayout 0x40c040 chunk096 chunk096_sizes)
+    (by rw [size_sizedLayout (p := chunk096) (sz := chunk096_sizes) rfl rfl chunk096_sizeOk, chunk096_sizes_sum]
+        decide) chunk096_between.nodup
+
+theorem chunk096_exe :
+    (letI := chunk096_WF; chunk096.toExecutable) = (letI := chunk096_layout; chunk096.toExecutable) :=
+  dense_chunk_exe 96 (by decide) _ chunk096_start
+
+theorem chunk096_addrOf' (k : Nat) (hk : k ≤ 19) :
+    (letI := chunk096_layout; chunk096.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (12312 + k) := by
+  rw [← chunk096_exe]; exact chunk096_addrOf k hk
+
+theorem chunk096_eventually' {post : MachineState → Prop} {init : MachineState}
+    (h : letI := chunk096_layout; Eventually (step1 chunk096.toExecutable) post init) :
+    Eventually (step1 denseProg.toExecutable) post init :=
+  chunk096_eventually (by rw [chunk096_exe]; exact h)
+
+/-- The layout of `chunk097` induced by `denseLayout`. -/
+@[instance_reducible]
+noncomputable def chunk097_WF : WellFormedLayout chunk097 :=
+  dense_chunkWF 97 (by decide)
+
+theorem chunk097_off : ((denseProgs.take 97).map List.length).sum = 12331 :=
+  (sum_map_take_eq denseProgs_lengths 97).trans rfl
+
+theorem chunk097_presize : ((denseSizeLists.take 97).map List.sum).sum = 45173 :=
+  (sum_map_take_eq denseSizeLists_sums 97).trans rfl
+
+theorem chunk097_start : chunk097_WF.start = 0x40c075 :=
+  (dense_chunk_start 97 (by decide)).trans (by rw [chunk097_presize]; decide)
+
+theorem chunk097_addrOf (k : Nat) (hk : k ≤ 319) :
+    (letI := chunk097_WF; chunk097.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (12331 + k) :=
+  (dense_addrOf_chunk 97 (by decide) k
+    (chunk097_length ▸ hk)).trans
+    (by rw [chunk097_off])
+
+theorem chunk097_eventually {post : MachineState → Prop} {init : MachineState}
+    (h : letI := chunk097_WF; Eventually (step1 chunk097.toExecutable) post init) :
+    Eventually (step1 denseProg.toExecutable) post init :=
+  dense_eventually 97 (by decide) h
+
+/-- `chunk097` on its own: at 0x40c075, with its own sizes. -/
+@[instance_reducible]
+noncomputable def chunk097_layout : WellFormedLayout chunk097 :=
+  @WellFormedLayout.mk _ _ chunk097 (sizedLayout 0x40c075 chunk097 chunk097_sizes)
+    (by rw [size_sizedLayout (p := chunk097) (sz := chunk097_sizes) rfl rfl chunk097_sizeOk, chunk097_sizes_sum]
+        decide) chunk097_between.nodup
+
+theorem chunk097_exe :
+    (letI := chunk097_WF; chunk097.toExecutable) = (letI := chunk097_layout; chunk097.toExecutable) :=
+  dense_chunk_exe 97 (by decide) _ chunk097_start
+
+theorem chunk097_addrOf' (k : Nat) (hk : k ≤ 319) :
+    (letI := chunk097_layout; chunk097.toExecutable.addrOf k) = denseProg.toExecutable.addrOf (12331 + k) := by
+  rw [← chunk097_exe]; exact chunk097_addrOf k hk
+
+theorem chunk097_eventually' {post : MachineState → Prop} {init : MachineState}
+    (h : letI := chunk097_layout; Eventually (step1 chunk097.toExecutable) post init) :
+    Eventually (step1 denseProg.toExecutable) post init :=
+  chunk097_eventually (by rw [chunk097_exe]; exact h)
 
 end Track4.Dense
