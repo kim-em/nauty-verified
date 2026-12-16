@@ -2828,28 +2828,29 @@ t3_nvw:
 	movq	%rsi, (%r9)		/* r2 */
 	addq	$8, %r9
 .Lnw_c1:
-	imulq	$109951163, %r10, %rax
+	movq	%r10, %rsi		/* r1 (forms as for r2) */
+	imulq	$109951163, %rsi, %rax
 	shrq	$40, %rax		/* hi = x / 10^4 (x < 10^8) */
 	imulq	$10000, %rax, %rdx
-	subq	%rdx, %r10		/* lo = x - 10^4 hi */
-	shlq	$32, %r10
-	orq	%rax, %r10		/* v = hi | lo << 32: two 32-bit lanes < 10^4 */
-	imulq	$10486, %r10, %rax
+	subq	%rdx, %rsi		/* lo = x - 10^4 hi */
+	shlq	$32, %rsi
+	orq	%rax, %rsi		/* v = hi | lo << 32: two 32-bit lanes < 10^4 */
+	imulq	$10486, %rsi, %rax
 	shrq	$20, %rax
 	movabsq	$0x0000007f0000007f, %rdx
 	andq	%rdx, %rax		/* h = v / 100 per lane */
-	shlq	$16, %r10
+	shlq	$16, %rsi
 	imulq	$-6553599, %rax, %rax	/* h (1 - 100 * 2^16) */
-	addq	%rax, %r10		/* four 16-bit lanes < 100 */
-	imulq	$103, %r10, %rax
+	addq	%rax, %rsi		/* four 16-bit lanes < 100 */
+	imulq	$103, %rsi, %rax
 	shrq	$10, %rax
 	movabsq	$0x000f000f000f000f, %rdx
 	andq	%rdx, %rax		/* t = lane / 10 */
-	shlq	$8, %r10
+	shlq	$8, %rsi
 	imulq	$-2559, %rax, %rax	/* t (1 - 10 * 2^8) */
-	addq	%rax, %r10		/* eight digit bytes, the most significant in the low byte */
-	addq	%r11, %r10
-	movq	%r10, (%r9)		/* r1 */
+	addq	%rax, %rsi		/* eight digit bytes, the most significant in the low byte */
+	addq	%r11, %rsi
+	movq	%rsi, (%r9)		/* r1 */
 	addq	$8, %r9
 .Lnw_nl:
 	movb	$10, (%r9)		/* '\n' */
