@@ -52,9 +52,9 @@ theorem bv_sub (a b : Nat) (ha : a < 2 ^ 64) (hb : b ≤ a) :
   omega
 
 section
-variable {kq kh kt kc km kd kw kM kA : Int64} [WellFormedLayout (nvwProgK kq kh kt kc km kd kw kM kA)]
-local notation "NP" => nvwProgK kq kh kt kc km kd kw kM kA
-local notation "nA " k:max => nvA kq kh kt kc km kd kw kM kA k
+variable {kq kh kt kc km kd kw kM kA kp kr : Int64} [WellFormedLayout (nvwProgK kq kh kt kc km kd kw kM kA kp kr)]
+local notation "NP" => nvwProgK kq kh kt kc km kd kw kM kA kp kr
+local notation "nA " k:max => nvA kq kh kt kc km kd kw kM kA kp kr k
 
 /-- What the chunk code keeps: everything but `rax rcx rdx rsi rdi r8 r10 r11` and the flags. -/
 structure Fd (d d' : MachineData) : Prop where
@@ -163,7 +163,7 @@ theorem n_div (d : MachineData) (u : Nat) (hu : u < 2 ^ 64) (hkq : kq = 10000000
     rw [hd]
     sym => kstep 1; tactic =>
     simp only [↓reduceIte]
-    refine d_div2 (kh := kh) (kt := kt) (kc := kc) (km := km) (kd := kd) (kw := kw) (kA := kA) _ (u / 100000000) (by omega) hkq hkM ?_ ?_ Q ⟨fun d2 hf2 h2dx h2si h2r11 h2r10 => ?_⟩
+    refine d_div2 (kh := kh) (kt := kt) (kc := kc) (km := km) (kd := kd) (kw := kw) (kA := kA) (kp := kp) (kr := kr) _ (u / 100000000) (by omega) hkq hkM ?_ ?_ Q ⟨fun d2 hf2 h2dx h2si h2r11 h2r10 => ?_⟩
     · exact h1dx
     · exact h1r11
     have hf1 : Fd d d2 := by

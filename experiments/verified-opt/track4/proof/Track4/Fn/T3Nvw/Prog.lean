@@ -137,7 +137,7 @@ def nvwProg : Program := [
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.jmp (RelRegOrMem.rel (ConstExpr.int64 (-42340))))))]
 
 /-- `nvwProg` with the `imul` immediates as parameters (kept opaque to `kstep`). -/
-def nvwProgK (kq kh kt kc km kd kw kM kA : Int64) : Program := [
+def nvwProgK (kq kh kt kc km kd kw kM kA kp kr : Int64) : Program := [
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.mov (RegOrMem.reg (Reg.low (Reg64.r8) (Width.W64))) (Operand.regOrMem (RegOrMem.mem { base := none, idx := none, disp := ConstExpr.int64 4325696 }))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.cmp (RegOrMem.reg (Reg.low (Reg64.r8) (Width.W64))) (Operand.imm (ConstExpr.int64 65504))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.jcc (CondCode.a) "L40b91f"))),
@@ -184,14 +184,14 @@ def nvwProgK (kq kh kt kc km kd kw kM kA : Int64) : Program := [
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.or (RegOrMem.reg (Reg.low (Reg64.rdi) (Width.W64))) (Operand.regOrMem (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.imul (some (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64)))) (RegOrMem.reg (Reg.low (Reg64.rdi) (Width.W64))) (Operand.imm (ConstExpr.int64 kc))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.shr (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))) (ShiftCountExpr.imm8 (ConstExpr.int64 20))))),
-  (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.mov (RegOrMem.reg (Reg.low (Reg64.rdx) (Width.W64))) (Operand.imm (ConstExpr.int64 545460846719))))),
+  (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.mov (RegOrMem.reg (Reg.low (Reg64.rdx) (Width.W64))) (Operand.imm (ConstExpr.int64 kp))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.and (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))) (Operand.regOrMem (RegOrMem.reg (Reg.low (Reg64.rdx) (Width.W64))))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.shl (RegOrMem.reg (Reg.low (Reg64.rdi) (Width.W64))) (ShiftCountExpr.imm8 (ConstExpr.int64 16))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.imul (some (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64)))) (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))) (Operand.imm (ConstExpr.int64 km))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.add (RegOrMem.reg (Reg.low (Reg64.rdi) (Width.W64))) (Operand.regOrMem (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.imul (some (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64)))) (RegOrMem.reg (Reg.low (Reg64.rdi) (Width.W64))) (Operand.imm (ConstExpr.int64 kd))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.shr (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))) (ShiftCountExpr.imm8 (ConstExpr.int64 10))))),
-  (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.mov (RegOrMem.reg (Reg.low (Reg64.rdx) (Width.W64))) (Operand.imm (ConstExpr.int64 4222189076152335))))),
+  (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.mov (RegOrMem.reg (Reg.low (Reg64.rdx) (Width.W64))) (Operand.imm (ConstExpr.int64 kr))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.and (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))) (Operand.regOrMem (RegOrMem.reg (Reg.low (Reg64.rdx) (Width.W64))))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.shl (RegOrMem.reg (Reg.low (Reg64.rdi) (Width.W64))) (ShiftCountExpr.imm8 (ConstExpr.int64 8))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.imul (some (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64)))) (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))) (Operand.imm (ConstExpr.int64 kw))))),
@@ -220,14 +220,14 @@ def nvwProgK (kq kh kt kc km kd kw kM kA : Int64) : Program := [
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.or (RegOrMem.reg (Reg.low (Reg64.rsi) (Width.W64))) (Operand.regOrMem (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.imul (some (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64)))) (RegOrMem.reg (Reg.low (Reg64.rsi) (Width.W64))) (Operand.imm (ConstExpr.int64 kc))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.shr (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))) (ShiftCountExpr.imm8 (ConstExpr.int64 20))))),
-  (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.mov (RegOrMem.reg (Reg.low (Reg64.rdx) (Width.W64))) (Operand.imm (ConstExpr.int64 545460846719))))),
+  (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.mov (RegOrMem.reg (Reg.low (Reg64.rdx) (Width.W64))) (Operand.imm (ConstExpr.int64 kp))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.and (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))) (Operand.regOrMem (RegOrMem.reg (Reg.low (Reg64.rdx) (Width.W64))))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.shl (RegOrMem.reg (Reg.low (Reg64.rsi) (Width.W64))) (ShiftCountExpr.imm8 (ConstExpr.int64 16))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.imul (some (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64)))) (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))) (Operand.imm (ConstExpr.int64 km))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.add (RegOrMem.reg (Reg.low (Reg64.rsi) (Width.W64))) (Operand.regOrMem (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.imul (some (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64)))) (RegOrMem.reg (Reg.low (Reg64.rsi) (Width.W64))) (Operand.imm (ConstExpr.int64 kd))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.shr (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))) (ShiftCountExpr.imm8 (ConstExpr.int64 10))))),
-  (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.mov (RegOrMem.reg (Reg.low (Reg64.rdx) (Width.W64))) (Operand.imm (ConstExpr.int64 4222189076152335))))),
+  (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.mov (RegOrMem.reg (Reg.low (Reg64.rdx) (Width.W64))) (Operand.imm (ConstExpr.int64 kr))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.and (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))) (Operand.regOrMem (RegOrMem.reg (Reg.low (Reg64.rdx) (Width.W64))))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.shl (RegOrMem.reg (Reg.low (Reg64.rsi) (Width.W64))) (ShiftCountExpr.imm8 (ConstExpr.int64 8))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.imul (some (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64)))) (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))) (Operand.imm (ConstExpr.int64 kw))))),
@@ -245,14 +245,14 @@ def nvwProgK (kq kh kt kc km kd kw kM kA : Int64) : Program := [
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.or (RegOrMem.reg (Reg.low (Reg64.rsi) (Width.W64))) (Operand.regOrMem (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.imul (some (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64)))) (RegOrMem.reg (Reg.low (Reg64.rsi) (Width.W64))) (Operand.imm (ConstExpr.int64 kc))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.shr (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))) (ShiftCountExpr.imm8 (ConstExpr.int64 20))))),
-  (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.mov (RegOrMem.reg (Reg.low (Reg64.rdx) (Width.W64))) (Operand.imm (ConstExpr.int64 545460846719))))),
+  (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.mov (RegOrMem.reg (Reg.low (Reg64.rdx) (Width.W64))) (Operand.imm (ConstExpr.int64 kp))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.and (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))) (Operand.regOrMem (RegOrMem.reg (Reg.low (Reg64.rdx) (Width.W64))))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.shl (RegOrMem.reg (Reg.low (Reg64.rsi) (Width.W64))) (ShiftCountExpr.imm8 (ConstExpr.int64 16))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.imul (some (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64)))) (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))) (Operand.imm (ConstExpr.int64 km))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.add (RegOrMem.reg (Reg.low (Reg64.rsi) (Width.W64))) (Operand.regOrMem (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.imul (some (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64)))) (RegOrMem.reg (Reg.low (Reg64.rsi) (Width.W64))) (Operand.imm (ConstExpr.int64 kd))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.shr (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))) (ShiftCountExpr.imm8 (ConstExpr.int64 10))))),
-  (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.mov (RegOrMem.reg (Reg.low (Reg64.rdx) (Width.W64))) (Operand.imm (ConstExpr.int64 4222189076152335))))),
+  (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.mov (RegOrMem.reg (Reg.low (Reg64.rdx) (Width.W64))) (Operand.imm (ConstExpr.int64 kr))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.and (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))) (Operand.regOrMem (RegOrMem.reg (Reg.low (Reg64.rdx) (Width.W64))))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.shl (RegOrMem.reg (Reg.low (Reg64.rsi) (Width.W64))) (ShiftCountExpr.imm8 (ConstExpr.int64 8))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.imul (some (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64)))) (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))) (Operand.imm (ConstExpr.int64 kw))))),
@@ -269,10 +269,10 @@ def nvwProgK (kq kh kt kc km kd kw kM kA : Int64) : Program := [
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.jmp (RelRegOrMem.rel (ConstExpr.int64 (-42340))))))]
 
 theorem nvwProg_eq : nvwProg = nvwProgK 100000000 109951163 10000 10486 (-6553599) 103 (-2559) (-6067343680855748867)
-    3472328296227680304 := rfl
+    3472328296227680304 545460846719 4222189076152335 := rfl
 
 /-- The address of directive `k` of `nvwProgK`. -/
-abbrev nvA (kq kh kt kc km kd kw kM kA : Int64) [Kraken.WellFormedLayout (nvwProgK kq kh kt kc km kd kw kM kA)] (k : Nat) : Int64 :=
-  (nvwProgK kq kh kt kc km kd kw kM kA).toExecutable.addrOf k
+abbrev nvA (kq kh kt kc km kd kw kM kA kp kr : Int64) [Kraken.WellFormedLayout (nvwProgK kq kh kt kc km kd kw kM kA kp kr)] (k : Nat) : Int64 :=
+  (nvwProgK kq kh kt kc km kd kw kM kA kp kr).toExecutable.addrOf k
 
 end Track3.Nvw

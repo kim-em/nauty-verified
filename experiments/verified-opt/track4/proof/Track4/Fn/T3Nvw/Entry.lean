@@ -39,9 +39,9 @@ abbrev sg (x : Int) : Nat := if x < 0 then 1 else 0
 abbrev buf1 (buf : List UInt8) (L : Nat) (x : Int) : List UInt8 := if x < 0 then ovw buf L [45] else buf
 
 section
-variable {kq kh kt kc km kd kw kM kA : Int64} [WellFormedLayout (nvwProgK kq kh kt kc km kd kw kM kA)]
-local notation "NP" => nvwProgK kq kh kt kc km kd kw kM kA
-local notation "nA " k:max => nvA kq kh kt kc km kd kw kM kA k
+variable {kq kh kt kc km kd kw kM kA kp kr : Int64} [WellFormedLayout (nvwProgK kq kh kt kc km kd kw kM kA kp kr)]
+local notation "NP" => nvwProgK kq kh kt kc km kd kw kM kA kp kr
+local notation "nA " k:max => nvA kq kh kt kc km kd kw kM kA kp kr k
 
 
 set_option maxHeartbeats 4000000 in
