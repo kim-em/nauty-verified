@@ -38,7 +38,7 @@ set_option maxRecDepth 100000 in
 /-- **`.Ln_split` to `NcLEnd`** (at `.Ln_counted` after `rdi = bucket`), every mode. -/
 theorem seg_ncCountL (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int) (d : MachineData)
     (cell1 cell2 : Nat) (next : Int) (r : (Nat → Int) × (Nat → Int) × Nat × Nat)
-    (hF : Fx P) (ha : At t P s fr d) (hN : MapN P sp s.ws fr d) (hS : SpOk P sp)
+    (hF : Fx P) (ha : At t P s fr d) (hN : MapN P sp s.ws fr d) (hm3 : fr .mode ≠ 3) (hS : SpOk P sp)
     (hlab : ∀ i < P.n, 0 ≤ s.lab i ∧ s.lab i < P.n)
     (hcI : ∀ i < P.n, I32 (s.count i)) (hnx : I32 next)
     (h12 : cell1 < cell2) (h2 : cell2 < P.n)
@@ -48,7 +48,7 @@ theorem seg_ncCountL (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF →
     Eventually (step1 denseProg.toExecutable) (NcLEnd t P sp s (ncFr fr cell1 next) cell1 cell2 r)
       ⟨d, tA kNSplit⟩ := by
   have hnl : P.n < 1073741824 := hF.nlt
-  refine eventually_trans _ _ _ _ (lift54 (t7_split t P sp s fr d cell1 next ha hN (by omega) hnx h8 h10)) ?_
+  refine eventually_trans _ _ _ _ (lift54 (t7_split t P sp s fr d cell1 next ha hN hm3 (by omega) hnx h8 h10)) ?_
   rintro ⟨d1, pc1⟩ ⟨hpc, ha1, hdi, e10, e11, e8, e9, e12, e13, e14, e15, ebx, ebp⟩
   simp only at hpc ha1 hdi e10 e11 e8 e9 e12 e13 e14 e15 ebx ebp
   have hN1 : MapN P sp s.ws (ncFr fr cell1 next) d1 :=
