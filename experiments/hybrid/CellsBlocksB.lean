@@ -26,7 +26,7 @@ theorem blk_load (s : MachineData) (A B : BitVec 64) (n : Nat) (hn : n < 2 ^ 31)
     (hA : s.regs.rdi.toBitVec = A)
     (h80 : Mem.loadInt s.dmem (A + 80#64) 4 = some ((BitVec.ofNat 32 n).toNat : Int))
     (h56 : Mem.loadInt s.dmem (A + 56#64) 8 = some (B.toNat : Int)) :
-    At 22 s (Post 39
+    At 22 s (Post 27
       { s.regs with
           rcx := .ofBitVec (BitVec.ofNat 64 n), rsi := .ofBitVec (B + BitVec.ofNat 64 (4 * (n + 2))) }
       s.zmms s.dmem s.df) := by
@@ -44,7 +44,7 @@ theorem blk_load (s : MachineData) (A B : BitVec 64) (n : Nat) (hn : n < 2 ^ 31)
 /-- Instructions 40-41: leave if `cell1 ≥ n`. -/
 theorem blk_test (s : MachineData) (n c : Nat) (hn : n < 2 ^ 31) (hc : c < 2 ^ 31)
     (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 n) (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 c) :
-    At 39 s (Post (if n ≤ c then 473 else 42) s.regs s.zmms s.dmem s.df) := by
+    At 27 s (Post (if n ≤ c then 515 else 30) s.regs s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 2
@@ -90,7 +90,7 @@ theorem blk_posp (s : MachineData) (C PP : BitVec 64) (c : Nat) (p x : BitVec 32
     (hrsi : s.regs.rsi.toBitVec = PP) (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 c)
     (hlc : Mem.loadInt s.dmem (C + BitVec.ofNat 64 (4 * c)) 4 = some (x.toNat : Int))
     (hld : Mem.loadInt s.dmem (PP + BitVec.ofNat 64 (4 * c)) 4 = some (p.toNat : Int)) :
-    At 42 s (Post (if p.signExtend 64 = BitVec.ofNat 64 c then 46 else 53)
+    At 30 s (Post (if p.signExtend 64 = BitVec.ofNat 64 c then 34 else 41)
       { s.regs with rax := .ofBitVec (x.signExtend 64), r9 := .ofBitVec (p.signExtend 64) }
       s.zmms s.dmem s.df) := by
   unfold At

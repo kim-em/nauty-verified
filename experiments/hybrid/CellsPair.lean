@@ -62,7 +62,7 @@ theorem blk_pwords_F (s : MachineData) (lab R1 R2 y1 y2 : BitVec 64) (i u : Nat)
     (hld : Mem.loadInt s.dmem (lab + BitVec.ofNat 64 (4 * i)) 4 = some ((BitVec.ofNat 32 u).toNat : Int))
     (hl1 : Mem.loadInt s.dmem (R1 + BitVec.ofNat 64 (8 * (u / 64))) 8 = some (y1.toNat : Int))
     (hl2 : Mem.loadInt s.dmem (R2 + BitVec.ofNat 64 (8 * (u / 64))) 8 = some (y2.toNat : Int)) :
-    At 105 s (Post 111
+    At 115 s (Post 121
       { s.regs with
           rcx := .ofBitVec (BitVec.ofNat 64 u), rdx := .ofBitVec y2, rax := .ofBitVec y1 }
       s.zmms s.dmem s.df) := by
@@ -95,7 +95,7 @@ theorem blk_pwords_F (s : MachineData) (lab R1 R2 y1 y2 : BitVec 64) (i u : Nat)
 /-- (copy `F`) `row1[w] << (u & 63)` by `shl %cl`. -/
 theorem blk_shla_F (s : MachineData) (y : BitVec 64) (p : Nat) (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 p)
     (hrax : s.regs.rax.toBitVec = y) :
-    At 111 s (Post 112 { s.regs with rax := .ofBitVec (y <<< (p % 64)) } s.zmms s.dmem s.df) := by
+    At 121 s (Post 122 { s.regs with rax := .ofBitVec (y <<< (p % 64)) } s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 1
@@ -125,7 +125,7 @@ theorem blk_shla_F (s : MachineData) (y : BitVec 64) (p : Nat) (hrcx : s.regs.rc
 /-- (copy `F`) `row2[w] << (u & 63)` by `shl %cl`. -/
 theorem blk_shld_F (s : MachineData) (y : BitVec 64) (p : Nat) (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 p)
     (hrdx : s.regs.rdx.toBitVec = y) :
-    At 112 s (Post 113 { s.regs with rdx := .ofBitVec (y <<< (p % 64)) } s.zmms s.dmem s.df) := by
+    At 122 s (Post 123 { s.regs with rdx := .ofBitVec (y <<< (p % 64)) } s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 1
@@ -156,7 +156,7 @@ set_option maxRecDepth 20000 in
 /-- (copy `F`) the two sign bits, added. -/
 theorem blk_pmsb_F (s : MachineData) (a b : BitVec 64) (hrax : s.regs.rax.toBitVec = a)
     (hrdx : s.regs.rdx.toBitVec = b) :
-    At 113 s (Post 116
+    At 123 s (Post 126
       { s.regs with
           rax := .ofBitVec (BitVec.ofNat 64 (a.msb.toNat + b.msb.toNat)), rdx := .ofBitVec (BitVec.ofNat 64 b.msb.toNat) }
       s.zmms s.dmem s.df) := by
@@ -189,7 +189,7 @@ include h hr10 hcell2 hlab
 theorem count_pair_F (hp : Pair E.P) (hs : Sym E.P)
     (hr11 : r1.r11.toBitVec = E.g + BitVec.ofNat 64 (8 * (pv1 E.P * E.P.m)))
     (hr13 : r1.r13.toBitVec = E.g + BitVec.ofNat 64 (8 * (pv2 E.P * E.P.m))) :
-    CountBlk E st cell2 r1 z df (fun _ di => di = r1.rdi) 105 116 := by
+    CountBlk E st cell2 r1 z df (fun _ di => di = r1.rdi) 115 126 := by
   have hn31 := h.n_lt
   have hm25 := h.m_lt'
   have hnle := h.n_le
@@ -243,7 +243,7 @@ theorem blk_pwords_E (s : MachineData) (lab R1 R2 y1 y2 : BitVec 64) (i u : Nat)
     (hld : Mem.loadInt s.dmem (lab + BitVec.ofNat 64 (4 * i)) 4 = some ((BitVec.ofNat 32 u).toNat : Int))
     (hl1 : Mem.loadInt s.dmem (R1 + BitVec.ofNat 64 (8 * (u / 64))) 8 = some (y1.toNat : Int))
     (hl2 : Mem.loadInt s.dmem (R2 + BitVec.ofNat 64 (8 * (u / 64))) 8 = some (y2.toNat : Int)) :
-    At 119 s (Post 125
+    At 129 s (Post 135
       { s.regs with
           rcx := .ofBitVec (BitVec.ofNat 64 u), rdx := .ofBitVec y2, rax := .ofBitVec y1 }
       s.zmms s.dmem s.df) := by
@@ -276,7 +276,7 @@ theorem blk_pwords_E (s : MachineData) (lab R1 R2 y1 y2 : BitVec 64) (i u : Nat)
 /-- (copy `E`) `row1[w] << (u & 63)` by `shl %cl`. -/
 theorem blk_shla_E (s : MachineData) (y : BitVec 64) (p : Nat) (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 p)
     (hrax : s.regs.rax.toBitVec = y) :
-    At 125 s (Post 126 { s.regs with rax := .ofBitVec (y <<< (p % 64)) } s.zmms s.dmem s.df) := by
+    At 135 s (Post 136 { s.regs with rax := .ofBitVec (y <<< (p % 64)) } s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 1
@@ -306,7 +306,7 @@ theorem blk_shla_E (s : MachineData) (y : BitVec 64) (p : Nat) (hrcx : s.regs.rc
 /-- (copy `E`) `row2[w] << (u & 63)` by `shl %cl`. -/
 theorem blk_shld_E (s : MachineData) (y : BitVec 64) (p : Nat) (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 p)
     (hrdx : s.regs.rdx.toBitVec = y) :
-    At 126 s (Post 127 { s.regs with rdx := .ofBitVec (y <<< (p % 64)) } s.zmms s.dmem s.df) := by
+    At 136 s (Post 137 { s.regs with rdx := .ofBitVec (y <<< (p % 64)) } s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 1
@@ -337,7 +337,7 @@ set_option maxRecDepth 20000 in
 /-- (copy `E`) the two sign bits, added. -/
 theorem blk_pmsb_E (s : MachineData) (a b : BitVec 64) (hrax : s.regs.rax.toBitVec = a)
     (hrdx : s.regs.rdx.toBitVec = b) :
-    At 127 s (Post 130
+    At 137 s (Post 140
       { s.regs with
           rax := .ofBitVec (BitVec.ofNat 64 (a.msb.toNat + b.msb.toNat)), rdx := .ofBitVec (BitVec.ofNat 64 b.msb.toNat) }
       s.zmms s.dmem s.df) := by
@@ -370,7 +370,7 @@ include h hr10 hcell2 hlab
 theorem count_pair_E (hp : Pair E.P) (hs : Sym E.P)
     (hr11 : r1.r11.toBitVec = E.g + BitVec.ofNat 64 (8 * (pv1 E.P * E.P.m)))
     (hr13 : r1.r13.toBitVec = E.g + BitVec.ofNat 64 (8 * (pv2 E.P * E.P.m))) :
-    CountBlk E st cell2 r1 z df (fun _ di => di = r1.rdi) 119 130 := by
+    CountBlk E st cell2 r1 z df (fun _ di => di = r1.rdi) 129 140 := by
   have hn31 := h.n_lt
   have hm25 := h.m_lt'
   have hnle := h.n_le
@@ -424,7 +424,7 @@ theorem blk_pwords_C (s : MachineData) (lab R1 R2 y1 y2 : BitVec 64) (i u : Nat)
     (hld : Mem.loadInt s.dmem (lab + BitVec.ofNat 64 (4 * i)) 4 = some ((BitVec.ofNat 32 u).toNat : Int))
     (hl1 : Mem.loadInt s.dmem (R1 + BitVec.ofNat 64 (8 * (u / 64))) 8 = some (y1.toNat : Int))
     (hl2 : Mem.loadInt s.dmem (R2 + BitVec.ofNat 64 (8 * (u / 64))) 8 = some (y2.toNat : Int)) :
-    At 140 s (Post 146
+    At 162 s (Post 168
       { s.regs with
           rcx := .ofBitVec (BitVec.ofNat 64 u), rdx := .ofBitVec y2, rax := .ofBitVec y1 }
       s.zmms s.dmem s.df) := by
@@ -457,7 +457,7 @@ theorem blk_pwords_C (s : MachineData) (lab R1 R2 y1 y2 : BitVec 64) (i u : Nat)
 /-- (copy `C`) `row1[w] << (u & 63)` by `shl %cl`. -/
 theorem blk_shla_C (s : MachineData) (y : BitVec 64) (p : Nat) (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 p)
     (hrax : s.regs.rax.toBitVec = y) :
-    At 146 s (Post 147 { s.regs with rax := .ofBitVec (y <<< (p % 64)) } s.zmms s.dmem s.df) := by
+    At 168 s (Post 169 { s.regs with rax := .ofBitVec (y <<< (p % 64)) } s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 1
@@ -487,7 +487,7 @@ theorem blk_shla_C (s : MachineData) (y : BitVec 64) (p : Nat) (hrcx : s.regs.rc
 /-- (copy `C`) `row2[w] << (u & 63)` by `shl %cl`. -/
 theorem blk_shld_C (s : MachineData) (y : BitVec 64) (p : Nat) (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 p)
     (hrdx : s.regs.rdx.toBitVec = y) :
-    At 147 s (Post 148 { s.regs with rdx := .ofBitVec (y <<< (p % 64)) } s.zmms s.dmem s.df) := by
+    At 169 s (Post 170 { s.regs with rdx := .ofBitVec (y <<< (p % 64)) } s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 1
@@ -518,7 +518,7 @@ set_option maxRecDepth 20000 in
 /-- (copy `C`) the two sign bits, added. -/
 theorem blk_pmsb_C (s : MachineData) (a b : BitVec 64) (hrax : s.regs.rax.toBitVec = a)
     (hrdx : s.regs.rdx.toBitVec = b) :
-    At 148 s (Post 151
+    At 170 s (Post 173
       { s.regs with
           rax := .ofBitVec (BitVec.ofNat 64 (a.msb.toNat + b.msb.toNat)), rdx := .ofBitVec (BitVec.ofNat 64 b.msb.toNat) }
       s.zmms s.dmem s.df) := by
@@ -551,7 +551,7 @@ include h hr10 hcell2 hlab
 theorem count_pair_C (hp : Pair E.P) (hs : Sym E.P)
     (hr11 : r1.r11.toBitVec = E.g + BitVec.ofNat 64 (8 * (pv1 E.P * E.P.m)))
     (hr13 : r1.r13.toBitVec = E.g + BitVec.ofNat 64 (8 * (pv2 E.P * E.P.m))) :
-    CountBlk E st cell2 r1 z df (fun _ di => di = r1.rdi) 140 151 := by
+    CountBlk E st cell2 r1 z df (fun _ di => di = r1.rdi) 162 173 := by
   have hn31 := h.n_lt
   have hm25 := h.m_lt'
   have hnle := h.n_le
@@ -604,7 +604,7 @@ theorem blk_orow_F (s : MachineData) (lab G y : BitVec 64) (i v m : Nat) (hv : v
     (hr12 : s.regs.r12.toBitVec = BitVec.ofNat 64 m) (hr11 : s.regs.r11.toBitVec = G)
     (hld : Mem.loadInt s.dmem (lab + BitVec.ofNat 64 (4 * i)) 4 = some ((BitVec.ofNat 32 v).toNat : Int))
     (hly : Mem.loadInt s.dmem (G + BitVec.ofNat 64 (8 * (m * v)) - 8#64) 8 = some (y.toNat : Int)) :
-    At 64 s (Post 68
+    At 63 s (Post 67
       { s.regs with rdx := .ofBitVec (BitVec.ofNat 64 (m * v)), rax := .ofBitVec y }
       s.zmms s.dmem s.df) := by
   unfold At
@@ -627,7 +627,7 @@ set_option maxRecDepth 20000 in
 /-- (copy `F`) the count `popcount(row[wlo] & word)`. -/
 theorem blk_oand_F (s : MachineData) (y W : BitVec 64) (hrax : s.regs.rax.toBitVec = y)
     (hr13 : s.regs.r13.toBitVec = W) :
-    At 68 s (Post 70 { s.regs with rax := .ofBitVec (BitVec.ofNat 64 (y &&& W).cpop.toNat) } s.zmms s.dmem s.df) := by
+    At 67 s (Post 69 { s.regs with rax := .ofBitVec (BitVec.ofNat 64 (y &&& W).cpop.toNat) } s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 2
@@ -648,7 +648,7 @@ include h hr10 hr12 hcell2 hlab
 theorem count_one_F (hw1 : E.P.wn = 1)
     (hr11 : r1.r11.toBitVec = E.g + BitVec.ofNat 64 (8 * (E.P.wlo + E.P.wn)))
     (hr13 : r1.r13.toBitVec = E.P.ws E.P.wlo) :
-    CountBlk E st cell2 r1 z df (fun cx di => cx = r1.rcx ∧ di = r1.rdi) 64 70 := by
+    CountBlk E st cell2 r1 z df (fun cx di => cx = r1.rcx ∧ di = r1.rdi) 63 69 := by
   have hn31 := h.n_lt
   have hm25 := h.m_lt'
   have hwin := h.window
@@ -692,7 +692,7 @@ theorem blk_orow_E (s : MachineData) (lab G y : BitVec 64) (i v m : Nat) (hv : v
     (hr12 : s.regs.r12.toBitVec = BitVec.ofNat 64 m) (hr11 : s.regs.r11.toBitVec = G)
     (hld : Mem.loadInt s.dmem (lab + BitVec.ofNat 64 (4 * i)) 4 = some ((BitVec.ofNat 32 v).toNat : Int))
     (hly : Mem.loadInt s.dmem (G + BitVec.ofNat 64 (8 * (m * v)) - 8#64) 8 = some (y.toNat : Int)) :
-    At 73 s (Post 77
+    At 72 s (Post 76
       { s.regs with rdx := .ofBitVec (BitVec.ofNat 64 (m * v)), rax := .ofBitVec y }
       s.zmms s.dmem s.df) := by
   unfold At
@@ -715,7 +715,7 @@ set_option maxRecDepth 20000 in
 /-- (copy `E`) the count `popcount(row[wlo] & word)`. -/
 theorem blk_oand_E (s : MachineData) (y W : BitVec 64) (hrax : s.regs.rax.toBitVec = y)
     (hr13 : s.regs.r13.toBitVec = W) :
-    At 77 s (Post 79 { s.regs with rax := .ofBitVec (BitVec.ofNat 64 (y &&& W).cpop.toNat) } s.zmms s.dmem s.df) := by
+    At 76 s (Post 78 { s.regs with rax := .ofBitVec (BitVec.ofNat 64 (y &&& W).cpop.toNat) } s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 2
@@ -736,7 +736,7 @@ include h hr10 hr12 hcell2 hlab
 theorem count_one_E (hw1 : E.P.wn = 1)
     (hr11 : r1.r11.toBitVec = E.g + BitVec.ofNat 64 (8 * (E.P.wlo + E.P.wn)))
     (hr13 : r1.r13.toBitVec = E.P.ws E.P.wlo) :
-    CountBlk E st cell2 r1 z df (fun cx di => cx = r1.rcx ∧ di = r1.rdi) 73 79 := by
+    CountBlk E st cell2 r1 z df (fun cx di => cx = r1.rcx ∧ di = r1.rdi) 72 78 := by
   have hn31 := h.n_lt
   have hm25 := h.m_lt'
   have hwin := h.window
@@ -780,7 +780,7 @@ theorem blk_orow_C (s : MachineData) (lab G y : BitVec 64) (i v m : Nat) (hv : v
     (hr12 : s.regs.r12.toBitVec = BitVec.ofNat 64 m) (hr11 : s.regs.r11.toBitVec = G)
     (hld : Mem.loadInt s.dmem (lab + BitVec.ofNat 64 (4 * i)) 4 = some ((BitVec.ofNat 32 v).toNat : Int))
     (hly : Mem.loadInt s.dmem (G + BitVec.ofNat 64 (8 * (m * v)) - 8#64) 8 = some (y.toNat : Int)) :
-    At 89 s (Post 93
+    At 99 s (Post 103
       { s.regs with rdx := .ofBitVec (BitVec.ofNat 64 (m * v)), rax := .ofBitVec y }
       s.zmms s.dmem s.df) := by
   unfold At
@@ -803,7 +803,7 @@ set_option maxRecDepth 20000 in
 /-- (copy `C`) the count `popcount(row[wlo] & word)`. -/
 theorem blk_oand_C (s : MachineData) (y W : BitVec 64) (hrax : s.regs.rax.toBitVec = y)
     (hr13 : s.regs.r13.toBitVec = W) :
-    At 93 s (Post 95 { s.regs with rax := .ofBitVec (BitVec.ofNat 64 (y &&& W).cpop.toNat) } s.zmms s.dmem s.df) := by
+    At 103 s (Post 105 { s.regs with rax := .ofBitVec (BitVec.ofNat 64 (y &&& W).cpop.toNat) } s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 2
@@ -824,7 +824,7 @@ include h hr10 hr12 hcell2 hlab
 theorem count_one_C (hw1 : E.P.wn = 1)
     (hr11 : r1.r11.toBitVec = E.g + BitVec.ofNat 64 (8 * (E.P.wlo + E.P.wn)))
     (hr13 : r1.r13.toBitVec = E.P.ws E.P.wlo) :
-    CountBlk E st cell2 r1 z df (fun cx di => cx = r1.rcx ∧ di = r1.rdi) 89 95 := by
+    CountBlk E st cell2 r1 z df (fun cx di => cx = r1.rcx ∧ di = r1.rdi) 99 105 := by
   have hn31 := h.n_lt
   have hm25 := h.m_lt'
   have hwin := h.window
@@ -875,19 +875,27 @@ theorem loop_pair (hp : Pair E.P) (hs : Sym E.P)
     (hr11 : r1.r11.toBitVec = E.g + BitVec.ofNat 64 (8 * (pv1 E.P * E.P.m)))
     (hr13 : r1.r13.toBitVec = E.g + BitVec.ofNat 64 (8 * (pv2 E.P * E.P.m)))
     (cell1 : Nat) (res : (Nat → Int) × Nat × Nat) (Y : UInt64)
-    (contS : SameCont E st cell2 r1 z df Q (fun _ di => di = r1.rdi) 27 res Y)
-    (contX : res.2.1 ≠ res.2.2 → SplitCont E st cell2 r1 z df Q (fun _ di => di = r1.rdi) res)
+    (contS : SameCont E st cell2 r1 z df Q (fun _ di => di = r1.rdi) 146 res Y)
+    (contX : res.2.1 ≠ res.2.2 → SplitCont E st cell2 r1
+      { z with zmm7 := vx r1.r12.toBitVec, zmm14 := vx r1.r14.toBitVec } df Q (fun _ di => di = r1.rdi) res)
     (cnt : Nat → Int) (d : MachineData) (a1 a2 a3 X : UInt64) (hc : cell1 < cell2)
     (hres : members E.P st.lab (cell2 + 1 - cell1) cell1 cnt (E.P.n + 1) 0 = res) (hmax : res.2.2 ≤ E.P.n + 1)
     (hd : d.regs = { r1 with
         rdx := a1, rcx := a2, rax := a3, rdi := r1.rdi, rbp := X, rsi := Y, r8 := .ofBitVec (BitVec.ofNat 64 cell1) })
-    (hz : d.zmms = z) (hdf : d.df = df) (himg : E.Img { st with count := cnt } d.dmem) : At 105 d Q :=
-  loop_first h st cell2 r1 z df Q (fun _ di => di = r1.rdi) hrbx hr9 hcell2 105 116 119 130 133 136 27 137 152 140 151 160
+    (hz : d.zmms = z) (hdf : d.df = df) (himg : E.Img { st with count := cnt } d.dmem) : At 115 d Q :=
+  loop_first h st cell2 r1 z { z with zmm7 := vx r1.r12.toBitVec, zmm14 := vx r1.r14.toBitVec }
+    df Q (fun _ di => di = r1.rdi) Y hrbx hr9 hcell2
+    115 126 129 140 143 146 146 157 174 162 173 182
     (count_pair_F h st cell2 r1 z df hr10 hcell2 hlab hp hs hr11 hr13)
     (count_pair_E h st cell2 r1 z df hr10 hcell2 hlab hp hs hr11 hr13)
-    (count_pair_C h st cell2 r1 z df hr10 hcell2 hlab hp hs hr11 hr13)
-    blk_ft_pair blk_et_pair blk_ei_pair blk_js_pair blk_d_pair blk_cs_pair blk_m_pair blk_jx_pair
-    cell1 res Y contS contX cnt d a1 a2 a3 r1.rdi X hc rfl hres hmax hd hz hdf himg
+    (count_pair_C h st cell2 r1
+      { z with zmm7 := vx r1.r12.toBitVec, zmm14 := vx r1.r14.toBitVec } df hr10 hcell2 hlab hp hs hr11 hr13)
+    blk_ft_pair blk_et_pair blk_ei_pair (At.here 146)
+    (fun s lo _ _ _ _ _ hlo _ hs hz => blk_d_pair s lo hlo z
+      r1.r12.toBitVec r1.r14.toBitVec (by rw [hs]) hz (by rw [hs])
+      (by rw [hs]))
+    blk_cs_pair blk_m_pair blk_jx_pair
+    cell1 res contS contX cnt d a1 a2 a3 r1.rdi X hc rfl hres hmax hd hz hdf himg
 
 end pair
 
@@ -905,21 +913,28 @@ theorem loop_one (hw1 : E.P.wn = 1)
     (hr11 : r1.r11.toBitVec = E.g + BitVec.ofNat 64 (8 * (E.P.wlo + E.P.wn)))
     (hr13 : r1.r13.toBitVec = E.P.ws E.P.wlo)
     (cell1 : Nat) (res : (Nat → Int) × Nat × Nat) (Y : UInt64)
-    (contS : SameCont E st cell2 r1 z df Q (fun cx di => cx = r1.rcx ∧ di = r1.rdi) 29 res Y)
-    (contX : res.2.1 ≠ res.2.2 → SplitCont E st cell2 r1 z df Q (fun cx di => cx = r1.rcx ∧ di = r1.rdi) res)
+    (contS : SameCont E st cell2 r1 z df Q (fun cx di => cx = r1.rcx ∧ di = r1.rdi) 84 res Y)
+    (contX : res.2.1 ≠ res.2.2 → SplitCont E st cell2 r1
+      { z with zmm7 := vx r1.rdi.toBitVec, zmm14 := vx r1.r14.toBitVec } df Q (fun cx di => cx = r1.rcx ∧ di = r1.rdi) res)
     (cnt : Nat → Int) (d : MachineData) (a1 a3 X : UInt64) (hc : cell1 < cell2)
     (hres : members E.P st.lab (cell2 + 1 - cell1) cell1 cnt (E.P.n + 1) 0 = res) (hmax : res.2.2 ≤ E.P.n + 1)
     (hd : d.regs = { r1 with
         rdx := a1, rcx := r1.rcx, rax := a3, rdi := r1.rdi, rbp := X, rsi := Y,
         r8 := .ofBitVec (BitVec.ofNat 64 cell1) })
-    (hz : d.zmms = z) (hdf : d.df = df) (himg : E.Img { st with count := cnt } d.dmem) : At 64 d Q :=
-  loop_first h st cell2 r1 z df Q (fun cx di => cx = r1.rcx ∧ di = r1.rdi) hrbx hr9 hcell2
-    64 70 73 79 82 85 29 86 96 89 95 104
+    (hz : d.zmms = z) (hdf : d.df = df) (himg : E.Img { st with count := cnt } d.dmem) : At 63 d Q :=
+  loop_first h st cell2 r1 z { z with zmm7 := vx r1.rdi.toBitVec, zmm14 := vx r1.r14.toBitVec }
+    df Q (fun cx di => cx = r1.rcx ∧ di = r1.rdi) Y hrbx hr9 hcell2
+    63 69 72 78 81 84 84 94 106 99 105 114
     (count_one_F h st cell2 r1 z df hr10 hr12 hcell2 hlab hw1 hr11 hr13)
     (count_one_E h st cell2 r1 z df hr10 hr12 hcell2 hlab hw1 hr11 hr13)
-    (count_one_C h st cell2 r1 z df hr10 hr12 hcell2 hlab hw1 hr11 hr13)
-    blk_ft_one blk_et_one blk_ei_one blk_js_one blk_d_one blk_cs_one blk_m_one blk_jx_one
-    cell1 res Y contS contX cnt d a1 r1.rcx a3 r1.rdi X hc ⟨rfl, rfl⟩ hres hmax hd hz hdf himg
+    (count_one_C h st cell2 r1
+      { z with zmm7 := vx r1.rdi.toBitVec, zmm14 := vx r1.r14.toBitVec } df hr10 hr12 hcell2 hlab hw1 hr11 hr13)
+    blk_ft_one blk_et_one blk_ei_one (At.here 84)
+    (fun s lo _ _ _ _ _ hlo hK hs hz => blk_d_one s lo hlo z
+      r1.rdi.toBitVec r1.r14.toBitVec (by rw [hs]) hz
+      (by rw [hs, hK.2]) (by rw [hs]))
+    blk_cs_one blk_m_one blk_jx_one
+    cell1 res contS contX cnt d a1 r1.rcx a3 r1.rdi X hc ⟨rfl, rfl⟩ hres hmax hd hz hdf himg
 
 end one
 

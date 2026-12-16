@@ -138,7 +138,7 @@ theorem blk_row_F (s : MachineData) (lab G : BitVec 64) (i v m : Nat) (hv : v < 
     (hr10 : s.regs.r10.toBitVec = lab) (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 i)
     (hr12 : s.regs.r12.toBitVec = BitVec.ofNat 64 m) (hr11 : s.regs.r11.toBitVec = G)
     (hld : Mem.loadInt s.dmem (lab + BitVec.ofNat 64 (4 * i)) 4 = some ((BitVec.ofNat 32 v).toNat : Int)) :
-    At 217 s (Post 223
+    At 251 s (Post 257
       { s.regs with
           rdx := .ofBitVec (G + BitVec.ofNat 64 (8 * (m * v))), rcx := s.regs.r14,
           rax := .ofBitVec 0#64 }
@@ -156,7 +156,7 @@ theorem blk_row_F (s : MachineData) (lab G : BitVec 64) (i v m : Nat) (hv : v < 
 
 /-- (copy `F`) an even word count goes straight to the two-word loop. -/
 theorem blk_wtest_F (s : MachineData) (x : BitVec 64) (hrcx : s.regs.rcx.toBitVec = x) :
-    At 223 s (Post (if x &&& 1#64 = 0#64 then 230 else 225) s.regs s.zmms s.dmem s.df) := by
+    At 257 s (Post (if x &&& 1#64 = 0#64 then 264 else 259) s.regs s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 2
@@ -174,7 +174,7 @@ theorem blk_wpeel_F (s : MachineData) (W R x a b : BitVec 64)
     (hr13 : s.regs.r13.toBitVec = W) (hrcx : s.regs.rcx.toBitVec = x) (hrdx : s.regs.rdx.toBitVec = R)
     (hlw : Mem.loadInt s.dmem (W + x * 8#64) 8 = some (a.toNat : Int))
     (hlg : Mem.loadInt s.dmem (R + x * 8#64) 8 = some (b.toNat : Int)) :
-    At 225 s (Post (if x + 1 = 0#64 then 241 else 230)
+    At 259 s (Post (if x + 1 = 0#64 then 275 else 264)
       { s.regs with
           rdi := .ofBitVec (a &&& b), rax := .ofBitVec (a &&& b).cpop, rcx := .ofBitVec (x + 1) }
       s.zmms s.dmem s.df) := by
@@ -203,7 +203,7 @@ theorem blk_word2_F (s : MachineData) (W R x a b c e : BitVec 64) (acc : Nat) (h
     (hlb : Mem.loadInt s.dmem (R + x * 8#64) 8 = some (b.toNat : Int))
     (hlc : Mem.loadInt s.dmem (W + (x + 1) * 8#64) 8 = some (c.toNat : Int))
     (hle : Mem.loadInt s.dmem (R + (x + 1) * 8#64) 8 = some (e.toNat : Int)) :
-    At 230 s (Post (if x + 2#64 = 0#64 then 241 else 230)
+    At 264 s (Post (if x + 2#64 = 0#64 then 275 else 264)
       { s.regs with
           rdi := .ofBitVec (c &&& e).cpop,
           rax := .ofBitVec (BitVec.ofNat 64 (acc + (a &&& b).cpop.toNat + (c &&& e).cpop.toNat)),
@@ -242,7 +242,7 @@ variable (P : Par) (v : Nat) (W R : BitVec 64) (r0 : Reg64s) (z : RegZmms) (m : 
   (cont : ∀ (d : MachineData) (w : UInt64),
     d.regs = { r0 with
       rdi := w, rax := .ofBitVec (BitVec.ofNat 64 (rowCount P v)), rcx := .ofBitVec 0#64 } →
-    d.zmms = z → d.dmem = m → d.df = df → At 241 d Q)
+    d.zmms = z → d.dmem = m → d.df = df → At 275 d Q)
 include hwn hwn' hlw hlg hr13 hrdx cont
 
 /-- The two-word loop `.Lword`, with `2 t` words left. -/
@@ -251,7 +251,7 @@ theorem loop_word2_F :
       d.regs = { r0 with
         rdi := w, rax := .ofBitVec (BitVec.ofNat 64 (rowPart P v k)),
         rcx := .ofBitVec (BitVec.ofNat 64 k - BitVec.ofNat 64 P.wn) } →
-      d.zmms = z → d.dmem = m → d.df = df → At 230 d Q := by
+      d.zmms = z → d.dmem = m → d.df = df → At 264 d Q := by
   intro t
   induction t with
   | zero => intro k d w _ ht; omega
@@ -284,7 +284,7 @@ theorem loop_word_F (hwn0 : 0 < P.wn) :
       d.regs = { r0 with
         rdi := w, rax := .ofBitVec (BitVec.ofNat 64 (rowPart P v 0)),
         rcx := .ofBitVec (BitVec.ofNat 64 0 - BitVec.ofNat 64 P.wn) } →
-      d.zmms = z → d.dmem = m → d.df = df → At 223 d Q := by
+      d.zmms = z → d.dmem = m → d.df = df → At 257 d Q := by
   intro d w hd hz hm hdf
   refine At.seq (blk_wtest_F d (BitVec.ofNat 64 0 - BitVec.ofNat 64 P.wn) (by rw [hd])) ?_
   intro d1 hr1 hz1 hm1 hdf1
@@ -324,7 +324,7 @@ variable {E : Ctx} {lc : Nat} (h : E.Ok lc) (st : St) (cell2 : Nat) (r1 : Reg64s
 include h hr10 hr12 hr11 hr13 hr14 hcell2 hlab
 
 /-- The count of a member in the general mode (copy `F`): its row, then the word loop. -/
-theorem count_mem_F : CountBlk E st cell2 r1 z df (fun _ _ => True) 217 241 := by
+theorem count_mem_F : CountBlk E st cell2 r1 z df (fun _ _ => True) 251 275 := by
   have hn31 := h.n_lt
   have hm25 := h.m_lt'
   have hwin := h.window
@@ -380,7 +380,7 @@ theorem blk_row_E (s : MachineData) (lab G : BitVec 64) (i v m : Nat) (hv : v < 
     (hr10 : s.regs.r10.toBitVec = lab) (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 i)
     (hr12 : s.regs.r12.toBitVec = BitVec.ofNat 64 m) (hr11 : s.regs.r11.toBitVec = G)
     (hld : Mem.loadInt s.dmem (lab + BitVec.ofNat 64 (4 * i)) 4 = some ((BitVec.ofNat 32 v).toNat : Int)) :
-    At 245 s (Post 251
+    At 279 s (Post 285
       { s.regs with
           rdx := .ofBitVec (G + BitVec.ofNat 64 (8 * (m * v))), rcx := s.regs.r14,
           rax := .ofBitVec 0#64 }
@@ -398,7 +398,7 @@ theorem blk_row_E (s : MachineData) (lab G : BitVec 64) (i v m : Nat) (hv : v < 
 
 /-- (copy `E`) an even word count goes straight to the two-word loop. -/
 theorem blk_wtest_E (s : MachineData) (x : BitVec 64) (hrcx : s.regs.rcx.toBitVec = x) :
-    At 251 s (Post (if x &&& 1#64 = 0#64 then 258 else 253) s.regs s.zmms s.dmem s.df) := by
+    At 285 s (Post (if x &&& 1#64 = 0#64 then 292 else 287) s.regs s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 2
@@ -416,7 +416,7 @@ theorem blk_wpeel_E (s : MachineData) (W R x a b : BitVec 64)
     (hr13 : s.regs.r13.toBitVec = W) (hrcx : s.regs.rcx.toBitVec = x) (hrdx : s.regs.rdx.toBitVec = R)
     (hlw : Mem.loadInt s.dmem (W + x * 8#64) 8 = some (a.toNat : Int))
     (hlg : Mem.loadInt s.dmem (R + x * 8#64) 8 = some (b.toNat : Int)) :
-    At 253 s (Post (if x + 1 = 0#64 then 269 else 258)
+    At 287 s (Post (if x + 1 = 0#64 then 303 else 292)
       { s.regs with
           rdi := .ofBitVec (a &&& b), rax := .ofBitVec (a &&& b).cpop, rcx := .ofBitVec (x + 1) }
       s.zmms s.dmem s.df) := by
@@ -445,7 +445,7 @@ theorem blk_word2_E (s : MachineData) (W R x a b c e : BitVec 64) (acc : Nat) (h
     (hlb : Mem.loadInt s.dmem (R + x * 8#64) 8 = some (b.toNat : Int))
     (hlc : Mem.loadInt s.dmem (W + (x + 1) * 8#64) 8 = some (c.toNat : Int))
     (hle : Mem.loadInt s.dmem (R + (x + 1) * 8#64) 8 = some (e.toNat : Int)) :
-    At 258 s (Post (if x + 2#64 = 0#64 then 269 else 258)
+    At 292 s (Post (if x + 2#64 = 0#64 then 303 else 292)
       { s.regs with
           rdi := .ofBitVec (c &&& e).cpop,
           rax := .ofBitVec (BitVec.ofNat 64 (acc + (a &&& b).cpop.toNat + (c &&& e).cpop.toNat)),
@@ -484,7 +484,7 @@ variable (P : Par) (v : Nat) (W R : BitVec 64) (r0 : Reg64s) (z : RegZmms) (m : 
   (cont : ∀ (d : MachineData) (w : UInt64),
     d.regs = { r0 with
       rdi := w, rax := .ofBitVec (BitVec.ofNat 64 (rowCount P v)), rcx := .ofBitVec 0#64 } →
-    d.zmms = z → d.dmem = m → d.df = df → At 269 d Q)
+    d.zmms = z → d.dmem = m → d.df = df → At 303 d Q)
 include hwn hwn' hlw hlg hr13 hrdx cont
 
 /-- The two-word loop `.Lword`, with `2 t` words left. -/
@@ -493,7 +493,7 @@ theorem loop_word2_E :
       d.regs = { r0 with
         rdi := w, rax := .ofBitVec (BitVec.ofNat 64 (rowPart P v k)),
         rcx := .ofBitVec (BitVec.ofNat 64 k - BitVec.ofNat 64 P.wn) } →
-      d.zmms = z → d.dmem = m → d.df = df → At 258 d Q := by
+      d.zmms = z → d.dmem = m → d.df = df → At 292 d Q := by
   intro t
   induction t with
   | zero => intro k d w _ ht; omega
@@ -526,7 +526,7 @@ theorem loop_word_E (hwn0 : 0 < P.wn) :
       d.regs = { r0 with
         rdi := w, rax := .ofBitVec (BitVec.ofNat 64 (rowPart P v 0)),
         rcx := .ofBitVec (BitVec.ofNat 64 0 - BitVec.ofNat 64 P.wn) } →
-      d.zmms = z → d.dmem = m → d.df = df → At 251 d Q := by
+      d.zmms = z → d.dmem = m → d.df = df → At 285 d Q := by
   intro d w hd hz hm hdf
   refine At.seq (blk_wtest_E d (BitVec.ofNat 64 0 - BitVec.ofNat 64 P.wn) (by rw [hd])) ?_
   intro d1 hr1 hz1 hm1 hdf1
@@ -566,7 +566,7 @@ variable {E : Ctx} {lc : Nat} (h : E.Ok lc) (st : St) (cell2 : Nat) (r1 : Reg64s
 include h hr10 hr12 hr11 hr13 hr14 hcell2 hlab
 
 /-- The count of a member in the general mode (copy `E`): its row, then the word loop. -/
-theorem count_mem_E : CountBlk E st cell2 r1 z df (fun _ _ => True) 245 269 := by
+theorem count_mem_E : CountBlk E st cell2 r1 z df (fun _ _ => True) 279 303 := by
   have hn31 := h.n_lt
   have hm25 := h.m_lt'
   have hwin := h.window
@@ -622,7 +622,7 @@ theorem blk_row_C (s : MachineData) (lab G : BitVec 64) (i v m : Nat) (hv : v < 
     (hr10 : s.regs.r10.toBitVec = lab) (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 i)
     (hr12 : s.regs.r12.toBitVec = BitVec.ofNat 64 m) (hr11 : s.regs.r11.toBitVec = G)
     (hld : Mem.loadInt s.dmem (lab + BitVec.ofNat 64 (4 * i)) 4 = some ((BitVec.ofNat 32 v).toNat : Int)) :
-    At 280 s (Post 286
+    At 328 s (Post 334
       { s.regs with
           rdx := .ofBitVec (G + BitVec.ofNat 64 (8 * (m * v))), rcx := s.regs.r14,
           rax := .ofBitVec 0#64 }
@@ -640,7 +640,7 @@ theorem blk_row_C (s : MachineData) (lab G : BitVec 64) (i v m : Nat) (hv : v < 
 
 /-- (copy `C`) an even word count goes straight to the two-word loop. -/
 theorem blk_wtest_C (s : MachineData) (x : BitVec 64) (hrcx : s.regs.rcx.toBitVec = x) :
-    At 286 s (Post (if x &&& 1#64 = 0#64 then 293 else 288) s.regs s.zmms s.dmem s.df) := by
+    At 334 s (Post (if x &&& 1#64 = 0#64 then 341 else 336) s.regs s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 2
@@ -658,7 +658,7 @@ theorem blk_wpeel_C (s : MachineData) (W R x a b : BitVec 64)
     (hr13 : s.regs.r13.toBitVec = W) (hrcx : s.regs.rcx.toBitVec = x) (hrdx : s.regs.rdx.toBitVec = R)
     (hlw : Mem.loadInt s.dmem (W + x * 8#64) 8 = some (a.toNat : Int))
     (hlg : Mem.loadInt s.dmem (R + x * 8#64) 8 = some (b.toNat : Int)) :
-    At 288 s (Post (if x + 1 = 0#64 then 304 else 293)
+    At 336 s (Post (if x + 1 = 0#64 then 352 else 341)
       { s.regs with
           rdi := .ofBitVec (a &&& b), rax := .ofBitVec (a &&& b).cpop, rcx := .ofBitVec (x + 1) }
       s.zmms s.dmem s.df) := by
@@ -687,7 +687,7 @@ theorem blk_word2_C (s : MachineData) (W R x a b c e : BitVec 64) (acc : Nat) (h
     (hlb : Mem.loadInt s.dmem (R + x * 8#64) 8 = some (b.toNat : Int))
     (hlc : Mem.loadInt s.dmem (W + (x + 1) * 8#64) 8 = some (c.toNat : Int))
     (hle : Mem.loadInt s.dmem (R + (x + 1) * 8#64) 8 = some (e.toNat : Int)) :
-    At 293 s (Post (if x + 2#64 = 0#64 then 304 else 293)
+    At 341 s (Post (if x + 2#64 = 0#64 then 352 else 341)
       { s.regs with
           rdi := .ofBitVec (c &&& e).cpop,
           rax := .ofBitVec (BitVec.ofNat 64 (acc + (a &&& b).cpop.toNat + (c &&& e).cpop.toNat)),
@@ -726,7 +726,7 @@ variable (P : Par) (v : Nat) (W R : BitVec 64) (r0 : Reg64s) (z : RegZmms) (m : 
   (cont : ∀ (d : MachineData) (w : UInt64),
     d.regs = { r0 with
       rdi := w, rax := .ofBitVec (BitVec.ofNat 64 (rowCount P v)), rcx := .ofBitVec 0#64 } →
-    d.zmms = z → d.dmem = m → d.df = df → At 304 d Q)
+    d.zmms = z → d.dmem = m → d.df = df → At 352 d Q)
 include hwn hwn' hlw hlg hr13 hrdx cont
 
 /-- The two-word loop `.Lword`, with `2 t` words left. -/
@@ -735,7 +735,7 @@ theorem loop_word2_C :
       d.regs = { r0 with
         rdi := w, rax := .ofBitVec (BitVec.ofNat 64 (rowPart P v k)),
         rcx := .ofBitVec (BitVec.ofNat 64 k - BitVec.ofNat 64 P.wn) } →
-      d.zmms = z → d.dmem = m → d.df = df → At 293 d Q := by
+      d.zmms = z → d.dmem = m → d.df = df → At 341 d Q := by
   intro t
   induction t with
   | zero => intro k d w _ ht; omega
@@ -768,7 +768,7 @@ theorem loop_word_C (hwn0 : 0 < P.wn) :
       d.regs = { r0 with
         rdi := w, rax := .ofBitVec (BitVec.ofNat 64 (rowPart P v 0)),
         rcx := .ofBitVec (BitVec.ofNat 64 0 - BitVec.ofNat 64 P.wn) } →
-      d.zmms = z → d.dmem = m → d.df = df → At 286 d Q := by
+      d.zmms = z → d.dmem = m → d.df = df → At 334 d Q := by
   intro d w hd hz hm hdf
   refine At.seq (blk_wtest_C d (BitVec.ofNat 64 0 - BitVec.ofNat 64 P.wn) (by rw [hd])) ?_
   intro d1 hr1 hz1 hm1 hdf1
@@ -808,7 +808,7 @@ variable {E : Ctx} {lc : Nat} (h : E.Ok lc) (st : St) (cell2 : Nat) (r1 : Reg64s
 include h hr10 hr12 hr11 hr13 hr14 hcell2 hlab
 
 /-- The count of a member in the general mode (copy `C`): its row, then the word loop. -/
-theorem count_mem_C : CountBlk E st cell2 r1 z df (fun _ _ => True) 280 304 := by
+theorem count_mem_C : CountBlk E st cell2 r1 z df (fun _ _ => True) 328 352 := by
   have hn31 := h.n_lt
   have hm25 := h.m_lt'
   have hwin := h.window
@@ -872,19 +872,26 @@ include h hr10 hr12 hr11 hr13 hr14 hrbx hr9 hcell2 hlab
 
 /-- The general mode's count loop (`.LMem`, instructions 217-314), from the first member. -/
 theorem loop_member (cell1 : Nat) (res : (Nat → Int) × Nat × Nat) (Y : UInt64)
-    (contS : SameCont E st cell2 r1 z df Q (fun _ _ => True) 315 res Y)
-    (contX : res.2.1 ≠ res.2.2 → SplitCont E st cell2 r1 z df Q (fun _ _ => True) res)
+    (contS : SameCont E st cell2 r1 z df Q (fun _ _ => True) 310 res Y)
+    (contX : res.2.1 ≠ res.2.2 → SplitCont E st cell2 r1
+      { z with zmm14 := vx Y.toBitVec } df Q (fun _ _ => True) res)
     (cnt : Nat → Int) (d : MachineData) (a1 a2 a3 a4 X : UInt64) (hc : cell1 < cell2)
     (hres : members E.P st.lab (cell2 + 1 - cell1) cell1 cnt (E.P.n + 1) 0 = res) (hmax : res.2.2 ≤ E.P.n + 1)
     (hd : d.regs = { r1 with
         rdx := a1, rcx := a2, rax := a3, rdi := a4, rbp := X, rsi := Y, r8 := .ofBitVec (BitVec.ofNat 64 cell1) })
-    (hz : d.zmms = z) (hdf : d.df = df) (himg : E.Img { st with count := cnt } d.dmem) : At 217 d Q :=
-  loop_first h st cell2 r1 z df Q (fun _ _ => True) hrbx hr9 hcell2 217 241 245 269 273 276 315 277 306 280 304 314
+    (hz : d.zmms = z) (hdf : d.df = df) (himg : E.Img { st with count := cnt } d.dmem) : At 251 d Q :=
+  loop_first h st cell2 r1 z { z with zmm14 := vx Y.toBitVec }
+    df Q (fun _ _ => True) Y hrbx hr9 hcell2
+    251 275 279 303 307 310 310 324 354 328 352 362
     (count_mem_F h st cell2 r1 z df hr10 hr12 hr11 hr13 hr14 hcell2 hlab)
     (count_mem_E h st cell2 r1 z df hr10 hr12 hr11 hr13 hr14 hcell2 hlab)
-    (count_mem_C h st cell2 r1 z df hr10 hr12 hr11 hr13 hr14 hcell2 hlab)
-    blk_ft_mem blk_et_mem blk_ei_mem blk_js_mem blk_d_mem blk_cs_mem blk_m_mem blk_jx_mem
-    cell1 res Y contS contX cnt d a1 a2 a3 a4 X hc trivial hres hmax hd hz hdf himg
+    (count_mem_C h st cell2 r1
+      { z with zmm14 := vx Y.toBitVec } df hr10 hr12 hr11 hr13 hr14 hcell2 hlab)
+    blk_ft_mem blk_et_mem blk_ei_mem (At.here 310)
+    (fun s lo _ _ _ _ _ hlo _ hs hz => blk_d_mem s lo hlo z
+      Y.toBitVec (by rw [hs]) hz (by rw [hs]))
+    blk_cs_mem blk_m_mem blk_jx_mem
+    cell1 res contS contX cnt d a1 a2 a3 a4 X hc trivial hres hmax hd hz hdf himg
 
 end members
 
