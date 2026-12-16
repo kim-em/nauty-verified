@@ -7,7 +7,7 @@ import Track4.Fn.T3Targetcell.TcRP1
 `t3_tcR`'s `.Ltr_P1s` is now `jmp t3_tp1` (`t3tp1Prog`, chunk096 at `0x40c040`). `t3_tp1` does
 `.Ltr_P1s`'s `orq %r8, %rsi; leaq -1(%rsi), %r8`, then the same bottom-tested loop as the old
 `.Ltr_P1` (`rcx` v1, `rdx` c2): `t = gp[wa] & mAB`, and when `t - 1 <u mAB - 1` (`p1_d`: the two
-bits differ) `++bucket[v1]` and `++c2` (`.Ltp_hit`); it leaves by `jmp .Ltc_R_store` (`pXT`)
+bits differ) `++bucket[v1]` and `++c2` (`.Ltp_hit`); it leaves by `jmp .Ltc_R_store` (`tpXT`)
 with the old loop's `rdx`, bucket, `rbx`, `r15` (`MapR`). Model: `pairRow`, as for the old loop.
 -/
 
@@ -20,11 +20,6 @@ open Track4.NautyState (Region setF sepList)
 open Track3.Refine (at_eq store_eq idx_addrK cond_ge64 cond_g32 toInt_ofNat64 ofInt_ofBytes_toBytes jb_cond)
 
 set_option linter.unusedSimpArgs false
-
-abbrev pL : Nat := 2          -- `.Ltp_l` (head, bottom-tested: rcx v1, rdx c2)
-abbrev pN : Nat := 10         -- `.Ltp_n` (`++v1`, the loop test)
-abbrev pX : Nat := 14         -- `jmp .Ltc_R_store`
-abbrev pHit : Nat := 15       -- `.Ltp_hit` (`++bucket[v1]`, `++c2`)
 
 /-- `rb_addrS` (`TcRPA`) without its `t3tcRProg` layout argument. -/
 theorem tp_addrS (p : BitVec 64) (i j : Nat) (hj : j < 2 ^ 61) :
@@ -73,19 +68,13 @@ theorem tp_rinv_wp2 {P : TP} {nnt v2 : Nat} {s : St} (hF : Fx P) (hI : RInv P nn
 section
 variable [WellFormedLayout t3tp1Prog]
 
-/-- The address of directive `k` of `t3tp1Prog`. -/
-noncomputable abbrev pA (k : Nat) : Int64 := t3tp1Prog.toExecutable.addrOf k
-
-/-- The exit: `jmp .Ltc_R_store`. -/
-noncomputable abbrev pXT : Int64 := pA (pX + 1) + -7294
-
 set_option maxHeartbeats 1000000 in
 /-- `orq %r8, %rsi; leaq -1(%rsi), %r8`: `MapP` to `MapP1`. -/
 theorem tp_setup (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
     (nnt a b v2 v1 : Nat) (c2 : Int) (ha : At t P s fr d) (hm : MapP P nnt a b v2 v1 c2 d) :
     Eventually (step1 t3tp1Prog.toExecutable)
-      (fun q => q.pc = pA pL ∧ At t P s fr q.data ∧ MapP1 P nnt a b v2 v1 c2 q.data)
-      ⟨d, pA 0⟩ := by
+      (fun q => q.pc = tpA tpL ∧ At t P s fr q.data ∧ MapP1 P nnt a b v2 v1 c2 q.data)
+      ⟨d, tpA 0⟩ := by
   sym =>
   kstep 2
   tactic =>
@@ -109,9 +98,9 @@ theorem tp_body1 (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Mach
     (hw : 0 ≤ s.workperm (nnt + v1) ∧ s.workperm (nnt + v1) < P.n) :
     Eventually (step1 t3tp1Prog.toExecutable)
       (fun q => At t P s fr q.data ∧ MapP1 P nnt a b v2 v1 c2 q.data ∧
-        ((kbPd P (s.workperm (nnt + v1)).toNat a b = 1 ∧ q.pc = pA pHit) ∨
-         (kbPd P (s.workperm (nnt + v1)).toNat a b = 0 ∧ q.pc = pA pN)))
-      ⟨d, pA pL⟩ := by
+        ((kbPd P (s.workperm (nnt + v1)).toNat a b = 1 ∧ q.pc = tpA tpHit) ∨
+         (kbPd P (s.workperm (nnt + v1)).toNat a b = 0 ∧ q.pc = tpA tpN)))
+      ⟨d, tpA tpL⟩ := by
   have hnl := hF.nlt
   have hnI : ((P.n : Nat) : Int) < ((1073741824 : Nat) : Int) := Int.ofNat_lt.mpr hnl
   have hw2 : s.workperm (nnt + v1) < 2147483648 := by omega
@@ -184,9 +173,9 @@ theorem tp_hit (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Machin
     (hv1 : v1 < v2) (hv2 : v2 < nnt) (hnn : 2 * nnt ≤ P.n)
     (hbk : 0 ≤ s.bucket v1 ∧ s.bucket v1 ≤ v2) :
     Eventually (step1 t3tp1Prog.toExecutable)
-      (fun q => q.pc = pA pN ∧ At t P { s with bucket := upd s.bucket v1 (s.bucket v1 + 1) } fr q.data ∧
+      (fun q => q.pc = tpA tpN ∧ At t P { s with bucket := upd s.bucket v1 (s.bucket v1 + 1) } fr q.data ∧
         MapP1 P nnt a b v2 v1 (c2 + 1) q.data)
-      ⟨d, pA pHit⟩ := by
+      ⟨d, tpA tpHit⟩ := by
   have hnl := hF.nlt
   have hb : v1 < P.n + 2 := by omega
   have hbk2 : s.bucket v1 < 1073741824 := by
@@ -231,11 +220,11 @@ theorem tp_next (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Machi
     (ha : At t P s fr d) (hm : MapP1 P nnt a b v2 v1 c2 d)
     (hv1 : v1 < v2) (hv2 : v2 < nnt) (hnn : 2 * nnt ≤ P.n) (hnl : P.n < 1073741824) :
     Eventually (step1 t3tp1Prog.toExecutable)
-      (fun q => (v1 + 1 < v2 ∧ q.pc = pA pL ∧ At t P s fr q.data ∧
+      (fun q => (v1 + 1 < v2 ∧ q.pc = tpA tpL ∧ At t P s fr q.data ∧
           MapP1 P nnt a b v2 (v1 + 1) c2 q.data) ∨
-        (v2 = v1 + 1 ∧ q.pc = pXT ∧ At t P s fr q.data ∧
+        (v2 = v1 + 1 ∧ q.pc = tpXT ∧ At t P s fr q.data ∧
           MapR P v2 q.data ∧ q.data.regs.rdx.toBitVec = BitVec.ofInt 64 c2))
-      ⟨d, pA pN⟩ := by
+      ⟨d, tpA tpN⟩ := by
   sym =>
   kstep 2
   tactic =>
@@ -273,16 +262,16 @@ theorem tp_iter (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Machi
     (hw : 0 ≤ s.workperm (nnt + v1) ∧ s.workperm (nnt + v1) < P.n)
     (hbk : 0 ≤ s.bucket v1 ∧ s.bucket v1 ≤ v2) :
     Eventually (step1 t3tp1Prog.toExecutable)
-      (fun q => (v1 + 1 < v2 ∧ q.pc = pA pL ∧
+      (fun q => (v1 + 1 < v2 ∧ q.pc = tpA tpL ∧
           At t P { s with bucket := (upd s.bucket v1
             (s.bucket v1 + kbPd P (s.workperm (nnt + v1)).toNat a b)) } fr q.data ∧
           MapP1 P nnt a b v2 (v1 + 1) (c2 + kbPd P (s.workperm (nnt + v1)).toNat a b) q.data) ∨
-        (v2 = v1 + 1 ∧ q.pc = pXT ∧
+        (v2 = v1 + 1 ∧ q.pc = tpXT ∧
           At t P { s with bucket := (upd s.bucket v1
             (s.bucket v1 + kbPd P (s.workperm (nnt + v1)).toNat a b)) } fr q.data ∧
           MapR P v2 q.data ∧ q.data.regs.rdx.toBitVec =
             BitVec.ofInt 64 (c2 + kbPd P (s.workperm (nnt + v1)).toNat a b)))
-      ⟨d, pA pL⟩ := by
+      ⟨d, tpA tpL⟩ := by
   have hnl := hF.nlt
   refine eventually_trans _ _ _ _
     (tp_body1 t P s fr d nnt a b v2 v1 c2 hF ha hm hab hv1 hv2 hnn han hbn hw) ?_
@@ -313,11 +302,11 @@ theorem tp_loop (t : MachineData) (P : TP) (fr : SF → Int) (nnt a b v2 : Nat)
       (∀ v, v1 ≤ v → v < v2 → 0 ≤ s.bucket v ∧ s.bucket v ≤ v2) →
       (∀ v < v2, 0 ≤ s.workperm (nnt + v) ∧ s.workperm (nnt + v) < P.n) →
       Eventually (step1 t3tp1Prog.toExecutable)
-        (fun q => q.pc = pXT ∧
+        (fun q => q.pc = tpXT ∧
           At t P { s with bucket := (pairRow P.par s.workperm nnt a b v2 k v1 s.bucket c2).1 } fr q.data ∧
           MapR P v2 q.data ∧ q.data.regs.rdx.toBitVec =
             BitVec.ofInt 64 (pairRow P.par s.workperm nnt a b v2 k v1 s.bucket c2).2)
-        ⟨d, pA pL⟩ := by
+        ⟨d, tpA tpL⟩ := by
   intro k
   induction k with
   | zero => intro v1 s c2 d _ _ h1 h2; omega
@@ -342,21 +331,6 @@ theorem tp_loop (t : MachineData) (P : TP) (fr : SF → Int) (nnt a b v2 : Nat)
       exact .done _ ⟨hpc, hA, hR, hdx⟩
 
 end
-
-/-- **TP** (`t3_tp1`, entered from `t3_tcR`'s `.Ltr_P1s` by `jmp t3_tp1` with `.Ltr_P1s`'s map
-`MapP` and `a`, `b` in one word): the two-position row, by `jmp .Ltc_R_store` to `pXT`, with the
-same post as the old `TSegP1`. -/
-def TSegT [WellFormedLayout t3tp1Prog] : Prop :=
-  ∀ (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
-    (k nnt a b v2 v1 : Nat) (c2 : Int) (bk' : Nat → Int) (c2' : Int),
-    Fx P → At t P s fr d → FrNnt P fr nnt → MapP P nnt a b v2 v1 c2 d → RInv P nnt v2 s →
-    a / 64 = b / 64 →
-    v1 < v2 → v2 < nnt → a < P.n → b < P.n → 0 ≤ c2 → c2 ≤ v1 → v2 - v1 ≤ k →
-    pairRow P.par s.workperm nnt a b v2 k v1 s.bucket c2 = (bk', c2') →
-    Eventually (step1 t3tp1Prog.toExecutable)
-      (fun st => st.pc = pXT ∧ At t P { s with bucket := bk' } fr st.data ∧
-        MapR P v2 st.data ∧ st.data.regs.rdx.toBitVec = BitVec.ofInt 64 c2')
-      ⟨d, pA 0⟩
 
 /-- **TP** proved. -/
 theorem tsegT_ok [WellFormedLayout t3tp1Prog] : TSegT := by

@@ -1,6 +1,6 @@
 import Track4.Fn.T3Targetcell.Contract
 import Track4.Fn.T3Targetcell.TcRPs
-import Track4.Fn.T3Targetcell.TcRP1
+import Track4.Fn.T3Targetcell.TcRTp1
 import Track4.Fn.T3Targetcell.TcRWs
 import Track4.Fn.T3Targetcell.TcRW1w
 import Track4.Fn.T3Targetcell.TcRWvPure
@@ -9,7 +9,8 @@ import Track4.Fn.T3Targetcell.TcRWv2
 /-!
 # `TcROk` from its proved segments (iteration 11)
 
-`TSegPs`, `TSegP1`, `TSegWs`, `TSegW1w` are proved (`TcRPs`, `TcRP1`, `TcRWs`, `TcRW1w`); `TSegWv`
+`TSegPs`, `TSegWs`, `TSegW1w` are proved (`TcRPs`, `TcRWs`, `TcRW1w`), and iteration 16's `t3_tp1`
+`TSegT` (`TcRTp1`, in place of the old `TSegP1`); `TSegWv`
 is proved in `TcRWv2` (`tsegWv_ok`, with its model fact `wv_model` from `TcRWvPure`). Hence
 `tcROk` and the closed form `dense_t3_targetcell_spec'` at `0x40a140`.
 -/
@@ -22,7 +23,7 @@ open Track4.NautyState (targetcellContractAt)
 open Hex.GraphIso.Nauty (VSet)
 
 theorem tcROk_of (hWv : ∀ [WellFormedLayout t3tcRProg], TSegWv) : TcROk :=
-  ⟨tsegPs_ok, tsegP1_ok, tsegWs_ok, tsegW1w_ok, hWv⟩
+  ⟨tsegPs_ok, tsegT_ok, tsegWs_ok, tsegW1w_ok, hWv⟩
 
 /-- The closed form modulo `TSegWv` only. -/
 theorem dense_t3_targetcell_spec_Wv (hfx : ∀ P, FxW P → Fx P)

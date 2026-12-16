@@ -4,8 +4,10 @@ set_option maxRecDepth 10000
 
 namespace Track3.Targetcell
 
-/-- `chunk070` of the L0 of the iteration-11 ELF `e34b4a48…` (`t3_tcR`, `[0x40a980, 0x40aba5)`) as a literal
-program (`track3/tools/chunk2prog.py Code09.lean chunk070 t3tcRProg Track3.Targetcell`). -/
+/-- `chunk070` of the L0 of the iteration-16 ELF `fdc25843…` (`t3_tcR`, `[0x40a980, 0x40aba5)`) as a literal
+program (`track3/tools/chunk2prog.py Code09.lean chunk070 t3tcRProg Track3.Targetcell`). Since iteration 16
+(D16-TP) `.Ltr_P1s` (directives 35, 36) is `jmp t3_tp1` and a 2-byte `nop`; the old P1 loop after it
+(directives 37 .. 50) is dead code. -/
 def t3tcRProg : Program := [
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W32) (Operation.cmp (RegOrMem.mem { base := some (RegOrRip.reg (Reg64.r13)), idx := some { reg := Reg64.rax, scale := Width.W32 }, disp := ConstExpr.int64 4 }) (Operand.regOrMem (RegOrMem.reg (Reg.low (Reg64.r11) (Width.W32))))))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.jcc (CondCode.g) "L40aa3a"))),
@@ -42,8 +44,8 @@ def t3tcRProg : Program := [
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.jcc (CondCode.l) "L40a9d3"))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.jmp (RelRegOrMem.rel (ConstExpr.int64 (-1562)))))),
   (Kraken.Directive.label "L40aa07"),
-  (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.or (RegOrMem.reg (Reg.low (Reg64.rsi) (Width.W64))) (Operand.regOrMem (RegOrMem.reg (Reg.low (Reg64.r8) (Width.W64))))))),
-  (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.lea (Reg.low (Reg64.r8) (Width.W64)) { base := some (RegOrRip.reg (Reg64.rsi)), idx := none, disp := ConstExpr.int64 (-1) }))),
+  (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.jmp (RelRegOrMem.rel (ConstExpr.int64 5684))))),
+  (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.nop 2))),
   (Kraken.Directive.label "L40aa0e"),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (@Operation.movsx (Width.W64) (Width.W32) (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))) (RegOrMem.mem { base := some (RegOrRip.reg (Reg64.r11)), idx := some { reg := Reg64.rcx, scale := Width.W32 }, disp := ConstExpr.int64 0 })))),
   (Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.imul none (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W64))) (Operand.regOrMem (RegOrMem.reg (Reg.low (Reg64.rbp) (Width.W64))))))),
