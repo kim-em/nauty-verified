@@ -42,7 +42,7 @@ def nwProg : Program := [
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.mov (RegOrMem.mem { base := some (RegOrRip.reg (Reg64.r8)), idx := none, disp := ConstExpr.int64 4325728 }) (Operand.regOrMem (RegOrMem.reg (Reg.low (Reg64.rsi) (Width.W64)))))),
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.ret)),
   Kraken.Directive.label "L40a86b",
-  Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.jmp (RelRegOrMem.rel (ConstExpr.int64 (-38064)))))]
+  Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.jmp (RelRegOrMem.rel (ConstExpr.int64 3728))))]
 
 /-- `nwProg` with the immediates of `imul $-6553599`, `and $0xf000f` and `imul $-2559` as
 parameters: `kstep` on these instructions with literal immediates makes the kernel unfold the
@@ -83,7 +83,7 @@ def nwProgK (k1 k2 k3 : Int64) : Program := [
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.mov (RegOrMem.mem { base := some (RegOrRip.reg (Reg64.r8)), idx := none, disp := ConstExpr.int64 4325728 }) (Operand.regOrMem (RegOrMem.reg (Reg.low (Reg64.rsi) (Width.W64)))))),
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.ret)),
   Kraken.Directive.label "L40a86b",
-  Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.jmp (RelRegOrMem.rel (ConstExpr.int64 (-38064)))))]
+  Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.jmp (RelRegOrMem.rel (ConstExpr.int64 3728))))]
 
 theorem nwProg_eq : nwProg = nwProgK (-6553599) 983055 (-2559) := rfl
 

@@ -1,12 +1,13 @@
 import Track4.Fn.T3Targetcell.SegR
 import Track4.Fn.T3Targetcell.ContractFast
 import Track4.Fn.T3Targetcell.Entry
+import Track4.Fn.T3Targetcell.TcsDense
 
 /-!
 # `t3_targetcell`'s fast path in the dense image from its segments (iteration 11)
 
 `seg_fast_dense`: `ContractFast.seg_fast_of'` with every `t3tcProg` segment lifted to the dense
-image (`lift56`, at the layout `L56`) and the rows loop `SegRD` (`SegR.lean`, through `t3_tcR`)
+image (`lift56`, at the layout `L56`), S through `t3_tcs` (`SegSD`, D15-TS) and the rows loop `SegRD` (`SegR.lean`, through `t3_tcR`)
 for `SegR`. `SegFastD`: `SegFastW` in the dense image.
 -/
 
@@ -26,7 +27,7 @@ def SegFastD : Prop :=
 
 /-- **`SegFastD` from the segments.** -/
 theorem seg_fast_dense (hst : StartsOk) (hH : SegH) (hHno : SegHno) (hF : SegF) (hPro : SegPro)
-    (hS : SegS') (hSdone : SegSdone') (hI : SegI) (hR : SegRD) (hA : SegA) (hRet : SegRet) :
+    (hS : SegSD) (hSdone : SegSdone') (hI : SegI) (hR : SegRD) (hA : SegA) (hRet : SegRet) :
     SegFastD := by
   intro t P s fr d res s' hfx hat hmap hrun
   refine eventually_trans _ _ _ _ (lift56 (hH t P s fr d hfx hat hmap)) ?_
@@ -58,7 +59,7 @@ theorem seg_fast_dense (hst : StartsOk) (hH : SegH) (hHno : SegHno) (hF : SegF) 
   rintro ⟨d3, pc3⟩ ⟨hpc, fr3, hat3, hmap3⟩
   obtain rfl : pc3 = tA kS := hpc
   refine eventually_trans _ _ _ _
-    (lift56 (hS t P s fr3 d3 P.n 0 0 nnt wp hfx hat3 hmap3 (Nat.zero_le _) (Nat.le_refl _) hsts')) ?_
+    (hS t P s fr3 d3 P.n 0 0 nnt wp hfx hat3 hmap3 (Nat.zero_le _) (Nat.le_refl _) hsts') ?_
   rintro ⟨d4, pc4⟩ ⟨hpc, hat4, i4, hmap4, hle4⟩
   obtain rfl : pc4 = tA kSdone := hpc
   refine eventually_trans _ _ _ _ (lift56 (hSdone t P _ fr3 d4 i4 nnt hfx hat4 hmap4 hle4)) ?_

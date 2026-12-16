@@ -1,11 +1,11 @@
 import Track4.Fn.T3Refine.NcSplitGrp
 import Track4.Fn.T3Refine.NcSplitEntry
-import Track4.Fn.T3Refine.B2Layout
+import Track4.Fn.T3Refine.B2Base
 
 /-!
 # DN-B2 (`t3_rb2`): the copy of the group loop
 
-`t3_rb2`'s `.Lb2_groups` .. `.Lb2_grouped` (directives 23 .. 70 of `t3rb2Prog`) is the same
+`t3_rb2`'s `.Lb2_groups` .. `.Lb2_grouped` (directives 24 .. 71 of `t3rb2Prog`) is the same
 instruction sequence as `t3Prog`'s `.Ln_groups` .. `.Ln_grouped` (440 .. 487), with the same
 internal jumps. This file is NcSplitEntry's `nc_groups`, NcSplitScan's and NcSplitGrp's step and loop
 lemmas restated over `t3rb2Prog` (`tA k` -> `bA (k - 417)`, `nc_grp_*` -> `b2_grp_*`), with the
@@ -31,8 +31,8 @@ theorem b2_groups (P : TP) (S : St) (fr : SF → Int) (d : MachineData) (Q : Mac
     (hm : d.dmem =⋆ Body P S fr) (hrsp : d.regs.rsp.toBitVec = P.r - 184#64)
     (hk : ∀ d' : MachineData, d'.rom = d.rom → d'.df = d.df → d'.regs = d.regs →
       (d'.dmem =⋆ Body P S (setF fr .maxcell (-1))) →
-        Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 24⟩) :
-    Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d, bA 23⟩ := by
+        Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 25⟩) :
+    Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d, bA 24⟩ := by
   have hk' := Wrap.mk hk
   clear hk
   sym =>
@@ -64,13 +64,13 @@ theorem b2_grp_head (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (i bma
     (hk : ∀ d' : MachineData, d'.rom = d.rom → d'.df = d.df → d'.dmem = d.dmem →
       RegK [.rax, .r10] d d' →
       (bmax < i → d'.regs.r10.toBitVec = BitVec.ofNat 64 i →
-        Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 70⟩) ∧
+        Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 71⟩) ∧
       (i ≤ bmax → b = 0 → d'.regs.r10.toBitVec = BitVec.ofNat 64 (i + 1) →
-        Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 24⟩) ∧
+        Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 25⟩) ∧
       (i ≤ bmax → b ≠ 0 → d'.regs.r10.toBitVec = BitVec.ofNat 64 i →
         d'.regs.rax.toBitVec = BitVec.ofNat 64 b →
-        Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 30⟩)) :
-    Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d, bA 24⟩ := by
+        Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 31⟩)) :
+    Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d, bA 25⟩ := by
   have hk' := Wrap.mk hk
   clear hk
   sym =>
@@ -157,8 +157,8 @@ theorem b2_grp_mash (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (i c1 
     (hk : ∀ d' : MachineData, d'.rom = d.rom → d'.df = d.df →
       RegK [.rcx, .rdx] d d' →
       (d'.dmem =⋆ Body P { s with bucket := upd s.bucket i (c1 : Int) } (grpFr fr lc i c1 b)) →
-        Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 41⟩) :
-    Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d, bA 30⟩ := by
+        Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 42⟩) :
+    Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d, bA 31⟩ := by
   have hk' := Wrap.mk hk
   clear hk
   obtain ⟨Fb, hFb⟩ := bucket_load hm (show i < P.n + 2 by omega)
@@ -294,8 +294,8 @@ theorem b2_grp_or (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (c1 b : 
       RegK [.rcx, .rdx, .rsi] d d' →
       (d'.dmem =⋆ Body P { s with active := addElt s.active c1, numcells := s.numcells + 1 }
           (if b = 1 then setF fr .hint c1 else fr)) →
-        Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 58⟩) :
-    Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d, bA 51⟩ := by
+        Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 59⟩) :
+    Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d, bA 52⟩ := by
   have hk' := Wrap.mk hk
   clear hk
   have hw : c1 / 64 < P.M := by omega
@@ -332,7 +332,7 @@ theorem b2_grp_or (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (c1 b : 
       (d1.dmem =⋆ Body P { s with active := addElt s.active c1 } fr1) →
       d1.regs.rsp = d.regs.rsp → d1.rom = d.rom → d1.df = d.df → RegK [.rcx, .rdx, .rsi] d d1 →
       fr1 = (if b = 1 then setF fr .hint c1 else fr) →
-      Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d1, bA 55⟩ := by
+      Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d1, bA 56⟩ := by
     intro fr1 d1 hp1 hm1' hsp1 hro1 hdf1 hreg1 hfr1
     have hrsp1 : d1.regs.rsp.toBitVec = P.r - 184#64 := by rw [hsp1]; exact hrsp
     sym =>
@@ -411,12 +411,12 @@ theorem b2_grp_act (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (c1 cel
     (hk : ∀ d' : MachineData, d'.rom = d.rom → d'.df = d.df →
       RegK [.rcx, .rdx, .rsi] d d' →
       (c1 = cell1 → d'.dmem = d.dmem →
-        Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 58⟩) ∧
+        Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 59⟩) ∧
       (c1 ≠ cell1 →
         (d'.dmem =⋆ Body P { s with active := addElt s.active c1, numcells := s.numcells + 1 }
           (if b = 1 then setF fr .hint c1 else fr)) →
-        Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 58⟩)) :
-    Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d, bA 41⟩ := by
+        Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 59⟩)) :
+    Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d, bA 42⟩ := by
   have hk' := Wrap.mk hk
   clear hk
   sym =>
@@ -477,7 +477,7 @@ theorem b2_grp_act (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (c1 cel
     have key : ∀ q : MachineData, q.dmem = d.dmem → q.rom = d.rom → q.df = d.df →
         RegK [.rcx, .rdx, .rsi] d q →
         q.regs.rsi.toBitVec = cellAddr 8 P.pact (c1 / 64) → q.regs.rdx.toBitVec = bit c1 →
-        Eventually (step1 t3rb2Prog.toExecutable) Q ⟨q, bA 51⟩ := by
+        Eventually (step1 t3rb2Prog.toExecutable) Q ⟨q, bA 52⟩ := by
       intro q hqm hqr hqd hqk hqs hqx
       have h8 : q.regs.r8.toBitVec = BitVec.ofNat 64 c1 := by
         have := hqk .r8 (by simp); simp only [Reg64s.get64] at this; rw [this]; exact hr8
@@ -525,8 +525,8 @@ theorem b2_grp_end (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (i c1 b
       d'.regs.r10.toBitVec = BitVec.ofNat 64 (i + 1) →
       (d'.dmem =⋆ Body P (if c1 + b ≤ cell2 then { s with ptn := upd s.ptn (c1 + b - 1) P.level }
           else s) fr) →
-        Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 24⟩) :
-    Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d, bA 58⟩ := by
+        Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 25⟩) :
+    Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d, bA 59⟩ := by
   have hk' := Wrap.mk hk
   clear hk
   sym =>
@@ -554,7 +554,7 @@ theorem b2_grp_end (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (i c1 b
       d1.rom = d.rom → d1.df = d.df → RegK [.rcx, .rdx, .rsi] d d1 →
       d1.regs.rdx.toBitVec = BitVec.ofNat 64 (c1 + b) →
       s1 = (if c1 + b ≤ cell2 then { s with ptn := upd s.ptn (c1 + b - 1) P.level } else s) →
-      Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d1, bA 65⟩ := by
+      Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d1, bA 66⟩ := by
     intro s1 d1 hm1 hro hdf hreg hdx hs1
     have h10 : d1.regs.r10.toBitVec = BitVec.ofNat 64 i := by
       have := hreg .r10 (by simp); simp only [Reg64s.get64] at this; rw [this]; exact hr10
@@ -631,8 +631,8 @@ theorem b2_grp_body (P : TP) (S : St) (fr : SF → Int) (d : MachineData) (i c1 
       d'.regs.r8.toBitVec = BitVec.ofNat 64 (c1 + b) →
       d'.regs.r10.toBitVec = BitVec.ofNat 64 (i + 1) →
       (d'.dmem =⋆ Body P (grpS P S i c1 b cell1 cell2) (grpFr' fr lc i c1 b cell1)) →
-        Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 24⟩) :
-    Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d, bA 30⟩ := by
+        Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 25⟩) :
+    Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d, bA 31⟩ := by
   have hk' := Wrap.mk hk
   clear hk
   refine b2_grp_mash P S fr d i c1 b lc Q hm hrsp hnlt hi (by omega) (by omega) hlc hlc2 hmc
@@ -664,7 +664,7 @@ theorem b2_grp_body (P : TP) (S : St) (fr : SF → Int) (d : MachineData) (i c1 
       fr2 .ptn = P.pp.toInt → fr2 .lev = (P.level : Int) →
       S2 = grpS0 S i c1 cell1 →
       fr2 = grpFr' fr lc i c1 b cell1 →
-      Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d2, bA 58⟩ := by
+      Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d2, bA 59⟩ := by
     intro S2 fr2 d2 hm2 hro2 hdf2 hreg2 hq2 hv2 hS2 hfr2
     have g2 : ∀ {r : Reg64}, r ∉ [Reg64.rcx, .rdx, .rsi] → d2.regs.get64 r = d.regs.get64 r :=
       fun h => hreg2 _ h
@@ -715,8 +715,8 @@ theorem b2_grp_loop (P : TP) (s0 : St) (cnt : Nat → Int) (cell1 cell2 bmin bma
       (∀ (fr' : SF → Int) (d' : MachineData),
         GrpM P s0 cell1 cell2 bmax (bmax + 1) (scan P.level cell1 cell2 k i sc) fr' d' →
         FrK grpSl fr fr' → RegK grpRegs d d' → d'.rom = d.rom → d'.df = d.df →
-        Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 70⟩) →
-      Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d, bA 24⟩
+        Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 71⟩) →
+      Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d, bA 25⟩
   | 0, i, sc, fr, d, hk0, hlo, hi, hM, hI, hn0, hnF, hk => by
     have hi' : i = bmax + 1 := by omega
     subst hi'

@@ -67,32 +67,32 @@ theorem tv_a54 (k : Nat) :
   show (letI := tvL54; t3Prog.toExecutable).addrOf k = _; rw [tv_exe54]
 
 /-- `@tA tvL54 k` is `dA3 k`. -/
-theorem tv_a54d (k : Nat) (hk : k ≤ 596) : (@tA tvL54 k) = dA3 k := by
+theorem tv_a54d (k : Nat) (hk : k ≤ 595) : (@tA tvL54 k) = dA3 k := by
   rw [tv_a54, chunk054_addrOf' k hk]
 
 /-! ## The jumps between `t3_refine` and `t3_rout` -/
 
 /-- `t3_rout`'s entry: the target of `.Lt_out`'s `jmp t3_rout` (directive 154). -/
-noncomputable abbrev tRout : Int64 := dA3 155 + 4473
+noncomputable abbrev tRout : Int64 := dA3 154 + 4473
 
 theorem jmp_rout : tRout = @oA L74 0 := by
-  show dA3 155 + 4473 = _
-  rw [← tv_a54d 155 (by decide), tv_a54, a74]
+  show dA3 154 + 4473 = _
+  rw [← tv_a54d 154 (by decide), tv_a54, a74]
   letI := chunk054_layout; letI := chunk074_layout
   decide +kernel
 
-theorem jmp_ro_part : @oA L74 54 + -4670 = dA3 141 := by
-  rw [← tv_a54d 141 (by decide), tv_a54, a74]
+theorem jmp_ro_part : @oA L74 54 + -4670 = dA3 140 := by
+  rw [← tv_a54d 140 (by decide), tv_a54, a74]
   letI := chunk054_layout; letI := chunk074_layout
   decide +kernel
 
-theorem jmp_ro_parted1 : @oA L74 46 + -4612 = dA3 155 := by
-  rw [← tv_a54d 155 (by decide), tv_a54, a74]
+theorem jmp_ro_parted1 : @oA L74 46 + -4612 = dA3 154 := by
+  rw [← tv_a54d 154 (by decide), tv_a54, a74]
   letI := chunk054_layout; letI := chunk074_layout
   decide +kernel
 
-theorem jmp_ro_parted2 : @oA L74 56 + -4637 = dA3 155 := by
-  rw [← tv_a54d 155 (by decide), tv_a54, a74]
+theorem jmp_ro_parted2 : @oA L74 56 + -4637 = dA3 154 := by
+  rw [← tv_a54d 154 (by decide), tv_a54, a74]
   letI := chunk054_layout; letI := chunk074_layout
   decide +kernel
 
@@ -105,19 +105,19 @@ theorem jmp_ro_cell : @oA L74 43 + -4677 = dA3 kTCell := by
 
 /-- **The exits of `t3_rout` in the dense program.** At each one the memory's array is the
 model's (`TvC`/`TvB` at the model's array), so the deferred store of `lab[c1]` is committed:
-* `.Lt_part` (`dA3 141`): a row vertex was found at `c1`, `++c1 ≤ c2`; the model's state is
+* `.Lt_part` (`dA3 140`): a row vertex was found at `c1`, `++c1 ≤ c2`; the model's state is
   `(lab1, c1n, c2n)` with `split`'s fuel `j < K` left;
-* `.Lt_parted` (`dA3 155`): `split` finished with `res` (`c1 = c2 + 1`);
+* `.Lt_parted` (`dA3 154`): `split` finished with `res` (`c1 = c2 + 1`);
 * `.Lt_cell` (`dA3 kTCell`): no vertex of the cell `[cell1, cell2]` is in the row (`res`'s
   `c1 = cell1`), with `prev = cell1` (`r11`) and `cell1 = next` (`r8`). -/
 def RoutXD (t : MachineData) (P : TP) (v : Nat) (s0 : St) (fr : SF → Int) (cell1 cell2 : Nat)
     (next : Int) (K : Nat) (res : (Nat → Int) × Int × Int) (q : MachineState) : Prop :=
-  (q.pc = dA3 141 ∧ ∃ (lab1 : Nat → Int) (c1n : Nat) (c2n : Int) (j : Nat), j < K ∧
+  (q.pc = dA3 140 ∧ ∃ (lab1 : Nat → Int) (c1n : Nat) (c2n : Int) (j : Nat), j < K ∧
       split P.par v j lab1 c1n c2n = some res ∧
       TvC t P v { s0 with lab := lab1 } fr cell1 cell2 next q.data ∧
       q.data.regs.rsi.toBitVec = BitVec.ofNat 64 c1n ∧ q.data.regs.rdx.toBitVec = BitVec.ofInt 64 c2n ∧
       cell1 ≤ c1n ∧ (c1n : Int) ≤ c2n ∧ c2n ≤ cell2 ∧ TvLabOk P lab1) ∨
-  (q.pc = dA3 155 ∧
+  (q.pc = dA3 154 ∧
       TvC t P v { s0 with lab := res.1 } fr cell1 cell2 next q.data ∧
       q.data.regs.rsi.toBitVec = BitVec.ofInt 64 res.2.1 ∧
       q.data.regs.rdx.toBitVec = BitVec.ofInt 64 res.2.2 ∧

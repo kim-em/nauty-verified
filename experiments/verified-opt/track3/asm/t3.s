@@ -131,8 +131,7 @@ t3_refine:
 	xorl	%edx, %edx		/* prev = 0 */
 	xorl	%eax, %eax		/* cell1 = 0 */
 .Linit:					/* loop head: cell1 */
-	cmpq	%rbp, %rax
-	jge	.Linit_done
+	jmp	t3_ini			/* D15-IU: was cmpq %rbp,%rax; jge .Linit_done (5 bytes); .Linit_s is dead */
 .Linit_s:				/* singletons (ptn[cell1] <= level): cell1 = cell1 + 1 */
 	cmpl	%r15d, (%r13,%rax,4)
 	jg	.Linit_ns
@@ -887,8 +886,7 @@ t3_targetcell:
 	xorl	%eax, %eax		/* i */
 	xorl	%ebp, %ebp		/* nnt */
 .Ltc_S:					/* loop head */
-	cmpq	%r9, %rax
-	jge	.Ltc_S_done
+	jmp	t3_tcs			/* D15-TS: was cmpq %r9,%rax; jge .Ltc_S_done (5 bytes); the old S loop is dead */
 	cmpl	%ecx, (%r13,%rax,4)
 	jle	.Ltc_S_next
 	movl	%eax, (%r14,%rbp,4)	/* workperm[nnt] = i */
@@ -1475,7 +1473,7 @@ t3_nv_write:
 	movq	%rsi, 0x420160(%r8)	/* outbuf[L .. L+8) */
 	ret
 .Lw_old:
-	jmp	0x4013c0
+	jmp	t3_nvw			/* D15-NW: was the old nv_write 0x4013c0 */
 	.size t3_nv_write, .-t3_nv_write
 
 
@@ -2401,8 +2399,8 @@ t3_rb2:
 	leaq	1(%r10), %rax
 	cmpq	%rax, %r11
 	je	.Lb2_go
-	movq	%r10, %rax
-	jmp	.Ln_zero
+	jmp	t3_rb4			/* DQ-B4: was movq %r10,%rax; jmp .Ln_zero (8 bytes) */
+	.nops	3, 3			/* D15: keep t3_rb2's length, so that t3_iaex stays at 0x40b4c0 */
 .Lb2_go:
 	xorl	%eax, %eax		/* sum */
 	movq	%r8, %rcx
@@ -2711,6 +2709,411 @@ t3_iaex:
 	popq	%rbx
 	ret
 	.size t3_iaex, .-t3_iaex
+
+	.globl t3_pad15
+	.type t3_pad15,@function
+t3_pad15:
+	.nops (0x40 - ((0x4098c0 + (. - t3_refine)) & 0x3f)) & 0x3f, 11
+	.size t3_pad15, .-t3_pad15
+
+/* t3_nvw (D15-NW): NvWrite's contract for every x (t3_nv_write's fallback; it is entered by
+   t3_nv_write's `jmp` with rdi = x). If outlen > 65504 (maybe a flush): the old nv_write
+   0x4013c0 before anything is written. Else p = outbuf + outlen; if x < 0, '-' at p, ++p,
+   u = -x (u = 2^63 for x = -2^63), else u = x. u = q2 10^16 + r2 10^8 + r1 with q1 = u / 10^8,
+   q2 = q1 / 10^8 (mulq by 0xabcc77118461cefd, shr 90: exact for every u < 2^64), r1, r2 < 10^8.
+   The leading chunk (the first nonzero of q2, r2, r1; u != 0 here) is converted to 8 digit
+   bytes y (SWAR, as t3_nv_write's 4 digits), its z leading zero bytes counted from the
+   lowest set bit of y (bsr(y & -y) & 56 = 8 z), y + '0'*8 shifted down by 8 z stored as one
+   qword at p, p += 8 - z; each later chunk as 8 digits at p, p += 8; '\n' at p;
+   outlen = p + 1 - outbuf. At most 26 bytes from outbuf + outlen, inside the 65536-byte buffer;
+   bytes after the new outlen are scratch, as in t3_nv_write. No stack, no calls; clobbers
+   rax rcx rdx rsi rdi r8 r9 r10 r11 (caller-saved). */
+	.globl t3_nvw
+	.type t3_nvw,@function
+t3_nvw:
+	movq	0x420140, %r8		/* L = outlen */
+	cmpq	$65504, %r8
+	ja	.Lnw_old
+	leaq	0x420160(%r8), %r9	/* p */
+	movq	%rdi, %r10		/* u */
+	testq	%rdi, %rdi
+	jns	.Lnw_pos
+	movb	$45, (%r9)		/* '-' */
+	incq	%r9
+	negq	%r10
+.Lnw_pos:
+	movabsq	$0xabcc77118461cefd, %r11
+	movq	%r10, %rax
+	mulq	%r11
+	shrq	$26, %rdx		/* q1 = u / 10^8 */
+	imulq	$100000000, %rdx, %rcx
+	subq	%rcx, %r10		/* r1 = u - 10^8 q1 */
+	testq	%rdx, %rdx
+	je	.Lnw_1			/* u < 10^8: r1 leads */
+	movq	%rdx, %rsi
+	movq	%rdx, %rax
+	mulq	%r11
+	shrq	$26, %rdx		/* q2 = q1 / 10^8 */
+	imulq	$100000000, %rdx, %rcx
+	subq	%rcx, %rsi		/* r2 = q1 - 10^8 q2 */
+	testq	%rdx, %rdx
+	je	.Lnw_2			/* q2 = 0: r2 leads */
+	movq	%rdx, %rdi		/* lead = q2; then r2 (rsi), r1 (r10) */
+	movl	$2, %r8d		/* chunks after the lead */
+	jmp	.Lnw_lead
+.Lnw_2:
+	movq	%rsi, %rdi		/* lead = r2; then r1 (r10) */
+	movl	$1, %r8d
+	jmp	.Lnw_lead
+.Lnw_1:
+	movq	%r10, %rdi		/* lead = r1 */
+	xorl	%r8d, %r8d
+.Lnw_lead:
+	imulq	$109951163, %rdi, %rax
+	shrq	$40, %rax		/* hi = x / 10^4 (x < 10^8) */
+	imulq	$10000, %rax, %rdx
+	subq	%rdx, %rdi		/* lo = x - 10^4 hi */
+	shlq	$32, %rdi
+	orq	%rax, %rdi		/* v = hi | lo << 32: two 32-bit lanes < 10^4 */
+	imulq	$10486, %rdi, %rax
+	shrq	$20, %rax
+	movabsq	$0x0000007f0000007f, %rdx
+	andq	%rdx, %rax		/* h = v / 100 per lane */
+	shlq	$16, %rdi
+	imulq	$-6553599, %rax, %rax	/* h (1 - 100 * 2^16) */
+	addq	%rax, %rdi		/* four 16-bit lanes < 100 */
+	imulq	$103, %rdi, %rax
+	shrq	$10, %rax
+	movabsq	$0x000f000f000f000f, %rdx
+	andq	%rdx, %rax		/* t = lane / 10 */
+	shlq	$8, %rdi
+	imulq	$-2559, %rax, %rax	/* t (1 - 10 * 2^8) */
+	addq	%rax, %rdi		/* eight digit bytes, the most significant in the low byte */
+	movq	%rdi, %rax
+	negq	%rax
+	andq	%rdi, %rax		/* lowest set bit of y (y != 0) */
+	bsrq	%rax, %rcx
+	andl	$56, %ecx		/* 8 z */
+	movabsq	$0x3030303030303030, %r11
+	addq	%r11, %rdi
+	shrq	%cl, %rdi
+	movq	%rdi, (%r9)
+	shrl	$3, %ecx
+	subq	%rcx, %r9
+	addq	$8, %r9			/* p += 8 - z */
+	testq	%r8, %r8
+	je	.Lnw_nl
+	cmpq	$1, %r8
+	je	.Lnw_c1
+	imulq	$109951163, %rsi, %rax
+	shrq	$40, %rax		/* hi = x / 10^4 (x < 10^8) */
+	imulq	$10000, %rax, %rdx
+	subq	%rdx, %rsi		/* lo = x - 10^4 hi */
+	shlq	$32, %rsi
+	orq	%rax, %rsi		/* v = hi | lo << 32: two 32-bit lanes < 10^4 */
+	imulq	$10486, %rsi, %rax
+	shrq	$20, %rax
+	movabsq	$0x0000007f0000007f, %rdx
+	andq	%rdx, %rax		/* h = v / 100 per lane */
+	shlq	$16, %rsi
+	imulq	$-6553599, %rax, %rax	/* h (1 - 100 * 2^16) */
+	addq	%rax, %rsi		/* four 16-bit lanes < 100 */
+	imulq	$103, %rsi, %rax
+	shrq	$10, %rax
+	movabsq	$0x000f000f000f000f, %rdx
+	andq	%rdx, %rax		/* t = lane / 10 */
+	shlq	$8, %rsi
+	imulq	$-2559, %rax, %rax	/* t (1 - 10 * 2^8) */
+	addq	%rax, %rsi		/* eight digit bytes, the most significant in the low byte */
+	addq	%r11, %rsi
+	movq	%rsi, (%r9)		/* r2 */
+	addq	$8, %r9
+.Lnw_c1:
+	movq	%r10, %rsi		/* r1 (forms as for r2) */
+	imulq	$109951163, %rsi, %rax
+	shrq	$40, %rax		/* hi = x / 10^4 (x < 10^8) */
+	imulq	$10000, %rax, %rdx
+	subq	%rdx, %rsi		/* lo = x - 10^4 hi */
+	shlq	$32, %rsi
+	orq	%rax, %rsi		/* v = hi | lo << 32: two 32-bit lanes < 10^4 */
+	imulq	$10486, %rsi, %rax
+	shrq	$20, %rax
+	movabsq	$0x0000007f0000007f, %rdx
+	andq	%rdx, %rax		/* h = v / 100 per lane */
+	shlq	$16, %rsi
+	imulq	$-6553599, %rax, %rax	/* h (1 - 100 * 2^16) */
+	addq	%rax, %rsi		/* four 16-bit lanes < 100 */
+	imulq	$103, %rsi, %rax
+	shrq	$10, %rax
+	movabsq	$0x000f000f000f000f, %rdx
+	andq	%rdx, %rax		/* t = lane / 10 */
+	shlq	$8, %rsi
+	imulq	$-2559, %rax, %rax	/* t (1 - 10 * 2^8) */
+	addq	%rax, %rsi		/* eight digit bytes, the most significant in the low byte */
+	addq	%r11, %rsi
+	movq	%rsi, (%r9)		/* r1 */
+	addq	$8, %r9
+.Lnw_nl:
+	movb	$10, (%r9)		/* '\n' */
+	leaq	-0x42015f(%r9), %rax	/* p + 1 - outbuf */
+	movq	%rax, 0x420140
+	ret
+.Lnw_old:
+	jmp	0x4013c0
+	.size t3_nvw, .-t3_nvw
+
+	.globl t3_pad16
+	.type t3_pad16,@function
+t3_pad16:
+	.nops (0x40 - ((0x4098c0 + (. - t3_refine)) & 0x3f)) & 0x3f, 11
+	.size t3_pad16, .-t3_pad16
+
+/* t3_ini (D15-IU): t3_refine's .Linit head and singleton scan (.Linit_s), out of line, four
+   ptn entries per pass. Entered by .Linit's `jmp` with rax = cell1, rbp = n, r13 = ptn,
+   r15d = level. While cell1 + 4 <= n and ptn[cell1 .. cell1+4) are all <= level, cell1 += 4;
+   then one at a time while cell1 < n. Leaves by `jmp .Linit_ns` with rax = the first cell1
+   with ptn[cell1] > level, or by `jmp .Linit_done` with rax >= n (rax = n exactly unless it
+   was > n on entry, as the old loop). Same rax and the same ptn reads (a prefix in order) as
+   .Linit/.Linit_s (the tests are made in index order and the first ptn[i] > level leaves).
+   Clobbers rcx (written by .Linit_ns before it is read; dead at
+   .Linit_done) and the flags. Indices < n < 2^31, signed compares as the old loop. */
+	.globl t3_ini
+	.type t3_ini,@function
+t3_ini:
+.Li_4:					/* loop head: cell1 */
+	leaq	4(%rax), %rcx
+	cmpq	%rbp, %rcx
+	jg	.Li_1			/* fewer than four entries left */
+	cmpl	%r15d, (%r13,%rax,4)
+	jg	.Li_ns0
+	cmpl	%r15d, 4(%r13,%rax,4)
+	jg	.Li_ns1
+	cmpl	%r15d, 8(%r13,%rax,4)
+	jg	.Li_ns2
+	cmpl	%r15d, 12(%r13,%rax,4)
+	jg	.Li_ns3
+	movq	%rcx, %rax		/* cell1 += 4; the bound is re-checked at .Li_4 */
+	jmp	.Li_4
+.Li_ns3:
+	incq	%rax
+.Li_ns2:
+	incq	%rax
+.Li_ns1:
+	incq	%rax
+.Li_ns0:
+	jmp	.Linit_ns
+.Li_1:					/* loop head: cell1 */
+	cmpq	%rbp, %rax
+	jge	.Li_done
+	cmpl	%r15d, (%r13,%rax,4)
+	jg	.Li_ns0
+	incq	%rax
+	jmp	.Li_1
+.Li_done:
+	jmp	.Linit_done
+	.size t3_ini, .-t3_ini
+
+	.globl t3_pad13
+	.type t3_pad13,@function
+t3_pad13:
+	.nops (0x40 - ((0x4098c0 + (. - t3_refine)) & 0x3f)) & 0x3f, 11
+	.size t3_pad13, .-t3_pad13
+
+/* t3_rb4 (DQ-B4): from t3_rb2 when bmax != bmin + 1 (r8 cell1, r9 cell2, r10 bmin < r11 bmax, rdi
+   bucket, count[cell1..cell2] in [bmin, bmax]). If bmax - bmin <= 3 and n <= 65535: every bucket
+   value (a count, or a position <= n) fits 16 bits. Tally: rsi = sum of 1 << 16 (count[i] - bmin);
+   bucket[bmin + k] = lane k (what the zero and tally loops leave). A copy of the group loop (bmin
+   kept in r11's high half; the head compares the low halves). Place: rsi = lanes bucket[bmin..bmax];
+   for each i: workperm[lane c] = lab[i], lane c += 1 (c = count[i] - bmin), in the C's order; then
+   bucket[bmin + k] = lane k. Then .Ln_placed with rsi = workperm. Else back to .Ln_zero.
+   Clobbers rax rcx rdx rdi r8 r10 r11 rsi (as t3_rb2). */
+	.globl t3_rb4
+	.type t3_rb4,@function
+t3_rb4:
+	movq	%r11, %rax
+	subq	%r10, %rax
+	cmpq	$3, %rax
+	jg	.Lb4_old
+	cmpq	$65535, S_N(%rsp)
+	jg	.Lb4_old
+	xorl	%esi, %esi
+	movq	%r8, %rdx
+.Lb4_tally:
+	movslq	(%r14,%rdx,4), %rcx
+	subq	%r10, %rcx
+	shlq	$4, %rcx		/* 16 (count[i] - bmin) */
+	movl	$1, %eax
+	shlq	%cl, %rax
+	addq	%rax, %rsi
+	incq	%rdx
+	cmpq	%r9, %rdx
+	jle	.Lb4_tally
+	movq	%r10, %rax
+.Lb4_bk:				/* bucket[bmin + k] = lane k of rsi, k = 0 .. bmax - bmin */
+	movl	%esi, %ecx
+	andl	$0xffff, %ecx
+	movl	%ecx, (%rdi,%rax,4)
+	shrq	$16, %rsi
+	incq	%rax
+	cmpq	%r11, %rax
+	jle	.Lb4_bk
+	movq	%r10, %rax
+	shlq	$32, %rax
+	orq	%rax, %r11		/* r11 = bmax | bmin << 32 */
+.Lb4_groups:
+	movq	$-1, S_MAXCELL(%rsp)	/* maxcell = -1 */
+.Lb4_grp:				/* loop head: i, c1 */
+	cmpl	%r11d, %r10d		/* i > bmax (low half of r11) */
+	jg	.Lb4_grouped
+	movl	(%rdi,%r10,4), %eax	/* bucket[i] */
+	testl	%eax, %eax
+	je	.Lb4_gnext
+	movl	%r8d, (%rdi,%r10,4)	/* c2 = c1 + bucket[i]; bucket[i] = c1 */
+	leaq	(%r10,%r8), %rcx
+	movq	S_LC(%rsp), %rdx
+	xorq	$MASHX, %rdx
+	addq	%rcx, %rdx
+	andl	$32767, %edx
+	movq	%rdx, S_LC(%rsp)	/* longcode = MASH(longcode, i + c1) */
+	cmpq	S_MAXCELL(%rsp), %rax
+	jle	.Lb4_g1
+	movq	%rax, S_MAXCELL(%rsp)	/* maxcell = c2 - c1 */
+	movq	%r8, S_MAXPOS(%rsp)	/* maxpos = c1 */
+.Lb4_g1:
+	cmpq	S_CELL1(%rsp), %r8
+	je	.Lb4_g2
+	movq	A_ACT(%rsp), %rsi
+	movq	%r8, %rdx
+	shrq	$6, %rdx
+	leaq	(%rsi,%rdx,8), %rsi
+	movq	%r8, %rcx
+	movabsq	$MIN, %rdx
+	shrq	%cl, %rdx
+	orq	%rdx, (%rsi)		/* ADDELEMENT(active, c1) */
+	cmpq	$1, %rax
+	jne	.Lb4_g3
+	movq	%r8, S_HINT(%rsp)	/* if (c2 - c1 == 1) hint = c1 */
+.Lb4_g3:
+	movq	S_PNC(%rsp), %rsi
+	incl	(%rsi)			/* ++*numcells */
+.Lb4_g2:
+	leaq	(%r8,%rax), %rdx	/* c2 */
+	cmpq	%r9, %rdx
+	jg	.Lb4_g4
+	movq	S_PTN(%rsp), %rsi
+	movl	S_LEV(%rsp), %ecx
+	movl	%ecx, -4(%rsi,%rdx,4)	/* if (c2 <= cell2) ptn[c2-1] = level */
+.Lb4_g4:
+	movq	%rdx, %r8		/* c1 = c2 */
+.Lb4_gnext:
+	incq	%r10
+	jmp	.Lb4_grp
+.Lb4_grouped:
+	movq	%r11, %r10
+	shrq	$32, %r10		/* bmin */
+	movl	%r11d, %r11d		/* bmax */
+	xorl	%esi, %esi
+	movq	%r11, %rax
+.Lb4_pk:				/* rsi = lanes bucket[bmin..bmax] */
+	shlq	$16, %rsi
+	movl	(%rdi,%rax,4), %ecx
+	orq	%rcx, %rsi
+	decq	%rax
+	cmpq	%r10, %rax
+	jge	.Lb4_pk
+	movq	S_CELL1(%rsp), %rdx	/* i */
+	movq	S_WP(%rsp), %r8
+.Lb4_place:
+	movslq	(%r14,%rdx,4), %rcx
+	subq	%r10, %rcx
+	shlq	$4, %rcx
+	movq	%rsi, %rax
+	shrq	%cl, %rax
+	andl	$0xffff, %eax		/* bucket[count[i]] */
+	movl	$1, %edi
+	shlq	%cl, %rdi
+	addq	%rdi, %rsi		/* bucket[count[i]]++ */
+	movl	(%r12,%rdx,4), %edi
+	movl	%edi, (%r8,%rax,4)	/* workperm[...] = lab[i] */
+	incq	%rdx
+	cmpq	%r9, %rdx
+	jle	.Lb4_place
+	movq	S_BUCKET(%rsp), %rdi
+	movq	%r10, %rax
+.Lb4_wb:				/* bucket[bmin + k] = lane k of rsi, k = 0 .. bmax - bmin */
+	movl	%esi, %ecx
+	andl	$0xffff, %ecx
+	movl	%ecx, (%rdi,%rax,4)
+	shrq	$16, %rsi
+	incq	%rax
+	cmpq	%r11, %rax
+	jle	.Lb4_wb
+	movq	%r8, %rsi		/* workperm */
+	jmp	.Ln_placed
+.Lb4_old:
+	movq	%r10, %rax
+	jmp	.Ln_zero
+	.size t3_rb4, .-t3_rb4
+
+
+	.globl t3_pad17
+	.type t3_pad17,@function
+t3_pad17:
+	.nops (0x40 - ((0x4098c0 + (. - t3_refine)) & 0x3f)) & 0x3f, 11
+	.size t3_pad17, .-t3_pad17
+
+/* t3_tcs (D15-TS): t3_targetcell's S loop, out of line, singletons four ptn entries per pass.
+   Entered by .Ltc_S's `jmp` with rax = i = 0, rbp = nnt = 0, r9 = n, r13 = ptn, ecx = level,
+   r14 = workperm. S: while (i < n) { if (ptn[i] > level) { workperm[nnt++] = i;
+   while (ptn[i] > level) ++i; } ++i; }. Here: while i + 4 <= n and ptn[i .. i+4) <= level,
+   i += 4; else one test at a time while i < n. At a cell start i: workperm[nnt++] = i, then
+   ++i while ptn[i] > level (the old .Ltc_Sscan without its first, repeated test: the same i at
+   its end, a ptn entry <= level, which the old loop also relies on), then ++i. Leaves by
+   `jmp .Ltc_S_done` with i >= n and the same nnt and workperm[0 .. nnt) as the old loop.
+   Clobbers rdx (dead: .Ltc_S_done .. .Ltc_R write it before reading). Indices < n < 2^31,
+   signed compares as the old loop. */
+	.globl t3_tcs
+	.type t3_tcs,@function
+t3_tcs:
+.Ls_4:					/* loop head: i */
+	leaq	4(%rax), %rdx
+	cmpq	%r9, %rdx
+	jg	.Ls_1			/* fewer than four entries left */
+	cmpl	%ecx, (%r13,%rax,4)
+	jg	.Ls_n0
+	cmpl	%ecx, 4(%r13,%rax,4)
+	jg	.Ls_n1
+	cmpl	%ecx, 8(%r13,%rax,4)
+	jg	.Ls_n2
+	cmpl	%ecx, 12(%r13,%rax,4)
+	jg	.Ls_n3
+	movq	%rdx, %rax		/* i += 4; the bound is re-checked at .Ls_4 */
+	jmp	.Ls_4
+.Ls_n3:
+	incq	%rax
+.Ls_n2:
+	incq	%rax
+.Ls_n1:
+	incq	%rax
+.Ls_n0:					/* ptn[i] > level: a cell starts at i */
+	movl	%eax, (%r14,%rbp,4)	/* workperm[nnt] = i */
+	incq	%rbp
+.Ls_scan:				/* loop head: while (ptn[i] > level) ++i */
+	incq	%rax
+	cmpl	%ecx, (%r13,%rax,4)
+	jg	.Ls_scan
+	incq	%rax			/* ++i */
+	jmp	.Ls_4
+.Ls_1:					/* loop head: i */
+	cmpq	%r9, %rax
+	jge	.Ls_done
+	cmpl	%ecx, (%r13,%rax,4)
+	jg	.Ls_n0
+	incq	%rax
+	jmp	.Ls_1
+.Ls_done:
+	jmp	.Ltc_S_done
+	.size t3_tcs, .-t3_tcs
 
 	/* filler up to the end of track 4's code segment; its own symbol makes it its own chunk
 	   in gen_dense.py, so that t3_refine's chunk holds only t3_refine */

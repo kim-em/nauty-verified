@@ -7,9 +7,9 @@ import Track4.Fn.T3NvWrite.Prog
 Directive indices of `nwProg` (`chunk064`, 36 directives): 0..4 the entry tests (`w_entry`),
 5..11 the leading zero count `zc x` (`w_cnt`), 12..15 the early `outlen` store (`w_len`), 16..29 the
 ASCII word `WB x` (`w_dig`), 30..33 the shift, the 8-byte store and `ret` (`w_st`), 34 `.Lw_old`,
-35 `jmp 0x4013c0` (`w_old`, target `addrOf 36 + -38064`). `w_body`: from the entry, `Done`
-(returned, `outlen` and `outbuf` updated) or `Old` (at the old `nv_write` with the entry state up
-to `r8` and the flags).
+35 `jmp 0x40b700` (`t3_nvw`; `w_old`, target `addrOf 36 + 3728`). `w_body`: from the entry, `Done`
+(returned, `outlen` and `outbuf` updated) or `Old` (at `t3_nvw` with the entry state up to `r8` and
+the flags), the latter only off the fast path: `¬(0 ≤ x ∧ x ≤ 9999 ∧ L ≤ 65528)` (from `w_entry`).
 -/
 
 namespace Track3.NvWrite
@@ -124,7 +124,7 @@ theorem w_entry (s : MachineData) (x : Int) (L : Nat) (hL : L ≤ 65536) (F : Me
     (hm : s.dmem =⋆ cell 8 outlenA L ⋆ F) (Q : MachineState → Prop)
     (Kf : Hid <| ∀ s', Fx s s' → s'.regs.r8.toBitVec = BitVec.ofNat 64 L → L ≤ 65528 → 0 ≤ x → x ≤ 9999 →
       Eventually (step1 (nwProgK k1 k2 k3).toExecutable) Q ⟨s', (nwProgK k1 k2 k3).toExecutable.addrOf 5⟩)
-    (Ko : Hid <| ∀ s', Fx s s' →
+    (Ko : Hid <| ∀ s', Fx s s' → ¬(0 ≤ x ∧ x ≤ 9999 ∧ L ≤ 65528) →
       Eventually (step1 (nwProgK k1 k2 k3).toExecutable) Q ⟨s', (nwProgK k1 k2 k3).toExecutable.addrOf 34⟩) :
     Eventually (step1 (nwProgK k1 k2 k3).toExecutable) Q ⟨s, (nwProgK k1 k2 k3).toExecutable.addrOf 0⟩ := by
   sym =>
@@ -145,13 +145,13 @@ theorem w_entry (s : MachineData) (x : Int) (L : Nat) (hL : L ≤ 65536) (F : Me
     · nws [show decide (65528 < L) = false by simp; omega]
       exact Kf.out _ ⟨rfl, rfl, rfl, rfl, rfl, ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩⟩ rfl hle hxr.1 hxr.2
     · nws [show decide (65528 < L) = true by simp; omega]
-      exact Ko.out _ ⟨rfl, rfl, rfl, rfl, rfl, ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩⟩
+      exact Ko.out _ ⟨rfl, rfl, rfl, rfl, rfl, ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩⟩ (fun h => hle h.2.2)
   · nws [show decide (9999 < (BitVec.ofInt 64 x).toNat) = true by simp; omega]
-    exact Ko.out _ ⟨rfl, rfl, rfl, rfl, rfl, ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩⟩
+    exact Ko.out _ ⟨rfl, rfl, rfl, rfl, rfl, ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩⟩ (fun h => hxr ⟨h.1, h.2.1⟩)
 
 set_option maxHeartbeats 4000000 in
 theorem w_old (s : MachineData) (Q : MachineState → Prop)
-    (K : Q ⟨s, (nwProgK k1 k2 k3).toExecutable.addrOf 36 + -38064⟩) :
+    (K : Q ⟨s, (nwProgK k1 k2 k3).toExecutable.addrOf 36 + 3728⟩) :
     Eventually (step1 (nwProgK k1 k2 k3).toExecutable) Q ⟨s, (nwProgK k1 k2 k3).toExecutable.addrOf 34⟩ := by
   sym =>
   kstep 0
@@ -388,10 +388,11 @@ theorem w_body (s : MachineData) (x : Int) (L : Nat) (buf : List UInt8) (ra : In
     (hm : s.dmem =⋆ cell 8 outlenA L ⋆ (Eq (buf.At outbufA) ⋆ (RetCell ra s.regs.rsp.toBitVec ⋆ G)))
     (hk1 : k1 = -6553599) (hk2 : k2 = 983055) (hk3 : k3 = -2559) :
     Eventually (step1 (nwProgK k1 k2 k3).toExecutable)
-      (fun st => Done s x L buf ra G st ∨ Old s ((nwProgK k1 k2 k3).toExecutable.addrOf 36 + -38064) st)
+      (fun st => Done s x L buf ra G st ∨
+        (¬(0 ≤ x ∧ x ≤ 9999 ∧ L ≤ 65528) ∧ Old s ((nwProgK k1 k2 k3).toExecutable.addrOf 36 + 3728) st))
       ⟨s, (nwProgK k1 k2 k3).toExecutable.addrOf 0⟩ := by
   refine w_entry s x L hL _ hrdi hx1 hx2 hm _ ⟨fun s1 hf1 hr8 hle hx0 hx9 => ?_⟩
-    ⟨fun s1 hf1 => w_old _ _ (Or.inr ⟨rfl, hf1⟩)⟩
+    ⟨fun s1 hf1 hno => w_old _ _ (Or.inr ⟨hno, rfl, hf1⟩)⟩
   have hx' : x.natAbs ≤ 9999 := by omega
   have hrdi1 : s1.regs.rdi.toBitVec = BitVec.ofNat 64 x.natAbs := by
     rw [hf1.rdi, hrdi, Track4.Fn.ofInt_natAbs_pos x hx0]

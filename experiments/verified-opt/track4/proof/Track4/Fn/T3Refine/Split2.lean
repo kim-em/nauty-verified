@@ -33,7 +33,7 @@ theorem sp_del_b (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Mach
       At t P { s with active := delElt s.active split1 } fr st.data ∧ MapT P st.data ∧
       st.data.regs.rdx.toBitVec = BitVec.ofNat 64 split1 ∧
       st.data.regs.rsi.toBitVec = BitVec.ofNat 64 split1)
-      ⟨d, (Kraken.Layout.apply t3Prog inferInstance).addrOf 102⟩ := by
+      ⟨d, (Kraken.Layout.apply t3Prog inferInstance).addrOf 101⟩ := by
   have hw : split1 / 64 < P.M := by have := hP.nM; omega
   obtain ⟨F1, hF1⟩ := active_load ha.mem hw
   sym =>
@@ -158,7 +158,7 @@ theorem sp_load (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Machi
     Eventually (step1 t3Prog.toExecutable) (fun st => st.pc = tA kSplit2Done ∧
         st.data.regs = { d.regs with rsi := ⟨BitVec.ofNat 64 split2⟩ } ∧
         st.data.dmem = d.dmem ∧ st.data.rom = d.rom ∧ st.data.df = d.df)
-      ⟨d, tA 116⟩ := by
+      ⟨d, tA 115⟩ := by
   have hn := hP.nlt
   have hE : (split1 : Int) < s.count (split1 + 1) ∧ s.count (split1 + 1) < P.n ∧
       split2 = (s.count (split1 + 1)).toNat := by
@@ -201,10 +201,10 @@ theorem sp_bot_step (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : M
     Eventually (step1 t3Prog.toExecutable) (fun st =>
       (s.ptn j ≤ P.level ∧ st.pc = tA kSplit2Done ∧ st.data.regs = d.regs ∧ st.data.dmem = d.dmem ∧
         st.data.rom = d.rom ∧ st.data.df = d.df) ∨
-      (P.level < s.ptn j ∧ st.pc = tA 113 ∧
+      (P.level < s.ptn j ∧ st.pc = tA 112 ∧
         st.data.regs = { d.regs with rsi := ⟨BitVec.ofNat 64 (j + 1)⟩ } ∧ st.data.dmem = d.dmem ∧
         st.data.rom = d.rom ∧ st.data.df = d.df))
-      ⟨d, tA 113⟩ := by
+      ⟨d, tA 112⟩ := by
   have hn := hP.nlt
   have hlev := hP.levlt
   obtain ⟨F, hF⟩ := ptn_load ha.mem hj
@@ -253,7 +253,7 @@ theorem sp_scan_bot (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (hP : 
       Eventually (step1 t3Prog.toExecutable) (fun st => st.pc = tA kSplit2Done ∧
         st.data.regs = { d.regs with rsi := ⟨BitVec.ofNat 64 (cellEnd s.ptn P.level k j)⟩ } ∧
         st.data.dmem = d.dmem ∧ st.data.rom = d.rom ∧ st.data.df = d.df)
-      ⟨d, tA 113⟩ := by
+      ⟨d, tA 112⟩ := by
   intro k
   induction k with
   | zero => intro j d hk hj; omega
@@ -267,7 +267,7 @@ theorem sp_scan_bot (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (hP : 
       rw [hr, cellEnd, if_neg (by omega)]
       have e : d.regs.rsi = ⟨BitVec.ofNat 64 j⟩ := by rw [← hsi]
       rw [← e]
-    · obtain rfl : pc1 = tA 113 := hpc
+    · obtain rfl : pc1 = tA 112 := hpc
       simp only at hr hme hro hdf
       have hj1 : j + 1 < P.n := by
         rcases Nat.lt_or_ge (j + 1) P.n with h | h

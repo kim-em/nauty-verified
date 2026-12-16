@@ -84,9 +84,9 @@ theorem ntw_start (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (split1 
     (hrdx : d.regs.rdx.toBitVec = BitVec.ofNat 64 split1)
     (hrsi : d.regs.rsi.toBitVec = BitVec.ofNat 64 split2) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 233 ∧ NtWI t P s fr split1 split2 st.data ∧
+      (fun st => st.pc = tA 232 ∧ NtWI t P s fr split1 split2 st.data ∧
         st.data.regs.rax.toBitVec = BitVec.ofNat 64 P.M)
-      ⟨d, tA 230⟩ := by
+      ⟨d, tA 229⟩ := by
   have h1 := fr_load ha.mem .ws
   have h2 := fr_load ha.mem .m
   sym =>
@@ -117,9 +117,9 @@ set_option maxHeartbeats 1000000 in
 theorem ntw_cleared (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (split1 split2 : Nat)
     (d : MachineData) (h : NtWI t P s fr split1 split2 d) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 241 ∧ NtWI t P s fr split1 split2 st.data ∧
+      (fun st => st.pc = tA 240 ∧ NtWI t P s fr split1 split2 st.data ∧
         st.data.regs.r8.toBitVec = BitVec.ofNat 64 split1)
-      ⟨d, tA 239⟩ := by
+      ⟨d, tA 238⟩ := by
   sym =>
   kstep 1
   tactic =>
@@ -130,9 +130,9 @@ set_option maxHeartbeats 1000000 in
 theorem ntw_added (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (split1 split2 : Nat)
     (d : MachineData) (h : NtWI t P s fr split1 split2 d) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 255 ∧ NtWI t P s fr split1 split2 st.data ∧
+      (fun st => st.pc = tA 254 ∧ NtWI t P s fr split1 split2 st.data ∧
         st.data.regs.r8.toBitVec = BitVec.ofNat 64 0)
-      ⟨d, tA 253⟩ := by
+      ⟨d, tA 252⟩ := by
   sym =>
   kstep 1
   tactic =>
@@ -145,9 +145,9 @@ theorem ntw_wlo_done (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (spli
     (d : MachineData) (h : NtWI t P s fr split1 split2 d) (r8 : BitVec 64)
     (hr8 : d.regs.r8.toBitVec = r8) :
     Eventually (step1 t3Prog.toExecutable)
-      (fun st => st.pc = tA 262 ∧ NtWI t P s fr split1 split2 st.data ∧
+      (fun st => st.pc = tA 261 ∧ NtWI t P s fr split1 split2 st.data ∧
         st.data.regs.r8.toBitVec = r8 ∧ st.data.regs.r9.toBitVec = BitVec.ofNat 64 P.M)
-      ⟨d, tA 260⟩ := by
+      ⟨d, tA 259⟩ := by
   have h2 := fr_load h.ha.mem .m
   sym =>
   kstep 1
@@ -173,13 +173,13 @@ mode at `.Ln_cell`, or the one-word window's `jmp .Lrs_w` (`seg_ntWD` goes on in
 def NtWMid [WellFormedLayout t3Prog] (t : MachineData) (P : TP) (s : St) (split1 split2 : Nat)
     (st : MachineState) : Prop :=
   SpOk P (ntSp P s split1 split2) ∧ ∃ fr,
-    (split2 = split1 + 1 ∧ st.pc = tA 297 + 3777 ∧
+    (split2 = split1 + 1 ∧ st.pc = tA 296 + 3777 ∧
       PairJ t P (ntS P s split1 split2) fr (ntSp P s split1 split2).v1 (ntSp P s split1 split2).v2 st.data) ∨
-    (split2 ≠ split1 + 1 ∧ (ntSp P s split1 split2).wn ≠ 1 ∧ st.pc = tA 312 ∧
+    (split2 ≠ split1 + 1 ∧ (ntSp P s split1 split2).wn ≠ 1 ∧ st.pc = tA 311 ∧
       NtWB t P (ntS P s split1 split2) fr st.data ∧
       ModeRegs P (ntSp P s split1 split2) (ntS P s split1 split2).ws fr st.data ∧
       st.data.regs.r8.toBitVec = 0#64 ∧ st.data.regs.r11.toBitVec = 0#64) ∨
-    (split2 ≠ split1 + 1 ∧ (ntSp P s split1 split2).wn = 1 ∧ st.pc = tA 309 + 3761 ∧
+    (split2 ≠ split1 + 1 ∧ (ntSp P s split1 split2).wn = 1 ∧ st.pc = tA 308 + 3761 ∧
       WinJ t P (ntS P s split1 split2) fr (ntSp P s split1 split2).wlo st.data)
 
 /-- **`.Lnt` to the mode setup's end** (`SegNtW`'s hypotheses; `NtWMid`). -/
