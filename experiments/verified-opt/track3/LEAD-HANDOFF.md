@@ -5,6 +5,44 @@ check running at handoff). Worktree `/local/home/kmorrsn/nauty-verified.worktree
 branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF.md` and
 `lead/iter2-design.md` first. The coordinator owns `VERIFIED-OPTIMIZATION-PLAN.md`.
 
+## 000000000000000c. State (seventeenth lead, a9654c7c221e1b200), handoff 2026-12-16
+
+- **Dense it16 MERGED:** opt/track3 02760bc6 = merge --no-ff of t3/i16 b67b09a7 over a3eb5efb. Dense ELF fdc25843 (MT2 = M2 + WE2 + PW2 + TP), sparse 49933eab (unchanged).
+  - i16 = P16a/P16a2 t3/p16a 78af5252 (with merges of t3/p16b 221579b6 and t3/p16c 52811af4), then merge 12c0e85c of t3/sfix b918a176, then 1dcb4371 (receipt, TRUST row 16, layout-iter16.txt), then b67b09a7 (docs-only process-gap note in TRUST.md).
+  - ct d16 (l16/ct.sh 1dcb4371; `logs/check_trust_d16.log`): l.150625 3982 jobs; l.150626-34 8 theorems with the standard 3 axioms, dense_load [propext, Quot.sound]; l.150635 46846 constants; l.150636-8 fdc25843 x3; l.150640 EXIT 0.
+  - ct s16 (`--sparse`; `logs/check_trust_s16.log`): l.264042 5180 jobs; l.264043-60 18 theorems standard, sparse_load [propext, Quot.sound]; l.264061 80534 constants; l.264062-4 49933eab x3; l.264066 EXIT 0.
+  - Re-gate vs d34f7a0f (`l17/rg16`, at 5a80acd8 with identical t3.s; 6 rounds; pads t3_pad18-21): cyc +0 1.0500/1.0580, +16 1.0487/1.0567, +48 1.0527/1.0601; loads 39-50. ELF identity with D16's gated binaries: `l17/elf-identity.txt`.
+  - E6 (`l17/e6/E6-LOG.txt`): 4 positive and 4 jcc-flip negative controls (chunks 090/092/094/096); the tampered ELF fails check_trust at the sha step.
+  - Full record: `l17/MERGE-it16.txt`.
+- **Sparse proof gap (found by DC2):** at f06305cc `Track4.Track3.Sparse` did not build. `Sp/Fn/T3NtCount4/Whole.lean` opens both Dense and Sparse, and it15 added `Dense.chunk086_*`. sfix b918a176 qualified the 7 uses and is folded into it16. TRUST.md now records the gap.
+  - **Rule (main):** every merge to opt/track3 needs a passing ct for BOTH flavours, unless the dense/sparse split proves the other flavour's closure is untouched.
+- **DC2 → DC3 a2b65978aad704224 (decoupling, design C):** t3/dc2, worktree wt-dc2, Lean project l16/dc2-lean (reseeded without .lake/build). Notes `l12/dc3/STATE.txt`, DC2's `l12/dc2/HANDOFF.txt`.
+  - a551799e: extraction of 25 Track4/Shared modules (266 declarations, 25 cut modules, 44 import-only edits; main accepted 44 instead of DC1's 73, which came from name matching).
+  - 43e35fb7: trusted diff A, as approved by main with its wording. gen_dense.py's HDR no longer carries the sha; 28 generated files differ in the header line only; TRUST change-log entry.
+  - E2 passes: the sparse closure has 907 modules and no image module.
+  - First full sparse build: 3 open/export/import gaps, fixed but uncommitted at handoff. DC3 reruns Track4.Track3.Sparse in slot 2, then Track4.Final.Dense in slot 1, which is reserved for it.
+  - **DC3 must merge opt/track3 02760bc6 into t3/dc2** (told). Expect conflicts in Whole.lean (sfix) and the new Fn files. Then E2 and the header regeneration (29 files) on the merged tree, and the full builds and E1 after-dumps on the merged tree.
+  - Then E3 and E4 (main-approved E3: in-place blank line plus `lake build --no-build`, porcelain and Code05 sha recorded before and after, dense control "would need to build") and REPORT.txt.
+  - Then the lead runs one ct per flavour on DC2's clean commit (E5).
+  - Delete wt-dc2-base and l16/dc2-base-lean after E1's after-diff.
+- **Heavy jobs:**
+  - `l16/heavy.txt` is the single MACHINE-WIDE ledger. All tracks write there, and the cap is 2 including track 2.
+  - Before each heavy start, read the ledger AND check `ps -eo pid,rss,args` for other heavy lake/lean jobs.
+  - At handoff, slot 2 = DC3 Track4.Track3.Sparse; slot 1 = reserved for DC3 Track4.Final.Dense.
+- **Lake cache (user decision 13 pending):**
+  - No agent writes into any .lake/build, including cp+mv of hardlinks. Seed copies without .lake/build.
+  - New clean checks under env -u are allowed only with main's OK. DC3's evidence builds and DC2's cts (E5) need main's confirmation once decision 13 lands.
+- **Step D** (approved, not started): check_trust.lean dumps the ELF bytes from the kernel term and compares their sha; elf_from_lean.py stays as a cross-check. It is a separate trusted diff to main, after DC2.
+- **Archival (not done; main asked to list):** after DC2's re-merge no longer needs them, tag archive/t3-{p16a,p16b,p16c,i16,sfix,d16} and delete those branches. Remove these worktrees and dirs:
+  - wt-p16a, wt-p16b (remove its untracked decoder-check/.lake symlink first), wt-p16c, wt-i16, wt-sfix, wt-d16;
+  - ct worktrees l11/rb/wt-1dcb4371 and l11/rb/wt-1dcb437167f55fbed15f9fd5ce8e38e3c11b837f, and l17/rb/wt-5a80acd8 (git worktree remove);
+  - l16/p16{a,b,c}-lean.
+  - Keep l11/rb/b-1dcb4371* and l17/rb/b0-5a80acd8 (the gated and ct ELFs) until the frame is recorded.
+- **Write-up notes:**
+  - TRUST row 16 lists every routine spec and internal hypothesis change.
+  - wn = 2 takes the old mode-0 .Lnt_go path; only wn >= 3 with a zero interior runs the mode-3 walk.
+  - No proof-found code bugs in it16.
+
 ## 000000000000000b. State (sixteenth lead, ad0ebb90e5983db67), handoff 2026-12-16
 
 - **Dense it15 MERGED:** opt/track3 f06305cc = merge --no-ff of t3/i15 46ef0a91 (parents 20702131, 46ef0a91; same tree as i15). Dense ELF d34f7a0f, sparse 49933eab.
