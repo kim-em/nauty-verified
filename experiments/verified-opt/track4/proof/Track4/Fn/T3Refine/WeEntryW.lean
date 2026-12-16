@@ -8,7 +8,8 @@ import Track4.Fn.T3Refine.NtWEnd
 From `WeJ` (window mode, `S_MODE = 0`, `r9 = wn`) at `t3_we` (`wA 0`): `wn = 1` to `.Lrs_w`
 (`wA 15 + -4487`, `WeJ` unchanged); `wn = 2` or a nonzero interior word to `.Lnt_go`
 (`wA 17 + -8253`, `WeJ` with `rax`/`rcx` clobbered); otherwise (`wn ≥ 3`, `WeZero`) `S_MODE := 3`
-and the walk `seg_weC` from cell 0 with fuel `n + 1`, to `NcDone`.
+and the walk `seg_weC` from cell 0 with fuel `n + 1`, to `NcDone`. Also `t3_pw`'s entry
+`pw_entryW` (`pA 0`, mode 1, to `NcDone`).
 -/
 
 namespace Track3.Refine.Nc
@@ -86,5 +87,20 @@ theorem we_entry (P : TP) (sp : Spl) (s : St) (fr : SF → Int) (d : MachineData
   · subst hpc
     exact lift92 (eventually_weaken _ _ _ _ (fun st ⟨hpc2, hd2⟩ => Or.inr (Or.inl ⟨hpc2, hd2 ▸ hJ2⟩))
       (we_go d2))
+
+/-- **`t3_pw` from `.Lrs_p`** (`pA 0`, mode 1): `r8 = r11 = 0`, then the walk `seg_pw` from cell 0
+with fuel `n + 1`, to `NcDone`. -/
+theorem pw_entryW (P : TP) (sp : Spl) (s : St) (fr : SF → Int) (d : MachineData) (s' : St)
+    (hF : Fx P) (ha : At t P s fr d) (hl : Loc s fr) (hN : MapN P sp s.ws fr d) (hm : fr .mode = 1)
+    (hsp : SpOk P sp) (hI : NcInv P s)
+    (h : ntCellsE P.par sp (P.n + 1) 0 0 s = some s') (hfin : s'.numcells < 2 * P.n) :
+    Eventually (step1 denseProg.toExecutable) (NcDone t P s') ⟨d, pA 0⟩ := by
+  refine eventually_trans _ _ _ _ (lift94 (pw_entry0 d)) ?_
+  rintro ⟨d1, pc1⟩ ⟨hpc, h8, h11, hk, hm1, hro, hdf⟩
+  simp only at hpc h8 h11 hk hm1 hro hdf
+  subst hpc
+  exact seg_pw (P.n + 1) t P sp s fr d1 0 0 s' hF ⟨hk.v .rsp (by simp) ha.rsp, hdf.trans ha.df,
+    hro.trans ha.rom, by rw [hm1]; exact ha.mem, ha.fix⟩ hl (RegK.mapN hk (by simp) hN) hm hsp hI
+    hF.n0 (by decide) h8 h11 h hfin
 
 end Track3.Refine.Nc
