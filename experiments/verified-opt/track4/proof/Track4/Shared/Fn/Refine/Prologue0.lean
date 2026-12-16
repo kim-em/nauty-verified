@@ -31,6 +31,9 @@ theorem pr_toNat_ofInt {c : Int} (h0 : 0 ≤ c) (h1 : c < 2 ^ 62) :
     (BitVec.ofInt 64 c).toNat = c.toNat := by
   rw [BitVec.toNat_ofInt]; omega
 
+theorem pr_ofInt_i64 (x : Int64) : BitVec.ofInt 64 x.toInt = x.toBitVec := by
+  rw [Int64.toInt, BitVec.ofInt_toInt]
+
 /-- The `jbe` condition after `cmp %y, %x` (carry or zero): `x ≤ y`, unsigned. -/
 theorem pr_jbe (x y : BitVec 64) :
     ((x - y).unsigned != x.unsigned - y.unsigned || x - y == BitVec.zero 64) =

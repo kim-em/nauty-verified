@@ -29,10 +29,6 @@ open NautyVerified.Spec (SetRep)
 open Hex.GraphIso.Nauty (VSet RefineSt)
 open Track4.Dense Track4.NautyState
 
-/-- HexGraphIso's state at `refine`'s entry (Clight `initSt`). -/
-def initSt {n : Nat} (lab ptn : Array Nat) (active : VSet n) (numcells : Nat) : RefineSt n :=
-  { lab, ptn, active, numcells, hint := 0, maxpos := 0, longcode := numcells }
-
 /-- What `refine` reads and writes, holding the state `st` (`lab`, `ptn`, `*numcells`,
 `active`), with the graph and naugraph.c's statics. `count` (`n` ints) is scratch. -/
 def RefineMem {n : Nat} (ctx : Hex.GraphIso.Nauty.Ctx n) (g : BitVec 64) (gw : Nat → BitVec 64) (M : Nat)

@@ -29,6 +29,10 @@ open Track4.NautyState
 def SetAt {n : Nat} (p : BitVec 64) (M : Nat) (s : VSet n) : Mem 64 → Prop := fun m =>
   ∃ ws : Nat → BitVec 64, SetRep ws M s ∧ CellsAt 8 p (words ws) M m
 
+/-- HexGraphIso's state at `refine`'s entry (Clight `initSt`). -/
+def initSt {n : Nat} (lab ptn : Array Nat) (active : VSet n) (numcells : Nat) : RefineSt n :=
+  { lab, ptn, active, numcells, hint := 0, maxpos := 0, longcode := numcells }
+
 /-- The stack arguments `active`, `code`, `m`, `n` above the return address `r`. -/
 def StackArgs (r : BitVec 64) (pact pcode : BitVec 64) (M n : Nat) : Mem 64 → Prop :=
   cell 8 (r + 8) (ptr pact) ⋆ cell 8 (r + 16) (ptr pcode) ⋆ StackInt (r + 24) M ⋆

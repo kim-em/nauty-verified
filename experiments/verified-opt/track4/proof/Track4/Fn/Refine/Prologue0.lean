@@ -164,9 +164,6 @@ theorem pr_ar_sb0 {P : RP} {fr : RF → Int} (h : pr_Ar P fr) (v : Int) :
 
 /-! ## Values -/
 
-theorem pr_ofInt_i64 (x : Int64) : BitVec.ofInt 64 x.toInt = x.toBitVec := by
-  rw [Int64.toInt, BitVec.ofInt_toInt]
-
 theorem pr_ofNat32 (x : UInt64) : BitVec.ofNat 32 x.toNat = x.toBitVec.setWidth 32 := by
   rw [← UInt64.toNat_toBitVec, BitVec.ofNat_toNat]
 
