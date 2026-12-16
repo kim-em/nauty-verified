@@ -1,0 +1,85 @@
+Sparse it9 (ELF 49933eab) new operand forms vs the previous sparse ELF 781872eb: coverage (FC, fourteenth track-3 lead)
+(forms.py name sets compared; supersedes forms/sde9/COVERAGE9.txt, which compared against ICA and listed only 2 of the 9)
+
+Trusted Kraken = pin 7e805ea8 + track4's patches (opt-track3/.lake/kraken, HEAD 711d3a8, clean). Semantics.lean pin->trusted
+diff (fc/pin-vs-trusted.diff) is insertions only (sseBinOp64, rom field, interpLow, cbw/cwd, bts, syscall, the SSE-integer
+and scalar-double clauses) plus the patch-0002 rom fallback in MachineData.load/loadAvx (taken only on a dmem miss). So
+.cmp, .and/.or/.xor, .movsx, .cmovcc, .movdqu, AddrExpr.interp, RegOrMem.interp, AvxRegOrMem.interp, setAvxLegacy(Reg),
+storeAvx are byte-identical pin vs trusted. .pcmpeqd, .por, .movOut (legacy movq xmm->r64) exist ONLY in the trusted tree
+(patch 479317a), not in the pin.
+
+SDE tree. Kraken 3ed6ee76 (/local/home/kmorrsn/kraken, used for forms/sde and forms/sde9) has NO pcmpeqd, por or legacy
+movq/movIn/movOut at all, and its packedBinOp takes a Width (.W32) where the trusted tree takes a Nat (32); it also has a bsf
+clause the trusted tree lacks (fc/k3ed-vs-trusted.diff). It cannot test those forms. So every run below
+uses Kraken BUILT AT THE TRUSTED TREE: git archive of 711d3a8 to l12/fc/kt (sources diff-identical), lake build krakenrunner_x64
+att2intel (nightly-2026-09-21; run from kt/ so the interpreter finds the right toolchain), the same asm_tests.py (identical in
+both trees), SDE 10.13.1 external (2026-07-28). This is the trusted semantics, so no clause-identity gap remains for any form.
+The 2 sde9 tests and 3 sde (it13) tests, rerun at the trusted tree: 5/5 PASS (fc/prev-raw.log). Pinned test_sse_int_ops.S and
+test_sse_moves.S rerun: PASS.
+
+Test encodings: the new .S files were assembled and objdumped. Except for cmpq, the encodings are byte-identical to the ELF:
+4e 63 04 86, 66 0f 76 c8/d0, 66 0f eb ca, 66 49 0f 7e cb, 4c 09 da, f3 0f 6f 0c 87 / 54 87 10. (asm_tests.py goes through
+Kraken's AT&T parser; the ELF goes through track4 Decode.lean into the same Instr AST.)
+
+1. cmovel r32x,r32 (0x40f152 41 0f 44 d3 cmove %r11d,%edx, t3s_distvals)
+   precedent: dense fa61e9f9/6639844e/46259eae 0x4078f7 cmove %r15d,%edx (proved). pinned: none 32-bit; test_condcodes.S:29-91
+   cmov?q r64x,r64. clause .cmovcc (pin 469 / trusted 506), setReg zero-extends. SDE: t3s_cmove_r32x.S (from sde9) PASS.
+2. cmpq mem[abs],r64x (0x40edc3 4c 3b 04 25 10 44 43 00 cmp 0x434410,%r8, t3s_isautom; 0x434410 = .bss vmark1_sz, so a dmem
+   load, not rom)
+   precedent: dense fa61e9f9/6639844e/46259eae 0x4098d8 cmp 0x4303c0,%r10 (same form, proved). pinned: no cmp with a memory
+   operand; absolute (no base/index) addressing only via test_symbol_operands.S:12 leaq anchor,%rbx (same AddrExpr.interp,
+   base .none -> 0, idx .none -> 0). cmp flags: test_condcodes.S:73-87, test_condition_codes.S:6-21. clause .cmp (pin 549 /
+   trusted 586) + RegOrMem.interp .mem + AddrExpr.interp.
+   SDE: NO exact-form test possible: the harness's only data memory is Kraken's stack at 0x7ffecafee200, which no
+   sign-extended disp32 reaches. Nearest: t3s_cmpq_disp_r8.S, cmpq sym(%rsi),%r8 (symbol as the disp32) and cmpq 8(%rsp),%r8:
+   equal, unsigned-below, signed-overflow, flags captured with setcc. PASS.
+3. movdqu mem[r64/r64/4],xmm load (0x40efb0 f3 0f 6f 0c 87 movdqu (%rdi,%rax,4),%xmm1, t3s_cheapautom2)
+   precedent: none in an accepted ELF. pinned: movdqu (%rsp),xmmN only (test_sse_moves.S:8, test_sse_int_ops.S:7); scaled
+   index only through lea (test_memory.S). clause .movdqu (pin 857 / trusted 915): AvxRegOrMem.interp .mem -> loadAvx with
+   checkAlign false; setAvxLegacy keeps bits 128+. SDE: t3s_movdqu_load_idx.S (odd base, index 1/3/-5, 0x10 disp, ymm1 upper
+   preset) and t3s_cheapautom2_block.S: PASS.
+4. movdqu xmm,mem[r64/r64/4] store (0x40f0cc movdqu %xmm0,(%rbx,%rax,4)). precedent none; pinned none (stores only via
+   vmovdqu/movq). clause .movdqu -> setAvxLegacy .mem -> storeAvx. SDE: t3s_movdqu_store_idx.S (from sde9, unaligned,
+   overlapping) PASS.
+5. movq xmm,r64x (0x40efdb 66 49 0f 7e cb movq %xmm1,%r11)
+   precedent none. pinned: test_sse_moves.S:124 movq %xmm0,%rsi (r64 non-extended, upper qword set). clause .movOut n dst src
+   = s.set dst (zmm.take 64) (trusted 1001; not in the pin). SDE: t3s_movq_xmm_r64x.S (upper qword differs, r11 preset -1, after
+   psrldq $8, zero xmm into r12) and block test: PASS.
+6. movslq mem[r64/r64x/4],r64x (0x40ee7c 4e 63 04 86 movslq (%rsi,%r8,4),%r8: destination = index register)
+   precedent: dense 6639844e/46259eae 0x40b441 movslq 0x4(%rdi,%r8,4),%r11 (same form class, proved; it13 SDE t3_movslq_idx.S).
+   pinned: test_movsxd.S:3-6 register sources only. clause .movsx (pin 440 / trusted 471), src read before dst write.
+   SDE: t3s_movslq_idx_r8.S (INT32_MIN, 0x7fffffff, 3, -1; index 0,1,2,-1; dst=index) PASS.
+7. orq r64x,r64 (0x40efe0 4c 09 da or %r11,%rdx)
+   precedent: dense fa61e9f9/6639844e/46259eae 0x40aa07 or %r8,%rsi (same form, proved). pinned: test_logic.S:22 orq $imm,%rcx,
+   test_32bit_ops.S:44, test_comisd.S:21 orb %al,%r8b (reg-reg). clause shared .and/.or/.xor (pin 631 / trusted 668),
+   cf=of=false, af undefined. SDE: t3s_orq_r11.S (ZF/PF on 0, SF and odd PF, CF/OF preset then cleared, all-ones) PASS.
+8. pcmpeqd xmm,xmm (0x40efc5 66 0f 76 c8 pcmpeqd %xmm0,%xmm1; 0x40efc9 %xmm0,%xmm2)
+   precedent none. pinned (track4 patch 0005): test_sse_int_ops.S:106 pcmpeqd %xmm0,%xmm8, :158 %xmm0,%xmm13 (same form class).
+   clause .pcmpeqd (trusted 962; not in the pin): packedBinOp 32 (x==y ? -1 : 0), aligned check only on memory sources.
+   SDE: t3s_pcmpeqd_xmm.S (mixed lanes incl. 0xffffffff/0x80000000, all-equal -> all-ones, none -> 0, ymm1 upper preset)
+   and the block test: PASS.
+9. por xmm,xmm (0x40efcd 66 0f eb ca por %xmm2,%xmm1)
+   precedent: dense fa61e9f9/6639844e/46259eae 0x409538 por %xmm0,%xmm3 (proved). pinned: test_sse_int_ops.S:28 por %xmm0,%xmm2.
+   clause .por (trusted 941; not in the pin). SDE: t3s_por_xmm.S and the block test: PASS.
+Block test t3s_cheapautom2_block.S runs the exact ELF sequence 0x40efb0..0x40efe0 (2 movdqu, 2 pminsd, 2 pcmpeqd, por, 2 movq,
+psrldq, or) for a hit in the upper qword and for no hit.
+
+Result: 10/10 PASS native and SDE (l12/fc/sde/run.log, sha256 5105ed6afcaabd249b833ff67221f5f22c87b7326e18898f52f0f349859c64da).
+No failures. No form whose clause differs between the trusted tree and the tree tested (the trusted tree itself).
+Residual gap: cmpq mem[abs] has no exact-form hardware test (harness limitation); covered by precedent (dense 0x4098d8)
+and the nearest test.
+At integration: copy l12/fc/sde/{t3s_cheapautom2_block,t3s_cmove_r32x,t3s_cmpq_disp_r8,t3s_movdqu_load_idx,
+t3s_movdqu_store_idx,t3s_movq_xmm_r64x,t3s_movslq_idx_r8,t3s_orq_r11,t3s_pcmpeqd_xmm,t3s_por_xmm}.S and run.log, plus this
+file, to experiments/verified-opt/track3/sde-s9/. They replace the sde9 copies, which are identical for the 2 shared tests.
+
+TRUST row 9 text:
+Sparse it9 (ELF 49933eab) adds 9 operand forms to 781872eb. Four are already proved in the accepted dense ELFs, which is
+precedent, not tests: cmovel r32x,r32, cmpq mem[abs],r64x, orq r64x,r64 and por xmm,xmm in fa61e9f9, and movslq
+mem[r64/r64x/4],r64x in 6639844e. The other four appear in no accepted ELF: movdqu load and store with a scaled index, movq
+xmm,r64x and pcmpeqd xmm,xmm. pcmpeqd, por and legacy movq are semantics from track 4's Kraken patches (patch 0005 tests
+test_sse_int_ops.S:106/158 and :28, test_sse_moves.S:124), which Kraken 3ed6ee76 lacks. So the supplementary differential
+tests sde-s9/*.S were run with asm_tests.py against Kraken built at the trusted tree (711d3a8 = pin 7e805ea8 + track 4's patches)
+on native x86_64 and Intel SDE 10.13.1 external (2026-07-28): 10/10 PASS, run.log sha256 5105ed6a...64da. Eight are single-form
+exact-form tests, one runs the exact cheapautom2 block 0x40efb0..0x40efe0, and one (cmpq mem[abs]) is nearest-form: the harness has no data
+memory at a disp32 address, so it is tested via a symbol displacement plus a base register. It rests on the dense precedent
+0x4098d8 and on AddrExpr.interp with no base or index, which the pinned test_symbol_operands.S:12 exercises.

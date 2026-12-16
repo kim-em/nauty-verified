@@ -124,7 +124,7 @@ theorem de_205 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (Z : Int)
     (hAd : AddrOk fun j => refineSgProg.toExecutable.addrOf j)
     (hF : Fixed t P) (hq : st.queue[0]! < P.n) (hS : S205 t P st V Z s) :
     Eventually (step1 refineSgProg.toExecutable)
-      (fun m' => m'.pc = refineSgProg.toExecutable.addrOf (min 212 1555) + -1334 ∧
+      (fun m' => m'.pc = refineSgProg.toExecutable.addrOf (min 212 1555) + 17114 ∧
         EK t P st V Z (refineSgProg.toExecutable.addrOf (min 212 1555)) m'.data)
       ⟨s, refineSgProg.toExecutable.addrOf 205⟩ := by
   have hm := hS.mem
@@ -231,7 +231,7 @@ theorem de_196 (t : MachineData) (P : RP) (st : RefineSt P.n) (V : BV) (s : Mach
     (hAd : AddrOk fun j => refineSgProg.toExecutable.addrOf j)
     (hF : Fixed t P) (hD : DistIn t P st V s) :
     Eventually (step1 refineSgProg.toExecutable)
-      (fun m' => m'.pc = refineSgProg.toExecutable.addrOf (min 212 1555) + -1334 ∧
+      (fun m' => m'.pc = refineSgProg.toExecutable.addrOf (min 212 1555) + 17114 ∧
         EK t P st V s.regs.r11.toBitVec.toInt (refineSgProg.toExecutable.addrOf (min 212 1555))
           m'.data)
       ⟨s, refineSgProg.toExecutable.addrOf 196⟩ := by

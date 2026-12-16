@@ -43,12 +43,17 @@ open Track4.Sparse Track4.NautyState Track4.RefineC
 
 /-! ## Addresses in the sparse image -/
 
-abbrev isautomSgA : Int := 0x409a80
+/-- The `isautom` slot's value: track 3's `t3s_isautom` (sparse iteration 9). -/
+abbrev isautomSgA : Int := 0x40edc0
+/-- gcc's `isautom_sg` (dead code but for `t3s_isautom`'s guard, which falls back to it). -/
+abbrev oldIsautomSgA : Int := 0x409a80
 abbrev testcanlabSgA : Int := 0x409ca0
 abbrev updatecanSgA : Int := 0x409200
 abbrev refineSgA : Int := 0x40aa40
-/-- The `cheapautom` slot's value: track 3's `t3s_cheapautom` (sparse iteration 4). -/
-abbrev cheapautomSgA : Int := 0x40dd00
+/-- The `cheapautom` slot's value: track 3's `t3s_cheapautom2` (sparse iteration 9). -/
+abbrev cheapautomSgA : Int := 0x40ef80
+/-- track 3's `t3s_cheapautom` of sparse iteration 4 (dead code since iteration 9). -/
+abbrev oldT3CheapautomSgA : Int := 0x40dd00
 /-- gcc's `cheapautom_sg` (dead code but for `t3s_cheapautom`'s guard, which falls back to it). -/
 abbrev oldCheapautomSgA : Int := 0x409530
 /-- The `targetcell` slot's value: track 3's `t3s_targetcell` (sparse iteration 1). -/

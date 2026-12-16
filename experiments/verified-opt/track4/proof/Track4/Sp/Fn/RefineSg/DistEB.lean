@@ -65,9 +65,9 @@ theorem de_split' (P : RP) (V : BV) (x y : Nat → Int) :
 theorem de_res (P : RP) : Reserve 104 (P.r - 192#64) = Owned 104 (P.r - 296#64) := by
   rw [Reserve]; congr 1; bv_omega
 
-theorem de_distvals_bv : (Int64.ofInt Track4.Sp.Fn.distvalsA).toBitVec = 0x40a870#64 := by decide
+theorem de_distvals_bv : (Int64.ofInt Track4.Sp.Fn.t3sDistvalsA).toBitVec = 0x40f080#64 := by decide
 
-theorem tD211 : sA 212 + -1334 = Int64.ofInt Track4.Sp.Fn.distvalsA :=
+theorem tD211 : sA 212 + 17114 = Int64.ofInt Track4.Sp.Fn.t3sDistvalsA :=
   sA_tgt (by omega) (by rw [calls_sgA.c211, de_distvals_bv])
 
 /-- **Back from `distvals` (212)**: `HITS` holds the distances from `lab[ACTIVE[0]]`, `work4`
@@ -93,7 +93,7 @@ theorem de_dv (hDV : DistvalsSpec) {t : MachineData} {P : RP} {st : RefineSt P.n
     (hrom : RomInv sparseImage.romMem sparseBit 512 s)
     (hk : ∀ w4 s', ER t P st V Z w4 s' →
       Eventually (Proc.step sparseImage) Q ⟨⟨s', ret⟩, os, none⟩) :
-    Eventually (Proc.step sparseImage) Q ⟨⟨s, Int64.ofInt Track4.Sp.Fn.distvalsA⟩, os, none⟩ := by
+    Eventually (Proc.step sparseImage) Q ⟨⟨s, Int64.ofInt Track4.Sp.Fn.t3sDistvalsA⟩, os, none⟩ := by
   have hal : P.r.toNat % 16 = 8 := by rw [hF.r]; exact hF.al
   have hn := hF.nm.nlt
   have hb3 := hF.b3

@@ -1,0 +1,15 @@
+# asm_tests.py (Kraken/X64/Test/asm_tests.py) on Kraken built at the trusted tree: opt-track3/.lake/kraken 711d3a8 (pin 7e805ea8 + track4 patches 0001-0005), git-archive copy at l12/fc/kt, lake build krakenrunner_x64 att2intel (nightly-2026-09-21); SDE 10.13.1 external (2026-07-28); native x86_64; 2026-12-15
+t3s_cheapautom2_block.S                           [[92mPASS[0m] (native, SDE)
+t3s_cmove_r32x.S                                  [[92mPASS[0m] (native, SDE)
+t3s_cmpq_disp_r8.S                                [[92mPASS[0m] (native, SDE)
+t3s_movdqu_load_idx.S                             [[92mPASS[0m] (native, SDE)
+t3s_movdqu_store_idx.S                            [[92mPASS[0m] (native, SDE)
+t3s_movq_xmm_r64x.S                               [[92mPASS[0m] (native, SDE)
+t3s_movslq_idx_r8.S                               [[92mPASS[0m] (native, SDE)
+t3s_orq_r11.S                                     [[92mPASS[0m] (native, SDE)
+t3s_pcmpeqd_xmm.S                                 [[92mPASS[0m] (native, SDE)
+t3s_por_xmm.S                                     [[92mPASS[0m] (native, SDE)
+
+[1m============================================================[0m
+Result: 10/10 passed
+[1m============================================================[0m
