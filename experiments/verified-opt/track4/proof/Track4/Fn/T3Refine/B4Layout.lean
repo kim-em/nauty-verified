@@ -8,7 +8,7 @@ import Track4.Fn.T3Refine.B4Base
 `lift86`: a run of it is a run of the image. The jumps (all `jmp rel32`):
 * in: `t3_rb4` (`b4A 0`) from `t3_rb2`'s fallback `jmp` (`bA 3`);
 * out: `.Ln_zero` (t3Prog `kNZero`) from `.Lb4_old`'s `jmp` (`b4A 121`), and `.Ln_placed`
-  (t3Prog 501) from `b4A 118`.
+  (t3Prog 500) from `b4A 118`.
 -/
 
 namespace Track3.Refine
@@ -44,7 +44,7 @@ theorem jmp_b2rb4 : @bA L78 4 + 1650 = @b4A L86 0 := by
 theorem jmp_b4zero : @b4A L86 122 + -7289 = @tA L54 kNZero := by
   rw [a86, a54]; letI := chunk086_layout; letI := chunk054_layout; decide +kernel
 
-theorem jmp_b4placed : @b4A L86 119 + -7030 = @tA L54 501 := by
+theorem jmp_b4placed : @b4A L86 119 + -7030 = @tA L54 500 := by
   rw [a86, a54]; letI := chunk086_layout; letI := chunk054_layout; decide +kernel
 
 end Track3.Refine

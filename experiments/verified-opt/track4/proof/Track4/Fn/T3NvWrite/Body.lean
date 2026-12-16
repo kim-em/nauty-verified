@@ -7,7 +7,7 @@ import Track4.Fn.T3NvWrite.Prog
 Directive indices of `nwProg` (`chunk064`, 36 directives): 0..4 the entry tests (`w_entry`),
 5..11 the leading zero count `zc x` (`w_cnt`), 12..15 the early `outlen` store (`w_len`), 16..29 the
 ASCII word `WB x` (`w_dig`), 30..33 the shift, the 8-byte store and `ret` (`w_st`), 34 `.Lw_old`,
-35 `jmp 0x4013c0` (`w_old`, target `addrOf 36 + -38064`). `w_body`: from the entry, `Done`
+35 `jmp 0x4013c0` (`w_old`, target `addrOf 36 + 3728`). `w_body`: from the entry, `Done`
 (returned, `outlen` and `outbuf` updated) or `Old` (at the old `nv_write` with the entry state up
 to `r8` and the flags).
 -/
@@ -151,7 +151,7 @@ theorem w_entry (s : MachineData) (x : Int) (L : Nat) (hL : L ≤ 65536) (F : Me
 
 set_option maxHeartbeats 4000000 in
 theorem w_old (s : MachineData) (Q : MachineState → Prop)
-    (K : Q ⟨s, (nwProgK k1 k2 k3).toExecutable.addrOf 36 + -38064⟩) :
+    (K : Q ⟨s, (nwProgK k1 k2 k3).toExecutable.addrOf 36 + 3728⟩) :
     Eventually (step1 (nwProgK k1 k2 k3).toExecutable) Q ⟨s, (nwProgK k1 k2 k3).toExecutable.addrOf 34⟩ := by
   sym =>
   kstep 0
@@ -388,7 +388,7 @@ theorem w_body (s : MachineData) (x : Int) (L : Nat) (buf : List UInt8) (ra : In
     (hm : s.dmem =⋆ cell 8 outlenA L ⋆ (Eq (buf.At outbufA) ⋆ (RetCell ra s.regs.rsp.toBitVec ⋆ G)))
     (hk1 : k1 = -6553599) (hk2 : k2 = 983055) (hk3 : k3 = -2559) :
     Eventually (step1 (nwProgK k1 k2 k3).toExecutable)
-      (fun st => Done s x L buf ra G st ∨ Old s ((nwProgK k1 k2 k3).toExecutable.addrOf 36 + -38064) st)
+      (fun st => Done s x L buf ra G st ∨ Old s ((nwProgK k1 k2 k3).toExecutable.addrOf 36 + 3728) st)
       ⟨s, (nwProgK k1 k2 k3).toExecutable.addrOf 0⟩ := by
   refine w_entry s x L hL _ hrdi hx1 hx2 hm _ ⟨fun s1 hf1 hr8 hle hx0 hx9 => ?_⟩
     ⟨fun s1 hf1 => w_old _ _ (Or.inr ⟨rfl, hf1⟩)⟩

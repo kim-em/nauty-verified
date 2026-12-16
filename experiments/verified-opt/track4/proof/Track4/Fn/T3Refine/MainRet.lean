@@ -64,7 +64,7 @@ set_option maxHeartbeats 1000000 in
 /-- `movq A_ACT(%rsp), %rdi; movl S_M(%rsp), %esi; movl $-1, %edx; call nextelement`. -/
 theorem mr_call2 (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (q : MachineData) (v : Int)
     (ha : At t P s fr q) (hl : Loc s fr) (hT : MapT P q) (hv0 : v < 0) :
-    Eventually (step1 t3Prog.toExecutable) (Ret1Post t P s fr v) ⟨q, tA 86⟩ := by
+    Eventually (step1 t3Prog.toExecutable) (Ret1Post t P s fr v) ⟨q, tA 85⟩ := by
   obtain ⟨F1, h1⟩ := act_arg_load ha.mem
   have h2 := low4 (fr_load ha.mem .m)
   have hm0 := ha.mem
@@ -113,7 +113,7 @@ set_option maxHeartbeats 1000000 in
 theorem mr_jns (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (q : MachineData) (v : Int)
     (ha : At t P s fr q) (hl : Loc s fr) (hT : MapT P q)
     (hv : THide ((q.regs.rax.toBitVec.setWidth 32).toInt = v)) (hsf : q.status.sf = decide (v < 0)) :
-    Eventually (step1 t3Prog.toExecutable) (Ret1Post t P s fr v) ⟨q, tA 85⟩ := by
+    Eventually (step1 t3Prog.toExecutable) (Ret1Post t P s fr v) ⟨q, tA 84⟩ := by
   sym =>
   kstep 1
   tactic =>
@@ -149,7 +149,7 @@ set_option maxHeartbeats 1000000 in
 theorem mr_js (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (q : MachineData) (v : Int)
     (ha : At t P s fr q) (hT : MapT P q)
     (hv : THide ((q.regs.rax.toBitVec.setWidth 32).toInt = v)) (hsf : q.status.sf = decide (v < 0)) :
-    Eventually (step1 t3Prog.toExecutable) (Ret2Post t P s fr v) ⟨q, tA 91⟩ := by
+    Eventually (step1 t3Prog.toExecutable) (Ret2Post t P s fr v) ⟨q, tA 90⟩ := by
   sym =>
   kstep 1
   tactic =>

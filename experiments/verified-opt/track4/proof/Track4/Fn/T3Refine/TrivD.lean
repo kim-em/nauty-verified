@@ -25,7 +25,7 @@ set_option maxRecDepth 100000
 /-- `tvd_part`'s exits. -/
 def PartXD (t : MachineData) (P : TP) (v : Nat) (s0 : St) (fr : SF → Int) (cell1 cell2 : Nat)
     (next : Int) (res : (Nat → Int) × Int × Int) (q : MachineState) : Prop :=
-  (q.pc = dA3 155 ∧
+  (q.pc = dA3 154 ∧
       TvC t P v { s0 with lab := res.1 } fr cell1 cell2 next q.data ∧
       q.data.regs.rsi.toBitVec = BitVec.ofInt 64 res.2.1 ∧
       q.data.regs.rdx.toBitVec = BitVec.ofInt 64 res.2.2 ∧
@@ -46,25 +46,25 @@ theorem tvd_part (t : MachineData) (P : TP) (v : Nat) (s0 : St) (fr : SF → Int
       cell1 ≤ c1 → (c1 : Int) ≤ c2 → c2 ≤ cell2 → TvLabOk P lab →
       split P.par v k lab c1 c2 = some res →
       Eventually (step1 denseProg.toExecutable) (PartXD t P v s0 fr cell1 cell2 next res)
-        ⟨d, dA3 141⟩ := by
+        ⟨d, dA3 140⟩ := by
   intro k
   induction k using Nat.strongRecOn with
   | ind k ih =>
   intro lab c1 c2 d hc hrsi hrdx h1 h2 h3 hl hsp
   have h := tv_lift54 (@tp_step tvL54 t P v s0 fr cell1 cell2 next hF hv hcell lab c1 c2 d hc hrsi
     hrdx h2 h3 hl)
-  rw [tv_a54d 141 (by decide)] at h
+  rw [tv_a54d 140 (by decide)] at h
   refine eventually_trans _ _ _ _ h ?_
   rintro ⟨dq, pq⟩ (⟨hadj, hle, hpc, hcq, e1, e2⟩ | ⟨hadj, hlt, hpc, hcq, e1, e2⟩ |
     ⟨hadj, hpc, hcq, e1, e2, e3⟩)
-  · obtain rfl : pq = dA3 141 := hpc.trans (tv_a54d 141 (by decide))
+  · obtain rfl : pq = dA3 140 := hpc.trans (tv_a54d 140 (by decide))
     obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := by
       cases k with
       | zero => rw [split_zero _ _ _ _ _ h2] at hsp; exact absurd hsp (by simp)
       | succ k' => exact ⟨k', rfl⟩
     rw [split_in _ _ _ _ _ _ h2 hadj, show (c1 : Int) + 1 = ((c1 + 1 : Nat) : Int) by omega] at hsp
     exact ih k' (by omega) lab (c1 + 1) c2 _ hcq e1 e2 (by omega) (by omega) h3 hl hsp
-  · obtain rfl : pq = dA3 155 := hpc.trans (tv_a54d 155 (by decide))
+  · obtain rfl : pq = dA3 154 := hpc.trans (tv_a54d 154 (by decide))
     obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := by
       cases k with
       | zero => rw [split_zero _ _ _ _ _ h2] at hsp; exact absurd hsp (by simp)
@@ -74,7 +74,7 @@ theorem tvd_part (t : MachineData) (P : TP) (v : Nat) (s0 : St) (fr : SF → Int
     refine .done _ (Or.inl ⟨rfl, hcq, ?_, e2, by dsimp only; omega, by dsimp only; omega,
       by dsimp only; omega, hl⟩)
     rw [e1, show (c1 : Int) + 1 = ((c1 + 1 : Nat) : Int) by omega, BitVec.ofInt_natCast]
-  · have hpc' : pq = tRout := by show pq = dA3 155 + 4473; rw [← tv_a54d 155 (by decide)]; exact hpc
+  · have hpc' : pq = tRout := by show pq = dA3 154 + 4473; rw [← tv_a54d 154 (by decide)]; exact hpc
     subst hpc'
     obtain ⟨c2n, rfl⟩ : ∃ n : Nat, c2 = n := ⟨c2.toNat, by omega⟩
     refine eventually_trans _ _ _ _ (rout_store_committed t P v s0 fr cell1 cell2 next k k res lab c1
@@ -82,7 +82,7 @@ theorem tvd_part (t : MachineData) (P : TP) (v : Nat) (s0 : St) (fr : SF → Int
       (Nat.le_refl _) hsp) ?_
     rintro q (⟨hpc, lab1, c1n, c2m, j, hj, hsp', hc1, f1, f2, g1, g2, g3, hl1⟩ | hx | hx)
     · obtain ⟨dq', pq'⟩ := q
-      obtain rfl : pq' = dA3 141 := hpc
+      obtain rfl : pq' = dA3 140 := hpc
       exact ih j hj lab1 c1n c2m _ hc1 f1 f2 g1 g2 g3 hl1 hsp'
     · exact .done _ (Or.inl hx)
     · exact .done _ (Or.inr hx)
@@ -107,15 +107,15 @@ theorem tvd_splitcell (t : MachineData) (P : TP) (v : Nat) (s : St) (fr : SF →
     (hrdx : d.regs.rdx.toBitVec = BitVec.ofInt 64 (cell2 : Int)) :
     Eventually (step1 denseProg.toExecutable)
       (TPartedPostD t P v (trivSplitE P.par cell1 cell2 next c1 c2 { s with lab := lab }) next)
-      ⟨d, dA3 141⟩ := by
+      ⟨d, dA3 140⟩ := by
   have hc1n : cell1 < P.n := by omega
   refine eventually_trans _ _ _ _ (tvd_part t P v s fr cell1 cell2 next (lab, c1, c2) hF hv hc2 _
     s.lab cell1 cell2 d hc hrsi hrdx (Nat.le_refl _) (by omega) (Int.le_refl _) hinv.lab hsp) ?_
   rintro ⟨dq, pq⟩ (⟨hpc, hcq, e1, e2, heq, hlo, hhi, hl⟩ | ⟨hpc, he1, he2, hb, h8, h11, hl⟩)
-  · obtain rfl : pq = dA3 155 := hpc
+  · obtain rfl : pq = dA3 154 := hpc
     have h := tv_lift54 (@t_parted tvL54 t P v s fr cell1 cell2 next dq hF hc12 hc2 hnext hinv lab
       c1 c2 hfin hcq e1 e2 heq hlo hhi hl)
-    rw [tv_a54d 155 (by decide)] at h
+    rw [tv_a54d 154 (by decide)] at h
     refine eventually_weaken _ _ _ _ ?_ h
     rintro q ⟨hq, hrest⟩
     exact ⟨hq.trans (tv_a54d kTCell (by decide)), hrest⟩
@@ -152,7 +152,7 @@ theorem tvd_cells (t : MachineData) (P : TP) (v : Nat) (s' : St) (hF : Fx P) (hv
   · exact .done _ ⟨hpc.trans (tv_a54d kMain (by decide)), hat, hsc⟩
   · obtain rfl : pq = dA3 kTCell := hpc.trans (tv_a54d kTCell (by decide))
     exact ih (k - 1) (by omega) c1' p' s1 fr1 _ hI1
-  · obtain rfl : pq = dA3 141 := hpc.trans (tv_a54d 141 (by decide))
+  · obtain rfl : pq = dA3 140 := hpc.trans (tv_a54d 140 (by decide))
     have hfin' := by letI := tvL54; exact Int.lt_of_le_of_lt (tv_trivCellsE_nc _ _ _ _ _ _ _ htc) hfin
     refine eventually_trans _ _ _ _ (tvd_splitcell t P v s fr1 cell1 cell2 (s.count cell1) _ hF hv
       hc12 hc2 hnext hinv lab c1 c2 hsp (by omega) hc hrsi hrdx) ?_

@@ -19,18 +19,18 @@ def denseDataPhdrs : List Phdr := [⟨1, 4, 0x0, 0x400000, 0x1f8, 0x1f8⟩, ⟨1
 theorem denseCode_bytes : denseCodePhdr.bytes denseElf = catAll denseTextPieces := by
   show (denseElf.drop 0x1000).take 0xbe15 = _
   rw [denseElf_eq]
-  exact drop_take_catAll denseFilePieces 2 82 _ _
+  exact drop_take_catAll denseFilePieces 2 90 _ _
     ((sum_map_take_eq denseFilePieces_lengths 2).trans rfl)
-    ((sum_map_drop_take_eq denseFilePieces_lengths 2 82).trans rfl)
+    ((sum_map_drop_take_eq denseFilePieces_lengths 2 90).trans rfl)
 
 theorem denseSegments :
     (denseDataPhdrs.filter (fun h => h.flags / 2 % 2 = 1)).map (contents denseElf) =
       denseImage.segments := by
   rw [show denseDataPhdrs.filter (fun h => h.flags / 2 % 2 = 1) =
     [⟨1, 6, 0x10000, 0x410000, 0x100, 0x20480⟩] by decide, denseElf_eq]
-  simp only [List.map_cons, List.map_nil, (contents_catAll (L := denseFilePieces) (h := ⟨1, 6, 0x10000, 0x410000, 0x100, 0x20480⟩) 89 1
-      ((sum_map_take_eq denseFilePieces_lengths 89).trans rfl)
-      ((sum_map_drop_take_eq denseFilePieces_lengths 89 1).trans rfl))]
+  simp only [List.map_cons, List.map_nil, (contents_catAll (L := denseFilePieces) (h := ⟨1, 6, 0x10000, 0x410000, 0x100, 0x20480⟩) 97 1
+      ((sum_map_take_eq denseFilePieces_lengths 97).trans rfl)
+      ((sum_map_drop_take_eq denseFilePieces_lengths 97 1).trans rfl))]
   rfl
 
 theorem denseRomSegments :
@@ -40,9 +40,9 @@ theorem denseRomSegments :
     [⟨1, 4, 0x0, 0x400000, 0x1f8, 0x1f8⟩, ⟨1, 4, 0xd000, 0x40d000, 0x2168, 0x2168⟩] by decide, denseElf_eq]
   simp only [List.map_cons, List.map_nil, (contents_catAll_of_eq (L := denseFilePieces) (h := ⟨1, 4, 0x0, 0x400000, 0x1f8, 0x1f8⟩) 0 1
       ((sum_map_take_eq denseFilePieces_lengths 0).trans rfl)
-      ((sum_map_drop_take_eq denseFilePieces_lengths 0 1).trans rfl) rfl), (contents_catAll_of_eq (L := denseFilePieces) (h := ⟨1, 4, 0xd000, 0x40d000, 0x2168, 0x2168⟩) 85 3
-      ((sum_map_take_eq denseFilePieces_lengths 85).trans rfl)
-      ((sum_map_drop_take_eq denseFilePieces_lengths 85 3).trans rfl) rfl)]
+      ((sum_map_drop_take_eq denseFilePieces_lengths 0 1).trans rfl) rfl), (contents_catAll_of_eq (L := denseFilePieces) (h := ⟨1, 4, 0xd000, 0x40d000, 0x2168, 0x2168⟩) 93 3
+      ((sum_map_take_eq denseFilePieces_lengths 93).trans rfl)
+      ((sum_map_drop_take_eq denseFilePieces_lengths 93 3).trans rfl) rfl)]
   rfl
 
 /-- **The loader loads the ELF's bytes to `denseImage`.** -/

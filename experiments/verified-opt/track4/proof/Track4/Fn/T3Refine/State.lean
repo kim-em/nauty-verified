@@ -38,27 +38,27 @@ open Track4.NautyState (Region setF sepList)
 /-- The directive indices of A1's labels and of the other segment boundaries. -/
 abbrev kPush : Nat := 9          -- first `pushq` (after the guard)
 abbrev kInit : Nat := 39         -- `.Linit` (head: rax cell1, rdx prev)
-abbrev kInitS : Nat := 42       -- `.Linit_s` (A4L: singleton run, head: rax cell1 < n)
-abbrev kInitScan : Nat := 49     -- `.Linit_ns` (A4L: `rcx = cell1`, then the bottom-tested `.Linit_scan` at 51)
-abbrev kInitCell : Nat := 55     -- the cellend store after the scan (A4L: `.Linit_cell` gone; singletons skipped by `.Linit_s`)
-abbrev kInitNext : Nat := 61     -- `.Linit_next`
-abbrev kInitDone : Nat := 64     -- `.Linit_done`
-abbrev kMain : Nat := 69         -- `.Lmain` (head)
-abbrev kCall1 : Nat := 83        -- `call nextelement(active, m, hint)`
-abbrev kRet1 : Nat := 84         -- return address of the first call
-abbrev kCall2 : Nat := 89        -- `call nextelement(active, m, -1)`
-abbrev kRet2 : Nat := 90         -- return address of the second call
-abbrev kFound : Nat := 92        -- `.Lfound`
-abbrev kPicked : Nat := 94       -- `.Lpicked`
-abbrev kSplit2 : Nat := 105      -- the `ptn[split1]` test (rsi = rdx = split1; CT3: no `.Lsplit2` loop)
-abbrev kSplit2Done : Nat := 118  -- `.Lsplit2_done`
-abbrev kT : Nat := 127           -- region T's first instruction (`movslq (%r12,%rdx,4), %rdi`)
-abbrev kTCell : Nat := 132       -- `.Lt_cell` (head: r8 cell1, r11 prev)
-abbrev kNt : Nat := 230          -- `.Lnt`
-abbrev kNCell : Nat := 312       -- `.Ln_cell` (head: r8 cell1, r11 prev)
-abbrev kNDone : Nat := 569       -- `.Ln_done`
-abbrev kFinish : Nat := 574      -- `.Lfinish`
-abbrev kOld : Nat := 594         -- `.Lold` (`jmp 0x407d10`)
+abbrev kInitS : Nat := 41       -- `.Linit_s` (A4L: singleton run, head: rax cell1 < n)
+abbrev kInitScan : Nat := 48     -- `.Linit_ns` (A4L: `rcx = cell1`, then the bottom-tested `.Linit_scan` at 51)
+abbrev kInitCell : Nat := 54     -- the cellend store after the scan (A4L: `.Linit_cell` gone; singletons skipped by `.Linit_s`)
+abbrev kInitNext : Nat := 60     -- `.Linit_next`
+abbrev kInitDone : Nat := 63     -- `.Linit_done`
+abbrev kMain : Nat := 68         -- `.Lmain` (head)
+abbrev kCall1 : Nat := 82        -- `call nextelement(active, m, hint)`
+abbrev kRet1 : Nat := 83         -- return address of the first call
+abbrev kCall2 : Nat := 88        -- `call nextelement(active, m, -1)`
+abbrev kRet2 : Nat := 89         -- return address of the second call
+abbrev kFound : Nat := 91        -- `.Lfound`
+abbrev kPicked : Nat := 93       -- `.Lpicked`
+abbrev kSplit2 : Nat := 104      -- the `ptn[split1]` test (rsi = rdx = split1; CT3: no `.Lsplit2` loop)
+abbrev kSplit2Done : Nat := 117  -- `.Lsplit2_done`
+abbrev kT : Nat := 126           -- region T's first instruction (`movslq (%r12,%rdx,4), %rdi`)
+abbrev kTCell : Nat := 131       -- `.Lt_cell` (head: r8 cell1, r11 prev)
+abbrev kNt : Nat := 229          -- `.Lnt`
+abbrev kNCell : Nat := 311       -- `.Ln_cell` (head: r8 cell1, r11 prev)
+abbrev kNDone : Nat := 568       -- `.Ln_done`
+abbrev kFinish : Nat := 573      -- `.Lfinish`
+abbrev kOld : Nat := 593         -- `.Lold` (`jmp 0x407d10`)
 
 /-! ## Parameters -/
 

@@ -8,8 +8,8 @@ import Track4.Fn.T3Refine.B2Base
 `lift78`: a run of it is a run of the image; `bA k`: its directive addresses. The jumps between
 `t3_refine` and `t3_rb2` (all `jmp rel32`):
 * in: `t3_rb2` (`bA 0`) from `.Ln_fill`'s `jmp` (t3Prog 426);
-* out: `t3_rb4` from `bA 3` (`bmax ≠ bmin + 1`; B4Layout), and `.Ln_placed` (t3Prog 501)
-  from `bA 93`.
+* out: `t3_rb4` from `bA 3` (`bmax ≠ bmin + 1`; B4Layout), and `.Ln_placed` (t3Prog 500)
+  from `bA 94`.
 -/
 
 namespace Track3.Refine
@@ -38,10 +38,10 @@ theorem a78 (k : Nat) : (@bA L78 k) = (letI := chunk078_layout; chunk078.toExecu
 
 set_option maxHeartbeats 0
 
-theorem jmp_rb2 : @tA L54 427 + 5211 = @bA L78 0 := by
+theorem jmp_rb2 : @tA L54 426 + 5211 = @bA L78 0 := by
   rw [a54, a78]; letI := chunk054_layout; letI := chunk078_layout; decide +kernel
 
-theorem jmp_b2placed : @bA L78 94 + -5280 = @tA L54 501 := by
+theorem jmp_b2placed : @bA L78 94 + -5280 = @tA L54 500 := by
   rw [a54, a78]; letI := chunk054_layout; letI := chunk078_layout; decide +kernel
 
 end Track3.Refine

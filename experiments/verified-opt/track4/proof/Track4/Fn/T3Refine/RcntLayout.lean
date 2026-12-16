@@ -43,18 +43,18 @@ theorem a76 (k : Nat) : (@cA L76 k) = (letI := chunk076_layout; chunk076.toExecu
 
 set_option maxHeartbeats 0
 
-theorem jmp_rcp : @tA L54 330 + 4019 = @cA L76 0 := by
+theorem jmp_rcp : @tA L54 329 + 4019 = @cA L76 0 := by
   rw [a54, a76]; letI := chunk054_layout; letI := chunk076_layout; decide +kernel
 
-theorem jmp_rcw : @tA L54 353 + 4107 = @cA L76 53 := by
+theorem jmp_rcw : @tA L54 352 + 4107 = @cA L76 53 := by
   rw [a54, a76]; letI := chunk054_layout; letI := chunk076_layout; decide +kernel
 
 /-- The ten exits to `.Ln_counted`. -/
-theorem jmp_rcx : @cA L76 33 + -3854 = @tA L54 406 ∧ @cA L76 53 + -3914 = @tA L54 406 ∧
-    @cA L76 93 + -4060 = @tA L54 406 ∧ @cA L76 113 + -4130 = @tA L54 406 ∧
-    @cA L76 155 + -4282 = @tA L54 406 ∧ @cA L76 179 + -4369 = @tA L54 406 ∧
-    @cA L76 229 + -4555 = @tA L54 406 ∧ @cA L76 257 + -4659 = @tA L54 406 ∧
-    @cA L76 363 + -5037 = @tA L54 406 ∧ @cA L76 419 + -5235 = @tA L54 406 := by
+theorem jmp_rcx : @cA L76 33 + -3854 = @tA L54 405 ∧ @cA L76 53 + -3914 = @tA L54 405 ∧
+    @cA L76 93 + -4060 = @tA L54 405 ∧ @cA L76 113 + -4130 = @tA L54 405 ∧
+    @cA L76 155 + -4282 = @tA L54 405 ∧ @cA L76 179 + -4369 = @tA L54 405 ∧
+    @cA L76 229 + -4555 = @tA L54 405 ∧ @cA L76 257 + -4659 = @tA L54 405 ∧
+    @cA L76 363 + -5037 = @tA L54 405 ∧ @cA L76 419 + -5235 = @tA L54 405 := by
   simp only [a54, a76]; letI := chunk054_layout; letI := chunk076_layout; decide +kernel
 
 end Track3.Refine
