@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Build the fixed dense CompCert program, link the replacement, check the
 # extracted code in both proof developments, and replay the benchmark corpus.
+# Run it with Lake's artifact cache off (env -u LAKE_ARTIFACT_CACHE -u LAKE_CACHE_DIR bash check.sh ...):
+# a restore from that cache once left a Kraken parser .olean missing in the work directory.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
