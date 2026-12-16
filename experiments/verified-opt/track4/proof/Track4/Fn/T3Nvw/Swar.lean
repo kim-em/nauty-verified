@@ -108,7 +108,7 @@ theorem s_lead (d : MachineData) (x : Nat) (hx : x < 100000000) {Kh Kt Kc Km Kd 
       d'.regs.r11 = d.regs.r11 → d'.regs.rsi = d.regs.rsi →
       d'.regs.rdi.toBitVec = BitVec.ofNat 64 (SW x) →
       Eventually (step1 (NP).toExecutable) Q ⟨d', nA 58⟩) :
-    Eventually (step1 (NP).toExecutable) Q ⟨d, nA 38⟩ := by
+    Eventually (step1 (NP).toExecutable) Q ⟨d, nA 37⟩ := by
   have hx64 : x < 2 ^ 64 := by omega
   sym =>
   kstep 1
