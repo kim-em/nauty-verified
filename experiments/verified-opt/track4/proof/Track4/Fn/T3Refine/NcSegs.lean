@@ -43,9 +43,10 @@ def ncMode (sp : Spl) : Nat :=
   if sp.pair then (if sp.v1 / 64 = sp.v2 / 64 then 2 else 1) else (if sp.wn = 1 then 2 else 0)
 
 theorem ModeRegs.mode_eq {P : TP} {sp : Spl} {ws : Nat → BitVec 64} {fr : SF → Int} {d : MachineData}
-    (h : ModeRegs P sp ws fr d) : fr .mode = (ncMode sp : Int) := by
+    (h : ModeRegs P sp ws fr d) :
+    fr .mode = (ncMode sp : Int) ∨ (fr .mode = 3 ∧ ncMode sp = 0) := by
   unfold ModeRegs at h; unfold ncMode
-  split <;> split <;> simp_all
+  split <;> split <;> simp_all <;> omega
 
 theorem ncMode_cases (sp : Spl) : ncMode sp = 0 ∨ ncMode sp = 1 ∨ ncMode sp = 2 := by
   unfold ncMode; split <;> split <;> simp

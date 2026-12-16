@@ -572,7 +572,7 @@ def ModeRegs (P : TP) (sp : Spl) (ws : Nat → BitVec 64) (fr : SF → Int) (d :
       d.regs.r13.toBitVec = ws sp.wlo ∧
       d.regs.rbp.toBitVec = BitVec.ofNat 64 (8 * P.M)
   else
-    fr .mode = 0 ∧ d.regs.rbx.toBitVec = P.g + BitVec.ofNat 64 (8 * (sp.wlo + sp.wn)) ∧
+    (fr .mode = 0 ∨ fr .mode = 3) ∧ d.regs.rbx.toBitVec = P.g + BitVec.ofNat 64 (8 * (sp.wlo + sp.wn)) ∧
       d.regs.r13.toBitVec = P.pS + BitVec.ofNat 64 (8 * (sp.wlo + sp.wn)) ∧
       d.regs.r15.toBitVec = -BitVec.ofNat 64 sp.wn ∧
       d.regs.rbp.toBitVec = BitVec.ofNat 64 (8 * P.M)
