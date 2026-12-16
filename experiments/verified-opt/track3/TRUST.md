@@ -78,6 +78,13 @@ the theorem is about the bytes.
 None. New assembly uses only the encodings in track 4's decoder table. The decoder's
 differential check against objdump passes on the track-3 ELF (`check_decoder.sh`).
 
+Change log:
+- Generated-file headers (`track4/gen/gen_dense.py`, `HDR`): the `Dense/` and `Sparse/` `CodeNN`/`PiecesNN` files no
+  longer carry the ELF's sha256 in their first line, so a byte change in one region rebuilds only the files that hold
+  it. The hash is `elf_sha256` in `receipt.json`; `check_trust.sh` rebuilds the ELF from the byte literals
+  (`elf_from_lean.py`) and compares hashes, as before (that script never read the header). `File.lean` still names
+  the sha256 in its docstrings. Byte literals and every statement are unchanged.
+
 ## Reproducing the check
 
 `experiments/verified-opt/track3/check_trust.sh [--sparse | --all] [ELF]` runs four steps (dense by default; `--sparse` for the sparse theorem, `--all` for both):
