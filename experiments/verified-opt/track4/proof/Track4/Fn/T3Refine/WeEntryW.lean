@@ -7,7 +7,7 @@ import Track4.Fn.T3Refine.NtWEnd
 
 From `WeJ` (window mode, `S_MODE = 0`, `r9 = wn`) at `t3_we` (`wA 0`): `wn = 1` to `.Lrs_w`
 (`wA 15 + -4487`, `WeJ` unchanged); `wn = 2` or a nonzero interior word to `.Lnt_go`
-(`wA 17 + -8253`, `WeJ` with `rax`/`rcx` clobbered); otherwise (`wn ≥ 3`, `WeZero`) `S_MODE := 3`
+(`wA 17 + -8253`, `wn ≠ 1`, `WeJ` with `rax`/`rcx` clobbered); otherwise (`wn ≥ 3`, `WeZero`) `S_MODE := 3`
 and the walk `seg_weC` from cell 0 with fuel `n + 1`, to `NcDone`. Also `t3_pw`'s entry
 `pw_entryW` (`pA 0`, mode 1, to `NcDone`).
 -/
@@ -42,7 +42,7 @@ theorem we_entry (P : TP) (sp : Spl) (s : St) (fr : SF → Int) (d : MachineData
     (h : ntCellsE P.par sp (P.n + 1) 0 0 s = some s') (hfin : s'.numcells < 2 * P.n) :
     Eventually (step1 denseProg.toExecutable) (fun st =>
       (sp.wn = 1 ∧ st.pc = wA 15 + -4487 ∧ WeJ t P s fr sp.wlo sp.wn st.data) ∨
-      (st.pc = wA 17 + -8253 ∧ WeJ t P s fr sp.wlo sp.wn st.data) ∨
+      (st.pc = wA 17 + -8253 ∧ sp.wn ≠ 1 ∧ WeJ t P s fr sp.wlo sp.wn st.data) ∨
       NcDone t P s' st) ⟨d, wA 0⟩ := by
   have hMl := hF.Mlt
   have hw0 := hsp.wn hp
@@ -53,13 +53,13 @@ theorem we_entry (P : TP) (sp : Spl) (s : St) (fr : SF → Int) (d : MachineData
   have ha1 : At t P s fr d1 := ⟨hk1.v .rsp (by simp) hJ.b.ha.rsp, hdf1.trans hJ.b.ha.df,
     hro1.trans hJ.b.ha.rom, by rw [hm1]; exact hJ.b.ha.mem, hJ.b.ha.fix⟩
   have hJ1 : WeJ t P s fr sp.wlo sp.wn d1 := hJ.regK (hk1.mono (by simp)) ha1
-  rcases hor with ⟨e1, hpc, -⟩ | ⟨-, hpc, -⟩ | ⟨h3, hpc, hcx⟩
+  rcases hor with ⟨e1, hpc, -⟩ | ⟨e2, hpc, -⟩ | ⟨h3, hpc, hcx⟩
   · subst hpc
     exact lift92 (eventually_weaken _ _ _ _ (fun st ⟨hpc2, hd2⟩ => Or.inl ⟨e1, hpc2, hd2 ▸ hJ1⟩)
       (we_rsw d1))
   · subst hpc
-    exact lift92 (eventually_weaken _ _ _ _ (fun st ⟨hpc2, hd2⟩ => Or.inr (Or.inl ⟨hpc2, hd2 ▸ hJ1⟩))
-      (we_go d1))
+    exact lift92 (eventually_weaken _ _ _ _
+      (fun st ⟨hpc2, hd2⟩ => Or.inr (Or.inl ⟨hpc2, by omega, hd2 ▸ hJ1⟩)) (we_go d1))
   subst hpc
   refine eventually_trans _ _ _ _ (lift92 (we_ck t P s fr sp.wlo sp.wn hF hwin (sp.wn - 1 - 1) 1 d1 rfl
     (Nat.le_refl _) (by omega) (fun k h1 h2 => absurd h2 (by omega)) ha1 hJ1.r13 hcx)) ?_
@@ -85,8 +85,8 @@ theorem we_entry (P : TP) (sp : Spl) (s : St) (fr : SF → Int) (d : MachineData
         (by rw [setF_ne _ _ (by decide)]; exact hJ.b.loc.maxpos) hN3 (by simp [setF]) hz hsp hI
         (by rw [hdi3, hJ.b.loc.lc, BitVec.ofInt_natCast]) hF.n0 (by decide) h83 h113 h hfin)
   · subst hpc
-    exact lift92 (eventually_weaken _ _ _ _ (fun st ⟨hpc2, hd2⟩ => Or.inr (Or.inl ⟨hpc2, hd2 ▸ hJ2⟩))
-      (we_go d2))
+    exact lift92 (eventually_weaken _ _ _ _
+      (fun st ⟨hpc2, hd2⟩ => Or.inr (Or.inl ⟨hpc2, by omega, hd2 ▸ hJ2⟩)) (we_go d2))
 
 /-- **`t3_pw` from `.Lrs_p`** (`pA 0`, mode 1): `r8 = r11 = 0`, then the walk `seg_pw` from cell 0
 with fuel `n + 1`, to `NcDone`. -/
