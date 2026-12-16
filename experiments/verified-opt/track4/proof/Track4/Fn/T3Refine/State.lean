@@ -55,10 +55,10 @@ abbrev kSplit2Done : Nat := 117  -- `.Lsplit2_done`
 abbrev kT : Nat := 126           -- region T's first instruction (`movslq (%r12,%rdx,4), %rdi`)
 abbrev kTCell : Nat := 131       -- `.Lt_cell` (head: r8 cell1, r11 prev)
 abbrev kNt : Nat := 229          -- `.Lnt`
-abbrev kNCell : Nat := 311       -- `.Ln_cell` (head: r8 cell1, r11 prev)
-abbrev kNDone : Nat := 568       -- `.Ln_done`
-abbrev kFinish : Nat := 573      -- `.Lfinish`
-abbrev kOld : Nat := 593         -- `.Lold` (`jmp 0x407d10`)
+abbrev kNCell : Nat := 310       -- `.Ln_cell` (head: r8 cell1, r11 prev)
+abbrev kNDone : Nat := 567       -- `.Ln_done`
+abbrev kFinish : Nat := 572      -- `.Lfinish`
+abbrev kOld : Nat := 592         -- `.Lold` (`jmp 0x407d10`)
 
 /-! ## Parameters -/
 

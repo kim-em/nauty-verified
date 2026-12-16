@@ -29,8 +29,8 @@ theorem t7_split (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int
     (cell1 : Nat) (nx : Int) (ha : At t P s fr d) (hN : MapN P sp s.ws fr d) (hc1 : cell1 < 2147483648) (hnx : I32 nx)
     (h8 : d.regs.r8.toBitVec = BitVec.ofNat 64 cell1) (h10 : d.regs.r10.toBitVec = BitVec.ofInt 64 nx) :
     Eventually (step1 t3Prog.toExecutable) (fun st =>
-      ((ncMode sp ≠ 2 ∧ st.pc = (if sp.pair then tA 329 + 4019 else tA 352 + 4107)) ∨
-        (ncMode sp = 2 ∧ st.pc = tA 350 + 3630)) ∧
+      ((ncMode sp ≠ 2 ∧ st.pc = (if sp.pair then tA 328 + 4019 else tA 351 + 4107)) ∨
+        (ncMode sp = 2 ∧ st.pc = tA 349 + 3630)) ∧
       At t P s (ncFr fr cell1 nx) st.data ∧
       (ncMode sp = 1 → st.data.regs.rdi.toBitVec = BitVec.ofNat 64 (8 * P.M)) ∧
       st.data.regs.r10.toBitVec = BitVec.ofInt 64 2147483647 ∧
