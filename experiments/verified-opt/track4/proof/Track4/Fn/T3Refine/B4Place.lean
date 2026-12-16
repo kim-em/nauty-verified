@@ -334,4 +334,91 @@ theorem b4_place_mid (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (i ce
     · intro d' h1 h2 h3 h4 h5 h6
       exact hk'.out d' h1 h2 (RegK.trans (by regk) h3) h4 h5 h6
 
+set_option maxHeartbeats 4000000 in
+/-- **One placement step** (92 .. 106): `c = count[i] - bmin`, `workperm[lane c] = lab[i]`,
+lane `c` += 1. -/
+theorem b4_place_step (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (i cell2 bmin c p L : Nat)
+    (Q : MachineState → Prop)
+    (hm : d.dmem =⋆ Body P s fr) (hN : P.n ≤ 65535) (hi : i ≤ cell2) (hc2 : cell2 < P.n)
+    (hc : s.count i = ((bmin + c : Nat) : Int)) (hc3 : c ≤ 3) (hbm : bmin + c < 2147483648)
+    (hL : L < 2 ^ 64) (hLp : L / 2 ^ (16 * c) % 65536 = p)
+    (hp : p < P.n) (hL2 : L + 2 ^ (16 * c) < 2 ^ 64) (hl : I32 (s.lab i))
+    (hrdx : d.regs.rdx.toBitVec = BitVec.ofNat 64 i) (hr9 : d.regs.r9.toBitVec = BitVec.ofNat 64 cell2)
+    (hr10 : d.regs.r10.toBitVec = BitVec.ofNat 64 bmin)
+    (hrsi : d.regs.rsi.toBitVec = BitVec.ofNat 64 L) (hr8 : d.regs.r8.toBitVec = P.pW)
+    (hr12 : d.regs.r12.toBitVec = P.pl) (hr14 : d.regs.r14.toBitVec = P.pcnt)
+    (hk : ∀ d' : MachineData, d'.rom = d.rom → d'.df = d.df →
+      RegK [.rax, .rcx, .rdx, .rdi, .rsi] d d' →
+      (d'.dmem =⋆ Body P (pl4S s i p) fr) →
+      d'.regs.rdx.toBitVec = BitVec.ofNat 64 (i + 1) →
+      d'.regs.rsi.toBitVec = BitVec.ofNat 64 (L + 2 ^ (16 * c)) →
+      (i + 1 ≤ cell2 → Eventually (step1 t3rb4Prog.toExecutable) Q ⟨d', b4A 92⟩) ∧
+      (cell2 < i + 1 → Eventually (step1 t3rb4Prog.toExecutable) Q ⟨d', b4A 107⟩)) :
+    Eventually (step1 t3rb4Prog.toExecutable) Q ⟨d, b4A 92⟩ := by
+  have hk' := Wrap.mk hk
+  clear hk
+  have hin : i < P.n := by omega
+  have hkI : I32 (s.count i) := ⟨by omega, by omega⟩
+  obtain ⟨Fc, hFc⟩ := count_load hm hin
+  sym =>
+  kstep 1
+  case h_mem => tactic =>
+    refine at_eq hFc ?_
+    tsimp
+    rw [hr14, hrdx, idx_addrK 4 i (by omega)]; rfl
+  case h_len => exact Int.toBytes_length _ _
+  tactic =>
+  simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All, nc_sx (s.count i) hkI]
+  simp only [hc, BitVec.ofInt_natCast]
+  sym =>
+  kstep 1
+  tactic =>
+  rename_i w1 f1
+  have hw1 : w1 = BitVec.ofNat 64 c := by
+    simp (config := { zetaDelta := true }) only [w1, Nat.shiftRight_zero, BitVec.ofNat_toNat,
+      BitVec.setWidth_eq, Track4.Fn.ofNat_toNat_bv, hr10]
+    rw [t7_sub _ _ (by omega) (by omega)]; congr 1; omega
+  clear_value w1 f1
+  subst hw1
+  sym =>
+  kstep 1
+  tactic =>
+  try (rename_i cnt; have hcnt : cnt = 4 := rfl; clear_value cnt; subst hcnt)
+  try simp only [Nat.reduceBEq, Nat.reduceLT, Bool.false_eq_true, ↓reduceIte, Kraken.Effects.All]
+  intro af ofl
+  have hsh : BitVec.ofNat 64 (BitVec.ofNat 64 (BitVec.ofNat 64 c).toNat).toNat <<< 4 =
+      BitVec.ofNat 64 (16 * c) := by
+    simp only [Track4.Fn.ofNat_toNat_bv]; exact b4_shl _ _ (by omega)
+  simp only [hsh]
+  sym =>
+  kstep 2
+  tactic =>
+  rename_i cnt
+  have hcv : cnt = 16 * c := by
+    simp (config := { zetaDelta := true }) only [cnt]
+    simp only [Nat.shiftRight_zero, BitVec.toNat_ofNat, Track4.Fn.ofNat_toNat_bv]
+    rw [show (63 : Nat) = 2 ^ 6 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+    omega
+  clear_value cnt; subst hcv
+  have hX : L / 2 ^ (16 * c) < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hL
+  by_cases hc0 : 16 * c = 0
+  · simp only [hc0, Nat.reduceBEq, ↓reduceIte, Kraken.Effects.All]
+    refine b4_place_mid P s fr _ i cell2 c p L (L / 2 ^ (16 * c)) Q hm hN hi hc2 hc3 hX hLp hp hL2 hl
+      ?_ (by rw [hc0]) hrdx hr9 hrsi hr8 hr12 ?_
+    · show d.regs.rsi.toBitVec = _; rw [hrsi, hc0]; simp
+    · intro d' h1 h2 h3 h4 h5 h6
+      exact hk'.out d' h1 h2 (RegK.trans (by regk) h3) h4 h5 h6
+  · simp only [show (16 * c == 0) = false from by simp [hc0], Bool.false_eq_true, ↓reduceIte,
+      Kraken.Effects.All]
+    intro af2
+    simp only [show 16 * c < 64 from by omega, ↓reduceIte,
+      show (16 * c == 1) = false from by simp; omega, Bool.false_eq_true, Kraken.Effects.All]
+    intro of2
+    refine b4_place_mid P s fr _ i cell2 c p L (L / 2 ^ (16 * c)) Q hm hN hi hc2 hc3 hX hLp hp hL2 hl
+      ?_ rfl hrdx hr9 hrsi hr8 hr12 ?_
+    · show d.regs.rsi.toBitVec.ushiftRight (16 * c) = _
+      rw [hrsi, b4_ushr _ _ hL]
+    · intro d' h1 h2 h3 h4 h5 h6
+      exact hk'.out d' h1 h2 (RegK.trans (by regk) h3) h4 h5 h6
+
 end Track3.Refine.Nc
