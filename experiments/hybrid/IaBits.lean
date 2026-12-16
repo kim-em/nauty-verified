@@ -3,10 +3,13 @@ import NautyVerified.Proofs.IsautomCore.Model
 /-!
 # Bit facts for `isautom_core`
 
-The asm's bit search against the model's: `lzcnt` gives `b = clz x`, which is the C's six-step
-search `clzOf x` (`clz_eq_clzOf`); clearing bit `63 - b` with `xor` by `(1 << 63) >> b` is
-`setwd &= BITMASK(b)` (`clear_eq_top`, via `clear_eq`); the sign bit of `pgp[p >> 6] << (p & 63)` is `ISELEMENT`
-(`isElt_msb`). The bits loop terminates within the model's 64 rounds (`bits_*`).
+The model's bit search: the C's six-step search `clzOf x` is `clz x` (`clz_eq_clzOf`); clearing
+the first element is `setwd &= BITMASK(b)` (`clear_eq`, `clear_eq_top`). The sign bit of
+`pgp[p >> 6] << (p & 63)` is `ISELEMENT` (`isElt_msb`). The model's loop terminates within its 64
+rounds (`bits_*`).
+
+The frozen asm (check40) visits the elements greatest first: `b = 63 - tzcnt x`, `x &= x - 1`
+(`bitsG`, `topElt_spec`). `bitsG_eq_bits` is the equivalence with the model's `bits`.
 -/
 
 namespace NautyVerified.Hybrid.IaAsm

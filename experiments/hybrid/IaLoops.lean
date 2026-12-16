@@ -4,11 +4,12 @@ import IaState
 /-!
 # The loops of `isautom_core`
 
-`loop_bits`: from `.L12` (39) with a nonzero word `x` of row `i`, word `w`, the model's `bits`
-(at most `f` rounds, the bits before `64 - f` clear): on `TRUE` the routine reaches `.L10` (53)
-with the word registers, on `FALSE` it reaches `.L11` (69). `loop_next`: from `.L10` after word
-`w`, the remaining words of the row (`wordsAfter`), to `.L13` (61) or `.L11`. `loop_rows`: from
-`.L14` (14), the rows `i .. n-1`, to `.L7` (66) or `.L11`.
+`loop_bits`: from `.L12` (38) with a nonzero word `x` of row `i`, word `w`, the asm's
+greatest-first `bitsG` (at most `f` rounds, no element at or after `f`): on `TRUE` the routine
+reaches `.L10` (51) with the word registers, on `FALSE` it reaches `.L11` (67). `loop_next`: from
+`.L10` after word `w`, the remaining words of the row, to `.L13` (59) or `.L11`; the model's `bits`
+on each word is `bitsG` by `bitsG_eq_bits`. `loop_rows`: from `.L14` (13), the rows `i .. n-1`, to
+`.L7` (64) or `.L11`.
 -/
 
 namespace NautyVerified.Hybrid.IaAsm
@@ -19,7 +20,7 @@ open NautyVerified.Proofs.Isautom (clzOf clzOf_spec)
 
 set_option linter.deprecated false
 
-/-- The registers the bits loop leaves alone (it writes `rax`, `rcx`, `rdx`). -/
+/-- The registers the bits loop leaves alone (it writes `rax`, `rcx`, `rdx`, `r14`). -/
 structure Keep (d d' : MachineData) : Prop where
   rbx : d'.regs.rbx = d.regs.rbx
   rsi : d'.regs.rsi = d.regs.rsi
@@ -32,7 +33,6 @@ structure Keep (d d' : MachineData) : Prop where
   r11 : d'.regs.r11 = d.regs.r11
   r12 : d'.regs.r12 = d.regs.r12
   r13 : d'.regs.r13 = d.regs.r13
-  r14 : d'.regs.r14 = d.regs.r14
   r15 : d'.regs.r15 = d.regs.r15
   zmms : d'.zmms = d.zmms
   dmem : d'.dmem = d.dmem
@@ -41,21 +41,21 @@ structure Keep (d d' : MachineData) : Prop where
 theorem Keep.trans {d d' d'' : MachineData} (a : Keep d d') (b : Keep d' d'') : Keep d d'' :=
   ⟨b.rbx.trans a.rbx, b.rsi.trans a.rsi, b.rdi.trans a.rdi, b.rsp.trans a.rsp, b.rbp.trans a.rbp,
     b.r8.trans a.r8, b.r9.trans a.r9, b.r10.trans a.r10, b.r11.trans a.r11, b.r12.trans a.r12,
-    b.r13.trans a.r13, b.r14.trans a.r14, b.r15.trans a.r15, b.zmms.trans a.zmms, b.dmem.trans a.dmem,
+    b.r13.trans a.r13, b.r15.trans a.r15, b.zmms.trans a.zmms, b.dmem.trans a.dmem,
     b.df.trans a.df⟩
 
 theorem Keep.fr {E : Ctx} {i : Nat} {d d' : MachineData} (k : Keep d d') (h : Fr E i d) : Fr E i d' :=
   ⟨by rw [k.rdi]; exact h.rdi, by rw [k.rsi]; exact h.rsi, by rw [k.r8]; exact h.r8, by rw [k.r9]; exact h.r9,
     by rw [k.r12]; exact h.r12, by rw [k.r13]; exact h.r13, by rw [k.rbp]; exact h.rbp, by rw [k.rsp]; exact h.rsp,
-    by rw [k.r14]; exact h.r14, by rw [k.r15]; exact h.r15, by rw [k.zmms]; exact h.zmm,
+    by rw [k.r15]; exact h.r15, by rw [k.zmms]; exact h.zmm,
     by rw [k.dmem]; exact h.mem, by rw [k.df]; exact h.df⟩
 
 theorem Keep.wd {E : Ctx} {i w : Nat} {d d' : MachineData} (k : Keep d d') (h : Wd E i w d) : Wd E i w d' :=
   ⟨k.fr h.fr, by rw [k.r10]; exact h.r10, by rw [k.r11]; exact h.r11, by rw [k.rbx]; exact h.rbx⟩
 
-/-- A block's `Post` writing only `rax`, `rcx`, `rdx`. -/
-theorem keep_of {d d' : MachineData} {a c x : UInt64}
-    (hr : d'.regs = { d.regs with rax := a, rcx := c, rdx := x }) (hz : d'.zmms = d.zmms) (hm : d'.dmem = d.dmem)
+/-- A block's `Post` writing only `rax`, `rcx`, `rdx`, `r14`. -/
+theorem keep_of {d d' : MachineData} {a c x q : UInt64}
+    (hr : d'.regs = { d.regs with rax := a, rcx := c, rdx := x, r14 := q }) (hz : d'.zmms = d.zmms) (hm : d'.dmem = d.dmem)
     (hdf : d'.df = d.df) : Keep d d' := by
   constructor <;> first | (rw [hr]) | exact hz | exact hm | exact hdf
 
@@ -65,40 +65,39 @@ theorem loop_bits {E : Ctx} (h : E.Ok) (i w : Nat) (hi : i < E.P.n) (hw : w < E.
     (Q : MachineState → Prop) :
     ∀ (f : Nat) (x : BitVec 64) (r : Bool) (d : MachineData),
       x ≠ 0 →
-      (∀ j < 64 - f, x.getMsbD j = false) →
+      (∀ j < 64, f ≤ j → x.getMsbD j = false) →
       (∀ j < 64, x.getMsbD j = true → (row E.P i w).getMsbD j = true) →
-      bits E.P (row E.P (E.P.perm i).toNat) w f x = some r →
+      bitsG E.P (row E.P (E.P.perm i).toNat) w f x = some r →
       Wd E i w d → d.regs.rax.toBitVec = x →
-      (r = true → ∀ d', Wd E i w d' → At 53 d' Q) →
-      (r = false → ∀ i' d', Fr E i' d' → At 69 d' Q) →
-      At 39 d Q := by
+      (r = true → ∀ d', Wd E i w d' → At 51 d' Q) →
+      (r = false → ∀ i' d', Fr E i' d' → At 67 d' Q) →
+      At 38 d Q := by
   intro f
   induction f with
   | zero =>
     intro x r d hx hz _ _ _ _ _ _
-    exact absurd (bits_fuel hz) hx
+    exact absurd (eq_zero_of_msb (fun j hj => hz j hj (Nat.zero_le _))) hx
   | succ f ih =>
     intro x r d hx hz hsub hbits hW hrax hT hF
     have hx0 : ¬ x = 0#64 := hx
-    unfold bits at hbits
+    unfold bitsG at hbits
     rw [if_neg hx0] at hbits
     dsimp only at hbits
-    obtain ⟨hblt, hbset, -⟩ := clzOf_spec hx
-    have hcl := clz_eq_clzOf hx
-    have hq := h.elt_lt i w (clzOf x) hi hw hblt (hsub _ hblt hbset)
+    obtain ⟨hc, hbset, -, -⟩ := topElt_spec hx
+    have hblt : 63 - x.ctz.toNat < 64 := by omega
+    have hq := h.elt_lt i w (63 - x.ctz.toNat) hi hw hblt (hsub _ hblt hbset)
     have hpp := h.perm_lt i hi
-    generalize hpdef : (E.P.perm (64 * w + clzOf x)).toNat = p at hbits
+    generalize hpdef : (E.P.perm (64 * w + (63 - x.ctz.toNat))).toNat = p at hbits
     have hpn : p < E.P.n := hpdef ▸ h.perm_lt _ hq
     have hnl := h.n_lt
     have hnm := h.n_le
     generalize hpp' : (E.P.perm i).toNat = pp at hbits hpp
     have hW10 : d.regs.r10.toBitVec = E.g + BitVec.ofNat 64 (8 * (E.P.m * pp)) := by rw [hW.r10, hpp']
-    refine At.seq (blk_bA d x hx hrax hW.fr.r14) ?_
+    refine At.seq (blk_bA d x hx hrax) ?_
     intro d1 hr1 hz1 hm1 hdf1
-    rw [hcl] at hr1
-    refine At.seq (blk_bB d1 x (0x8000000000000000#64 >>> clzOf x) (E.perm + BitVec.ofNat 64 (256 * w))
-      (E.g + BitVec.ofNat 64 (8 * (E.P.m * pp))) (row E.P pp (p / 64)) (clzOf x) p hblt (by omega)
-      (by rw [hr1]; exact hrax) (by rw [hr1]) (by rw [hr1]) (by rw [hr1]; exact hW.r11) (by rw [hr1]; exact hW10)
+    refine At.seq (blk_bB d1 (E.perm + BitVec.ofNat 64 (256 * w))
+      (E.g + BitVec.ofNat 64 (8 * (E.P.m * pp))) (row E.P pp (p / 64)) (63 - x.ctz.toNat) p hblt (by omega)
+      (by rw [hr1]) (by rw [hr1]; exact hW.r11) (by rw [hr1]; exact hW10)
       ?lp ?ly) ?_
     case lp => rw [hm1, hW.fr.mem, addr_perm, h.load_perm _ hq, hpdef]
     case ly => rw [hm1, hW.fr.mem, addr_row, h.load_row pp (p / 64) hpp (by omega)]
@@ -106,8 +105,11 @@ theorem loop_bits {E : Ctx} (h : E.Ok) (i w : Nat) (hi : i < E.P.n) (hw : w < E.
     refine At.seq (blk_bC d2 (row E.P pp (p / 64)) p (by rw [hr2]) (by rw [hr2])) ?_
     intro d3 hr3 hz3 hm3 hdf3
     have k3 : Keep d d3 := by
-      refine (keep_of hr1 hz1 hm1 hdf1).trans ((keep_of hr2 hz2 hm2 hdf2).trans ?_)
-      exact keep_of (a := d2.regs.rax) (c := d2.regs.rcx) hr3 hz3 hm3 hdf3
+      refine (keep_of (a := d.regs.rax) (x := d.regs.rdx) hr1 hz1 hm1 hdf1).trans
+        ((keep_of (a := d1.regs.rax) (q := d1.regs.r14) hr2 hz2 hm2 hdf2).trans ?_)
+      exact keep_of (a := d2.regs.rax) (c := d2.regs.rcx) (q := d2.regs.r14) hr3 hz3 hm3 hdf3
+    have hrax3 : d3.regs.rax.toBitVec = x := by rw [hr3, hr2, hr1]; exact hrax
+    have hr143 : d3.regs.r14.toBitVec = x - 1 := by rw [hr3, hr2, hr1]
     have bD := blk_bD d3 _ (by rw [hr3])
     rw [← isElt_msb (row E.P pp) p] at bD
     by_cases he : isElt (row E.P pp) p
@@ -115,37 +117,36 @@ theorem loop_bits {E : Ctx} (h : E.Ok) (i w : Nat) (hi : i < E.P.n) (hw : w < E.
       rw [if_pos he] at bD
       refine At.seq bD ?_
       intro d4 hr4 hz4 hm4 hdf4
-      have hrax4 : d4.regs.rax.toBitVec = x &&& bitmask (clzOf x) := by
-        rw [hr4, hr3, hr2, ← clear_eq_top hx]
       have k4 : Keep d d4 := k3.trans (keep_of (a := d3.regs.rax) (c := d3.regs.rcx) (x := d3.regs.rdx)
-        (by rw [hr4]) hz4 hm4 hdf4)
-      refine At.seq (blk_bE d4 _ hrax4) ?_
+        (q := d3.regs.r14) (by rw [hr4]) hz4 hm4 hdf4)
+      refine At.seq (blk_bE d4 x (x - 1) (by rw [hr4]; exact hrax3) (by rw [hr4]; exact hr143)) ?_
       intro d5 hr5 hz5 hm5 hdf5
-      have k5 : Keep d d5 := k4.trans (keep_of (a := d4.regs.rax) (c := d4.regs.rcx) (x := d4.regs.rdx)
-        (by rw [hr5]) hz5 hm5 hdf5)
-      by_cases hx' : x &&& bitmask (clzOf x) = 0
+      have k5 : Keep d d5 := k4.trans (keep_of (c := d4.regs.rcx) (x := d4.regs.rdx) (q := d4.regs.r14)
+        hr5 hz5 hm5 hdf5)
+      have hrax5 : d5.regs.rax.toBitVec = x &&& (x - 1) := by rw [hr5]
+      by_cases hx' : x &&& (x - 1) = 0
       · rw [if_pos hx']
         rw [hx'] at hbits
-        cases (bits_zero E.P (row E.P pp) w f).symm.trans hbits
+        cases (bitsG_zero E.P (row E.P pp) w f).symm.trans hbits
         exact hT rfl d5 (k5.wd hW)
       · rw [if_neg hx']
         rw [← hpp'] at hbits
-        exact ih _ r d5 hx' (bits_step hx hz) (fun j hj hb => hsub j hj (and_sub hb)) hbits (k5.wd hW)
-          (by rw [hr5, hrax4]) hT hF
+        exact ih _ r d5 hx' (bitsG_step hx hz) (fun j hj hb => hsub j hj (and_sub hb)) hbits (k5.wd hW)
+          hrax5 hT hF
     · rw [if_neg he] at hbits
       rw [if_neg he] at bD
       cases hbits
       refine At.seq bD ?_
       intro d4 hr4 hz4 hm4 hdf4
       have k4 : Keep d d4 := k3.trans (keep_of (a := d3.regs.rax) (c := d3.regs.rcx) (x := d3.regs.rdx)
-        (by rw [hr4]) hz4 hm4 hdf4)
+        (q := d3.regs.r14) (by rw [hr4]) hz4 hm4 hdf4)
       exact hF rfl i d4 (k4.fr hW.fr)
 
 /-- A block's `Post` writing only registers outside `Fr`. -/
 theorem Fr.of_regs {E : Ctx} {i : Nat} {d d' : MachineData} {a b c x t u : UInt64} (h : Fr E i d)
     (hr : d'.regs = { d.regs with rax := a, rbx := b, rcx := c, rdx := x, r10 := t, r11 := u })
     (hz : d'.zmms = d.zmms) (hm : d'.dmem = d.dmem) (hdf : d'.df = d.df) : Fr E i d' := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := h
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ := h
   constructor <;> simp only [hr, hz, hm, hdf] <;> assumption
 
 theorem words_eq (P : Par) (i : Nat) (gp : Nat → BitVec 64) (k w : Nat) (x : BitVec 64) :
@@ -157,16 +158,16 @@ theorem words_eq (P : Par) (i : Nat) (gp : Nat → BitVec 64) (k w : Nat) (x : B
 theorem k_zero' (v1 v2 : Nat) (h1 : v1 < 2 ^ 63) (h2 : v2 < 2 ^ 63) :
     (BitVec.ofNat 64 v1 - BitVec.ofNat 64 v2 = 0) ↔ v1 = v2 := k_zero v1 v2 h1 h2
 
-/-- From `.L10` (53) after word `w` of row `i`: the remaining words. -/
+/-- From `.L10` (51) after word `w` of row `i`: the remaining words. -/
 theorem loop_next {E : Ctx} (h : E.Ok) (i : Nat) (hi : i < E.P.n) (Q : MachineState → Prop) :
     ∀ (k w : Nat) (r : Bool) (d : MachineData), w + k + 1 = E.P.m →
       (match k with
         | 0 => some true
         | k + 1 => words E.P i (row E.P (E.P.perm i).toNat) k (w + 1) (row E.P i (w + 1))) = some r →
       Wd E i w d →
-      (r = true → ∀ d', Fr E i d' → At 61 d' Q) →
-      (r = false → ∀ i' d', Fr E i' d' → At 69 d' Q) →
-      At 53 d Q := by
+      (r = true → ∀ d', Fr E i d' → At 59 d' Q) →
+      (r = false → ∀ i' d', Fr E i' d' → At 67 d' Q) →
+      At 51 d Q := by
   have hm := h.m_lt
   intro k
   induction k with
@@ -210,23 +211,25 @@ theorem loop_next {E : Ctx} (h : E.Ok) (i : Nat) (hi : i < E.P.n) (Q : MachineSt
       rcases o with _ | _ | _
       · cases hr
       · cases hr
-        exact loop_bits h i (w + 1) hi (by omega) Q 64 _ false d2 hy (fun j hj => by omega) (fun _ _ b => b) hb
-          hW2 hrax2 (fun e => by cases e) hF
-      · exact loop_bits h i (w + 1) hi (by omega) Q 64 _ true d2 hy (fun j hj => by omega) (fun _ _ b => b) hb
-          hW2 hrax2 (fun _ d' hd' => ih (w + 1) r d' (by omega) hr hd' hT hF) (fun e => by cases e)
+        exact loop_bits h i (w + 1) hi (by omega) Q 64 _ false d2 hy (fun j hj hj' => by omega) (fun _ _ b => b)
+          ((bitsG_eq_bits ..).trans hb) hW2 hrax2 (fun e => by cases e) hF
+      · exact loop_bits h i (w + 1) hi (by omega) Q 64 _ true d2 hy (fun j hj hj' => by omega) (fun _ _ b => b)
+          ((bitsG_eq_bits ..).trans hb) hW2 hrax2 (fun _ d' hd' => ih (w + 1) r d' (by omega) hr hd' hT hF)
+          (fun e => by cases e)
 
-/-- From `.L9` (36) with the first word `x` of row `i` (word `w`): the row's words. -/
+/-- From `.L9` (35) with the first word `x` of row `i` (word `w`): the row's words. -/
 theorem loop_word0 {E : Ctx} (h : E.Ok) (i : Nat) (hi : i < E.P.n) (Q : MachineState → Prop)
     (k w : Nat) (x : BitVec 64) (r : Bool) (d : MachineData) (hw : w + k + 1 = E.P.m)
     (hsub : ∀ j < 64, x.getMsbD j = true → (row E.P i w).getMsbD j = true)
     (hr : words E.P i (row E.P (E.P.perm i).toNat) k w x = some r) (hW : Wd E i w d)
     (hrax : d.regs.rax.toBitVec = x)
-    (hT : r = true → ∀ d', Fr E i d' → At 61 d' Q)
-    (hF : r = false → ∀ i' d', Fr E i' d' → At 69 d' Q) :
-    At 36 d Q := by
+    (hT : r = true → ∀ d', Fr E i d' → At 59 d' Q)
+    (hF : r = false → ∀ i' d', Fr E i' d' → At 67 d' Q) :
+    At 35 d Q := by
   refine At.seq (blk_test d x hrax) ?_
   intro d1 hr1 hz1 hm1 hdf1
-  have k1 : Keep d d1 := keep_of (a := d.regs.rax) (c := d.regs.rcx) (x := d.regs.rdx) (by rw [hr1]) hz1 hm1 hdf1
+  have k1 : Keep d d1 := keep_of (a := d.regs.rax) (c := d.regs.rcx) (x := d.regs.rdx) (q := d.regs.r14)
+    (by rw [hr1]) hz1 hm1 hdf1
   rw [words_eq] at hr
   by_cases hx : x = 0
   · rw [if_pos hx]
@@ -238,21 +241,21 @@ theorem loop_word0 {E : Ctx} (h : E.Ok) (i : Nat) (hi : i < E.P.n) (Q : MachineS
     rcases o with _ | _ | _
     · cases hr
     · cases hr
-      exact loop_bits h i w hi (by omega) Q 64 x false d1 hx (fun j hj => by omega) hsub hb (k1.wd hW)
-        (by rw [hr1]; exact hrax) (fun e => by cases e) hF
-    · exact loop_bits h i w hi (by omega) Q 64 x true d1 hx (fun j hj => by omega) hsub hb (k1.wd hW)
-        (by rw [hr1]; exact hrax) (fun _ d' hd' => loop_next h i hi Q k w r d' hw hr hd' hT hF) (fun e => by cases e)
+      exact loop_bits h i w hi (by omega) Q 64 x false d1 hx (fun j hj hj' => by omega) hsub
+        ((bitsG_eq_bits ..).trans hb) (k1.wd hW) (by rw [hr1]; exact hrax) (fun e => by cases e) hF
+    · exact loop_bits h i w hi (by omega) Q 64 x true d1 hx (fun j hj hj' => by omega) hsub
+        ((bitsG_eq_bits ..).trans hb) (k1.wd hW) (by rw [hr1]; exact hrax) (fun _ d' hd' => loop_next h i hi Q k w r d' hw hr hd' hT hF) (fun e => by cases e)
 
-/-- One row from `.L14` (14): the start word (`digraph`: word `0`; else `SETWD(i)` masked), then
+/-- One row from `.L14` (13): the start word (`digraph`: word `0`; else `SETWD(i)` masked), then
     the words. -/
 theorem row_body {E : Ctx} (h : E.Ok) (Q : MachineState → Prop) (i : Nat) (hi : i < E.P.n) (r : Bool)
     (d : MachineData)
     (hr : words E.P i (row E.P (E.P.perm i).toNat) (E.P.m - 1 - (rowStart E.P i).1) (rowStart E.P i).1
       (rowStart E.P i).2 = some r)
     (hF0 : Fr E i d)
-    (hT : r = true → ∀ d', Fr E i d' → At 61 d' Q)
-    (hF : r = false → ∀ i' d', Fr E i' d' → At 69 d' Q) :
-    At 14 d Q := by
+    (hT : r = true → ∀ d', Fr E i d' → At 59 d' Q)
+    (hF : r = false → ∀ i' d', Fr E i' d' → At 67 d' Q) :
+    At 13 d Q := by
   have hpp := h.perm_lt i hi
   have hnl := h.n_lt
   have hnm := h.n_le
@@ -320,18 +323,18 @@ theorem fr_next {E : Ctx} {i : Nat} {d d1 : MachineData} (hd : Fr E i d)
       r12 := .ofBitVec (BitVec.ofNat 64 (i + 1)), rbp := .ofBitVec (E.g + BitVec.ofNat 64 (8 * (E.P.m * (i + 1))) +
         BitVec.ofNat 64 (8 * E.P.m)) })
     (hz1 : d1.zmms = d.zmms) (hm1 : d1.dmem = d.dmem) (hdf1 : d1.df = d.df) : Fr E (i + 1) d1 := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := hd
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> simp only [hr1, hz1, hm1, hdf1] <;>
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ := hd
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> simp only [hr1, hz1, hm1, hdf1] <;>
     try assumption
   · show _ + _ = _; exact addr_pgend ..
 
-/-- From `.L14` (14): the rows `i .. i + k`. -/
+/-- From `.L14` (13): the rows `i .. i + k`. -/
 theorem loop_rows {E : Ctx} (h : E.Ok) (Q : MachineState → Prop) :
     ∀ (k i : Nat) (r : Bool) (d : MachineData), i + k + 1 = E.P.n →
       rows E.P (k + 1) i = some r → Fr E i d →
-      (r = true → ∀ i' d', Fr E i' d' → At 66 d' Q) →
-      (r = false → ∀ i' d', Fr E i' d' → At 69 d' Q) →
-      At 14 d Q := by
+      (r = true → ∀ i' d', Fr E i' d' → At 64 d' Q) →
+      (r = false → ∀ i' d', Fr E i' d' → At 67 d' Q) →
+      At 13 d Q := by
   have hnl := h.n_lt
   intro k
   induction k with
