@@ -695,9 +695,10 @@ drafting.
   added on opt/track3 (b7bdc131). The comment next to `HDR` in `gen_dense.py`, a trusted file, still
   reads the old way. It is only a comment and is left unchanged.
 - **Track 1 and decision 10.** TRACK1.md's G0 trust list calls the order lint
-  (`scripts/lint_order.py`) "the evidence" for evaluation order. The resolution of decision 10
-  says no lint is needed and records gcc `-Wall` cleanliness as informal evidence; TRACK1.md's
-  later G1 wording follows the resolution. The G0 text predates it.
+  (`scripts/lint_order.py`) "the evidence" for evaluation order. That text predates decision 10,
+  whose ruling (no lint; the Clight theorem only, with gcc `-Wall` cleanliness as informal evidence)
+  is authoritative. TRACK1.md's G1 wording, which covers the published track 1 build, follows the ruling.
+  The G0 text is a historical record and is left unchanged.
 - **`bv_decide` files.** Earlier notes said the `bv_decide` lemmas were "outside the closure". They
   are imported, and use no extra axiom (resolved in section 8.8, with a direct `#print axioms` check).
 - **Proof-caught bug numbering.** The numbered list (#1–#4) starts at track 2's check31, but the
