@@ -67,6 +67,13 @@ lake build NautyVerifiedManual NautyVerifiedManual.Theme
 lake env lean --run manual/Main.lean --output _out   # site in _out/html-multi
 ```
 
+## Lean toolchain
+
+The project tracks every Lean release, release candidates included (currently `v4.37.0`), with
+verso at the matching tag. The Hex libraries and compcert4lean stay at their pinned versions
+unless the new toolchain needs a newer one. The bumps are opened by an AI agent; see
+[kim-em/toolchain-bumps](https://github.com/kim-em/toolchain-bumps).
+
 ## Licence
 
 Original work is Apache 2.0. The end-to-end theorems depend on
