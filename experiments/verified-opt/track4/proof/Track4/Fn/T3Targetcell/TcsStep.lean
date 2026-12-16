@@ -139,17 +139,17 @@ theorem ts_ge (P : TP) (d : MachineData) (i nnt : Nat) (hP : Fx P) (hm : MapS P 
     exact .done _ ⟨by constructor <;> rfl, rfl, Or.inr ⟨by omega, rfl⟩⟩
 
 set_option maxHeartbeats 1000000 in
-/-- The test of `ptn[i + 0]` at directive 4: `jg` to 20, else on to 6. -/
+/-- The test of `ptn[i]` at directive 4: `jg` to 20, else on to 6. -/
 theorem ts_t4 (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (i nnt : Nat)
-    (hP : Fx P) (ha : At t P s fr d) (hm : MapS P i nnt d) (hc : i + 0 < P.n) :
+    (hP : Fx P) (ha : At t P s fr d) (hm : MapS P i nnt d) (hc : i < P.n) :
     Eventually (step1 t3tcsProg.toExecutable) (fun st => TKeep d st.data ∧ st.data.regs = d.regs ∧
-      (((P.level : Int) < P.ptn (i + 0) ∧ st.pc = sA 20) ∨
-        (P.ptn (i + 0) ≤ P.level ∧ st.pc = sA 6)))
+      (((P.level : Int) < P.ptn (i) ∧ st.pc = sA 20) ∨
+        (P.ptn (i) ≤ P.level ∧ st.pc = sA 6)))
       ⟨d, sA 4⟩ := by
   have hn := hP.nlt
   have hlev := hP.levlt
   obtain ⟨F, hF⟩ := ptn_load ha.mem hc
-  have e3 : (BitVec.ofInt 32 (P.ptn (i + 0))).toInt = P.ptn (i + 0) := by
+  have e3 : (BitVec.ofInt 32 (P.ptn (i))).toInt = P.ptn (i) := by
     have := hP.ptn _ hc
     exact toInt_ofInt32 (by omega) (by omega)
   sym =>
@@ -157,13 +157,13 @@ theorem ts_t4 (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Machine
   case h_mem => tactic =>
     refine at_eq hF ?_
     tsimp; rw [hm.r13, hm.rax]
-    rw [Nat.add_zero, idx_addrK 4 i (by omega), cellAddr]
+    rw [idx_addrK 4 i (by omega), cellAddr]
   case h_len => exact Int.toBytes_length _ _
   kstep 0
   tactic =>
   rename_i v st
-  have hgt : (!st.zf && (st.sf == st.of)) = decide ((P.level : Int) < P.ptn (i + 0)) := by
-    have := cond_g32 (BitVec.ofInt 32 (Int.ofBytes (Int.toBytes 4 (P.ptn (i + 0))))) (BitVec.ofNat 32 P.level)
+  have hgt : (!st.zf && (st.sf == st.of)) = decide ((P.level : Int) < P.ptn (i)) := by
+    have := cond_g32 (BitVec.ofInt 32 (Int.ofBytes (Int.toBytes 4 (P.ptn (i))))) (BitVec.ofNat 32 P.level)
     rw [ofInt_ofBytes_toBytes 32 4 rfl, e3, toInt_ofNat32 (by omega)] at this
     rw [← this]
     simp (config := {zetaDelta := true}) only [st, v, ofNat32_toNat, hm.rcx,
@@ -172,7 +172,7 @@ theorem ts_t4 (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Machine
   sym =>
   kstep 1
   tactic =>
-  by_cases hp : (P.level : Int) < P.ptn (i + 0)
+  by_cases hp : (P.level : Int) < P.ptn (i)
   · simp only [hgt, decide_eq_true hp, ↓reduceIte]
     exact .done _ ⟨by constructor <;> rfl, rfl, Or.inl ⟨hp, rfl⟩⟩
   · simp only [hgt, decide_eq_false hp, Bool.false_eq_true, ↓reduceIte]
@@ -305,17 +305,17 @@ theorem ts_t10 (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Machin
     exact .done _ ⟨by constructor <;> rfl, rfl, Or.inr ⟨Int.not_lt.mp hp, rfl⟩⟩
 
 set_option maxHeartbeats 1000000 in
-/-- The test of `ptn[i + 0]` at directive 25: `jg` to 23, else on to 27. -/
+/-- The test of `ptn[i]` at directive 25: `jg` to 23, else on to 27. -/
 theorem ts_t25 (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (i nnt : Nat)
-    (hP : Fx P) (ha : At t P s fr d) (hm : MapS P i nnt d) (hc : i + 0 < P.n) :
+    (hP : Fx P) (ha : At t P s fr d) (hm : MapS P i nnt d) (hc : i < P.n) :
     Eventually (step1 t3tcsProg.toExecutable) (fun st => TKeep d st.data ∧ st.data.regs = d.regs ∧
-      (((P.level : Int) < P.ptn (i + 0) ∧ st.pc = sA 23) ∨
-        (P.ptn (i + 0) ≤ P.level ∧ st.pc = sA 27)))
+      (((P.level : Int) < P.ptn (i) ∧ st.pc = sA 23) ∨
+        (P.ptn (i) ≤ P.level ∧ st.pc = sA 27)))
       ⟨d, sA 25⟩ := by
   have hn := hP.nlt
   have hlev := hP.levlt
   obtain ⟨F, hF⟩ := ptn_load ha.mem hc
-  have e3 : (BitVec.ofInt 32 (P.ptn (i + 0))).toInt = P.ptn (i + 0) := by
+  have e3 : (BitVec.ofInt 32 (P.ptn (i))).toInt = P.ptn (i) := by
     have := hP.ptn _ hc
     exact toInt_ofInt32 (by omega) (by omega)
   sym =>
@@ -323,13 +323,13 @@ theorem ts_t25 (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Machin
   case h_mem => tactic =>
     refine at_eq hF ?_
     tsimp; rw [hm.r13, hm.rax]
-    rw [Nat.add_zero, idx_addrK 4 i (by omega), cellAddr]
+    rw [idx_addrK 4 i (by omega), cellAddr]
   case h_len => exact Int.toBytes_length _ _
   kstep 0
   tactic =>
   rename_i v st
-  have hgt : (!st.zf && (st.sf == st.of)) = decide ((P.level : Int) < P.ptn (i + 0)) := by
-    have := cond_g32 (BitVec.ofInt 32 (Int.ofBytes (Int.toBytes 4 (P.ptn (i + 0))))) (BitVec.ofNat 32 P.level)
+  have hgt : (!st.zf && (st.sf == st.of)) = decide ((P.level : Int) < P.ptn (i)) := by
+    have := cond_g32 (BitVec.ofInt 32 (Int.ofBytes (Int.toBytes 4 (P.ptn (i))))) (BitVec.ofNat 32 P.level)
     rw [ofInt_ofBytes_toBytes 32 4 rfl, e3, toInt_ofNat32 (by omega)] at this
     rw [← this]
     simp (config := {zetaDelta := true}) only [st, v, ofNat32_toNat, hm.rcx,
@@ -338,24 +338,24 @@ theorem ts_t25 (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Machin
   sym =>
   kstep 1
   tactic =>
-  by_cases hp : (P.level : Int) < P.ptn (i + 0)
+  by_cases hp : (P.level : Int) < P.ptn (i)
   · simp only [hgt, decide_eq_true hp, ↓reduceIte]
     exact .done _ ⟨by constructor <;> rfl, rfl, Or.inl ⟨hp, rfl⟩⟩
   · simp only [hgt, decide_eq_false hp, Bool.false_eq_true, ↓reduceIte]
     exact .done _ ⟨by constructor <;> rfl, rfl, Or.inr ⟨Int.not_lt.mp hp, rfl⟩⟩
 
 set_option maxHeartbeats 1000000 in
-/-- The test of `ptn[i + 0]` at directive 32: `jg` to 20, else on to 34. -/
+/-- The test of `ptn[i]` at directive 32: `jg` to 20, else on to 34. -/
 theorem ts_t32 (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (i nnt : Nat)
-    (hP : Fx P) (ha : At t P s fr d) (hm : MapS P i nnt d) (hc : i + 0 < P.n) :
+    (hP : Fx P) (ha : At t P s fr d) (hm : MapS P i nnt d) (hc : i < P.n) :
     Eventually (step1 t3tcsProg.toExecutable) (fun st => TKeep d st.data ∧ st.data.regs = d.regs ∧
-      (((P.level : Int) < P.ptn (i + 0) ∧ st.pc = sA 20) ∨
-        (P.ptn (i + 0) ≤ P.level ∧ st.pc = sA 34)))
+      (((P.level : Int) < P.ptn (i) ∧ st.pc = sA 20) ∨
+        (P.ptn (i) ≤ P.level ∧ st.pc = sA 34)))
       ⟨d, sA 32⟩ := by
   have hn := hP.nlt
   have hlev := hP.levlt
   obtain ⟨F, hF⟩ := ptn_load ha.mem hc
-  have e3 : (BitVec.ofInt 32 (P.ptn (i + 0))).toInt = P.ptn (i + 0) := by
+  have e3 : (BitVec.ofInt 32 (P.ptn (i))).toInt = P.ptn (i) := by
     have := hP.ptn _ hc
     exact toInt_ofInt32 (by omega) (by omega)
   sym =>
@@ -363,13 +363,13 @@ theorem ts_t32 (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Machin
   case h_mem => tactic =>
     refine at_eq hF ?_
     tsimp; rw [hm.r13, hm.rax]
-    rw [Nat.add_zero, idx_addrK 4 i (by omega), cellAddr]
+    rw [idx_addrK 4 i (by omega), cellAddr]
   case h_len => exact Int.toBytes_length _ _
   kstep 0
   tactic =>
   rename_i v st
-  have hgt : (!st.zf && (st.sf == st.of)) = decide ((P.level : Int) < P.ptn (i + 0)) := by
-    have := cond_g32 (BitVec.ofInt 32 (Int.ofBytes (Int.toBytes 4 (P.ptn (i + 0))))) (BitVec.ofNat 32 P.level)
+  have hgt : (!st.zf && (st.sf == st.of)) = decide ((P.level : Int) < P.ptn (i)) := by
+    have := cond_g32 (BitVec.ofInt 32 (Int.ofBytes (Int.toBytes 4 (P.ptn (i))))) (BitVec.ofNat 32 P.level)
     rw [ofInt_ofBytes_toBytes 32 4 rfl, e3, toInt_ofNat32 (by omega)] at this
     rw [← this]
     simp (config := {zetaDelta := true}) only [st, v, ofNat32_toNat, hm.rcx,
@@ -378,7 +378,7 @@ theorem ts_t32 (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Machin
   sym =>
   kstep 1
   tactic =>
-  by_cases hp : (P.level : Int) < P.ptn (i + 0)
+  by_cases hp : (P.level : Int) < P.ptn (i)
   · simp only [hgt, decide_eq_true hp, ↓reduceIte]
     exact .done _ ⟨by constructor <;> rfl, rfl, Or.inl ⟨hp, rfl⟩⟩
   · simp only [hgt, decide_eq_false hp, Bool.false_eq_true, ↓reduceIte]
