@@ -100,6 +100,9 @@ Change log:
   it. The hash is `elf_sha256` in `receipt.json`; `check_trust.sh` rebuilds the ELF from the byte literals
   (`elf_from_lean.py`) and compares hashes, as before (that script never read the header). `File.lean` still names
   the sha256 in its docstrings. Byte literals and every statement are unchanged.
+- Step D (after the entry above): `check_trust.sh` now takes the bytes from the kernel term (`check_trust.lean
+  --dump-elf`, see the top of this file), and `elf_from_lean.py` is only a cross-check. The entry above, and the comment
+  next to `HDR` in `gen_dense.py`, describe the check as it was before step D.
 
 ## Reproducing the check
 
