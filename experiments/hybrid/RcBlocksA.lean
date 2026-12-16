@@ -39,25 +39,25 @@ theorem nat_and_low (n k : Nat) (hk : k ≤ 64) (hn : n < 2 ^ 64) :
   · simp [h1]
 
 omit [Kraken.WellFormedLayout rc] in
-/-- `(n & -4) << 2`: the bytes of the 4-int blocks. -/
+/-- `(n & -8) << 2`: the bytes of the 8-int blocks. -/
 theorem and_shl4 (n : Nat) (hn : n < 2 ^ 62) :
-    (BitVec.ofNat 64 n &&& 18446744073709551612#64) <<< 2 = BitVec.ofNat 64 (16 * (n / 4)) := by
+    (BitVec.ofNat 64 n &&& 18446744073709551608#64) <<< 2 = BitVec.ofNat 64 (32 * (n / 8)) := by
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_shiftLeft, BitVec.toNat_and, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega),
+    show 18446744073709551608 % 2 ^ 64 = (2 ^ (64 - 3) - 1) * 2 ^ 3 from rfl,
+    nat_and_low n 3 (by decide) (by omega), Nat.shiftLeft_eq]
+  omega
+
+omit [Kraken.WellFormedLayout rc] in
+/-- `(m & -4) << 3`: the bytes of the 4-word blocks. -/
+theorem and_shl3 (n : Nat) (hn : n < 2 ^ 62) :
+    (BitVec.ofNat 64 n &&& 18446744073709551612#64) <<< 3 = BitVec.ofNat 64 (32 * (n / 4)) := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_shiftLeft, BitVec.toNat_and, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
     Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega),
     show 18446744073709551612 % 2 ^ 64 = (2 ^ (64 - 2) - 1) * 2 ^ 2 from rfl,
     nat_and_low n 2 (by decide) (by omega), Nat.shiftLeft_eq]
-  omega
-
-omit [Kraken.WellFormedLayout rc] in
-/-- `(m & -2) << 3`: the bytes of the 2-word blocks. -/
-theorem and_shl3 (n : Nat) (hn : n < 2 ^ 62) :
-    (BitVec.ofNat 64 n &&& 18446744073709551614#64) <<< 3 = BitVec.ofNat 64 (16 * (n / 2)) := by
-  apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_shiftLeft, BitVec.toNat_and, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
-    Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega),
-    show 18446744073709551614 % 2 ^ 64 = (2 ^ (64 - 1) - 1) * 2 ^ 1 from rfl,
-    nat_and_low n 1 (by decide) (by omega), Nat.shiftLeft_eq]
   omega
 
 omit [Kraken.WellFormedLayout rc] in
@@ -69,7 +69,7 @@ theorem shr3 (k : Nat) (hk : k < 2 ^ 63) : (BitVec.ofNat 64 k).ushiftRight 3 = B
 
 set_option maxRecDepth 20000 in
 /-- Instructions 0-20: the save area, the loads, `rax = 0`, `xmm0 = 0` (`vmovq`: the whole
-    register), `r8 = 16 (n / 4)` (the bytes of the 4-int blocks), `rcx = 0`; on to `.Ly1t`. -/
+    register), `r8 = 32 (n / 8)` (the bytes of the 8-int blocks), `rcx = 0`; on to `.Ly1t`. -/
 theorem blk_entry (s : MachineData) (A ra CNT WP BK : BitVec 64) (n : Nat) (hn : n < 2 ^ 31)
     (hA : s.regs.rdi.toBitVec = A)
     (hra : Mem.loadInt s.dmem s.regs.rsp.toBitVec 8 = some (ra.toNat : Int))
@@ -84,7 +84,7 @@ theorem blk_entry (s : MachineData) (A ra CNT WP BK : BitVec 64) (n : Nat) (hn :
     At 0 s (Post 25
       { s.regs with
           rax := .ofBitVec 0, rbx := .ofBitVec A, rcx := .ofBitVec 0, rdx := .ofBitVec BK,
-          rsi := .ofBitVec WP, rdi := .ofBitVec CNT, r8 := .ofBitVec (BitVec.ofNat 64 (16 * (n / 4))),
+          rsi := .ofBitVec WP, rdi := .ofBitVec CNT, r8 := .ofBitVec (BitVec.ofNat 64 (32 * (n / 8))),
           r15 := .ofBitVec (BitVec.ofNat 64 n) }
       { s.zmms with zmm0 := 0#512 } (saveMem s.dmem A ra s.regs) s.df) := by
   unfold At
@@ -152,7 +152,7 @@ theorem ofNat_succ64' (k : Nat) : BitVec.ofNat 64 k + 1 = BitVec.ofNat 64 (k + 1
   rw [BitVec.ofNat_add]; rfl
 
 omit [Kraken.WellFormedLayout rc] in
-theorem ofNat_succ16 (k : Nat) : 16#64 + BitVec.ofNat 64 k = BitVec.ofNat 64 (k + 16) := by
+theorem ofNat_succ32 (k : Nat) : 32#64 + BitVec.ofNat 64 k = BitVec.ofNat 64 (k + 32) := by
   rw [BitVec.add_comm, BitVec.ofNat_add]
 
 set_option maxRecDepth 20000 in
@@ -173,15 +173,15 @@ theorem blk_y1t (s : MachineData) (k h : Nat) (hk : k < 2 ^ 62) (hh : h < 2 ^ 62
         kfin
 
 set_option maxRecDepth 20000 in
-/-- Instructions 21-24 (`.Ly1`): bytes `k .. k + 16` of `count` and of `workperm` zeroed, `rcx += 16`. -/
-theorem blk_y1 (s : MachineData) (CNT WP : BitVec 64) (k : Nat) (hk : k + 16 < 2 ^ 62)
+/-- Instructions 21-24 (`.Ly1`): bytes `k .. k + 32` of `count` and of `workperm` zeroed, `rcx += 32`. -/
+theorem blk_y1 (s : MachineData) (CNT WP : BitVec 64) (k : Nat) (hk : k + 32 < 2 ^ 62)
     (hrdi : s.regs.rdi.toBitVec = CNT) (hrsi : s.regs.rsi.toBitVec = WP)
     (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 k) (hz : s.zmms.zmm0 = 0#512)
-    (hm1 : (Mem.loadInt s.dmem (CNT + BitVec.ofNat 64 k) 16).isSome)
-    (hm2 : (Mem.loadInt s.dmem (WP + BitVec.ofNat 64 k) 16).isSome) :
-    At 21 s (Post 25 { s.regs with rcx := .ofBitVec (BitVec.ofNat 64 (k + 16)) } s.zmms
-      (Mem.storeInt (Mem.storeInt s.dmem (CNT + BitVec.ofNat 64 k) 16 0)
-        (WP + BitVec.ofNat 64 k) 16 0) s.df) := by
+    (hm1 : (Mem.loadInt s.dmem (CNT + BitVec.ofNat 64 k) 32).isSome)
+    (hm2 : (Mem.loadInt s.dmem (WP + BitVec.ofNat 64 k) 32).isSome) :
+    At 21 s (Post 25 { s.regs with rcx := .ofBitVec (BitVec.ofNat 64 (k + 32)) } s.zmms
+      (Mem.storeInt (Mem.storeInt s.dmem (CNT + BitVec.ofNat 64 k) 32 0)
+        (WP + BitVec.ofNat 64 k) 32 0) s.df) := by
   unfold At
   sym =>
     kstep 1
@@ -189,7 +189,7 @@ theorem blk_y1 (s : MachineData) (CNT WP : BitVec 64) (k : Nat) (hk : k + 16 < 2
     case mapped => tactic => knorm [hrsi, hrcx, Nat.one_mul]; exact mapped_store hm2 _ _ _
     kstep 1
     tactic =>
-      knorm [hrdi, hrsi, hrcx, hz, Nat.one_mul, ofNat_succ16]
+      knorm [hrdi, hrsi, hrcx, hz, Nat.one_mul, ofNat_succ32]
       kfin
 
 set_option maxRecDepth 20000 in
@@ -314,11 +314,11 @@ omit [Kraken.WellFormedLayout rc] in
 theorem ofInt_one : BitVec.ofInt 64 (Int64.toInt 1) = 1#64 := by decide
 
 set_option maxRecDepth 20000 in
-/-- Instructions 43-48 (`.Lz2s`): `r8 = 16 ((n + 1) / 2)` (the bytes of the 2-word blocks), `rcx = 0`;
+/-- Instructions 43-48 (`.Lz2s`): `r8 = 32 ((n + 1) / 4)` (the bytes of the 4-word blocks), `rcx = 0`;
     on to `.Ly2t`. -/
 theorem blk_z2s (s : MachineData) (n : Nat) (hn : n < 2 ^ 31)
     (hr15 : s.regs.r15.toBitVec = BitVec.ofNat 64 n) :
-    At 43 s (Post 52 { s.regs with r8 := .ofBitVec (BitVec.ofNat 64 (16 * ((n + 1) / 2))), rcx := .ofBitVec 0 }
+    At 43 s (Post 52 { s.regs with r8 := .ofBitVec (BitVec.ofNat 64 (32 * ((n + 1) / 4))), rcx := .ofBitVec 0 }
       s.zmms s.dmem s.df) := by
   unfold At
   sym =>
@@ -351,19 +351,19 @@ theorem blk_y2t (s : MachineData) (k h : Nat) (hk : k < 2 ^ 62) (hh : h < 2 ^ 62
         kfin
 
 set_option maxRecDepth 20000 in
-/-- Instructions 49-51 (`.Ly2`): bytes `k .. k + 16` of `bucket` zeroed, `rcx += 16`. -/
-theorem blk_y2 (s : MachineData) (BK : BitVec 64) (k : Nat) (hk : k + 16 < 2 ^ 62)
+/-- Instructions 49-51 (`.Ly2`): bytes `k .. k + 32` of `bucket` zeroed, `rcx += 32`. -/
+theorem blk_y2 (s : MachineData) (BK : BitVec 64) (k : Nat) (hk : k + 32 < 2 ^ 62)
     (hrdx : s.regs.rdx.toBitVec = BK)
     (hrcx : s.regs.rcx.toBitVec = BitVec.ofNat 64 k) (hz : s.zmms.zmm0 = 0#512)
-    (hm : (Mem.loadInt s.dmem (BK + BitVec.ofNat 64 k) 16).isSome) :
-    At 49 s (Post 52 { s.regs with rcx := .ofBitVec (BitVec.ofNat 64 (k + 16)) } s.zmms
-      (Mem.storeInt s.dmem (BK + BitVec.ofNat 64 k) 16 0) s.df) := by
+    (hm : (Mem.loadInt s.dmem (BK + BitVec.ofNat 64 k) 32).isSome) :
+    At 49 s (Post 52 { s.regs with rcx := .ofBitVec (BitVec.ofNat 64 (k + 32)) } s.zmms
+      (Mem.storeInt s.dmem (BK + BitVec.ofNat 64 k) 32 0) s.df) := by
   unfold At
   sym =>
     kstep 1
     kstep 1
     tactic =>
-      knorm [hrdx, hrcx, hz, Nat.one_mul, ofNat_succ16]
+      knorm [hrdx, hrcx, hz, Nat.one_mul, ofNat_succ32]
       kfin
 
 set_option maxRecDepth 20000 in

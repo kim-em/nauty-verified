@@ -4,8 +4,8 @@ import NautyVerified.Word.Repr
 /-!
 # Loops of `refine_core`: the zeroing loops
 
-`count`, `workperm` zeroed as 16-byte blocks (`zb2`, instructions 21-27), then the words left
-(`zw2`, 32-38); `bucket` as 16-byte blocks (`zb1`, 49-54), then the words left (`zw1`, 58-63).
+`count`, `workperm` zeroed as 32-byte blocks (`zb2`, instructions 21-27), then the words left
+(`zw2`, 32-38); `bucket` as 32-byte blocks (`zb1`, 49-54), then the words left (`zw1`, 58-63).
 `zero_blocks`: the memory is the one the word loops alone would leave (`pMem2`). Stated against the asm-level memory (the `RefineCore` model was not frozen
 when these were written).
 -/
@@ -26,16 +26,16 @@ def zw1 (B : BitVec 64) : DataMem → Nat → Nat → DataMem
   | m, _, 0 => m
   | m, k, j + 1 => zw1 B (Mem.storeInt m (B + BitVec.ofNat 64 (8 * k)) 8 0) (k + 1) j
 
-/-- 16-byte blocks `k .. k + j` of `C` and of `W` zeroed, in the loop's order. -/
+/-- 32-byte blocks `k .. k + j` of `C` and of `W` zeroed, in the loop's order. -/
 def zb2 (C W : BitVec 64) : DataMem → Nat → Nat → DataMem
   | m, _, 0 => m
-  | m, k, j + 1 => zb2 C W (Mem.storeInt (Mem.storeInt m (C + BitVec.ofNat 64 (16 * k)) 16 0)
-      (W + BitVec.ofNat 64 (16 * k)) 16 0) (k + 1) j
+  | m, k, j + 1 => zb2 C W (Mem.storeInt (Mem.storeInt m (C + BitVec.ofNat 64 (32 * k)) 32 0)
+      (W + BitVec.ofNat 64 (32 * k)) 32 0) (k + 1) j
 
-/-- 16-byte blocks `k .. k + j` of `B` zeroed. -/
+/-- 32-byte blocks `k .. k + j` of `B` zeroed. -/
 def zb1 (B : BitVec 64) : DataMem → Nat → Nat → DataMem
   | m, _, 0 => m
-  | m, k, j + 1 => zb1 B (Mem.storeInt m (B + BitVec.ofNat 64 (16 * k)) 16 0) (k + 1) j
+  | m, k, j + 1 => zb1 B (Mem.storeInt m (B + BitVec.ofNat 64 (32 * k)) 32 0) (k + 1) j
 
 variable [Kraken.WellFormedLayout rc]
 
@@ -105,29 +105,29 @@ theorem loop_z2 (BK : BitVec 64) (h : Nat) (hh : h < 2 ^ 62) :
     rw [emem, hmem, er, hr, ez, hz, edf, hdf] at h3
     simpa [zw1] using h3
 
-/-- The block loop `.Ly1`/`.Ly1t` from `rcx = 16 k` to `r8 = 16 h`, `h = k + j`. -/
-theorem loop_y1 (CNT WP : BitVec 64) (h : Nat) (hh : 16 * h + 16 < 2 ^ 62) :
+/-- The block loop `.Ly1`/`.Ly1t` from `rcx = 32 k` to `r8 = 32 h`, `h = k + j`. -/
+theorem loop_y1 (CNT WP : BitVec 64) (h : Nat) (hh : 32 * h + 32 < 2 ^ 62) :
     ∀ (j k : Nat) (s : MachineData), k + j = h →
-    s.regs.rdi.toBitVec = CNT → s.regs.rsi.toBitVec = WP → s.regs.rcx.toBitVec = BitVec.ofNat 64 (16 * k) →
-    s.regs.r8.toBitVec = BitVec.ofNat 64 (16 * h) → s.zmms.zmm0 = 0#512 →
-    (∀ i, k ≤ i → i < h → (Mem.loadInt s.dmem (CNT + BitVec.ofNat 64 (16 * i)) 16).isSome ∧
-      (Mem.loadInt s.dmem (WP + BitVec.ofNat 64 (16 * i)) 16).isSome) →
-    At 25 s (Post 28 { s.regs with rcx := .ofBitVec (BitVec.ofNat 64 (16 * h)) } s.zmms (zb2 CNT WP s.dmem k j) s.df)
+    s.regs.rdi.toBitVec = CNT → s.regs.rsi.toBitVec = WP → s.regs.rcx.toBitVec = BitVec.ofNat 64 (32 * k) →
+    s.regs.r8.toBitVec = BitVec.ofNat 64 (32 * h) → s.zmms.zmm0 = 0#512 →
+    (∀ i, k ≤ i → i < h → (Mem.loadInt s.dmem (CNT + BitVec.ofNat 64 (32 * i)) 32).isSome ∧
+      (Mem.loadInt s.dmem (WP + BitVec.ofNat 64 (32 * i)) 32).isSome) →
+    At 25 s (Post 28 { s.regs with rcx := .ofBitVec (BitVec.ofNat 64 (32 * h)) } s.zmms (zb2 CNT WP s.dmem k j) s.df)
   | 0, k, s, hkj, hrdi, hrsi, hrcx, hr8, hz0, hm => by
     have e : k = h := by omega
     subst e
-    have := blk_y1t s (16 * k) (16 * k) (by omega) (by omega) hrcx hr8
+    have := blk_y1t s (32 * k) (32 * k) (by omega) (by omega) hrcx hr8
     simp only [Nat.lt_irrefl, ↓reduceIte] at this
     rw [regs_rcx _ _ hrcx]
     exact this
   | j + 1, k, s, hkj, hrdi, hrsi, hrcx, hr8, hz0, hm => by
-    have h1 := blk_y1t s (16 * k) (16 * h) (by omega) (by omega) hrcx hr8
+    have h1 := blk_y1t s (32 * k) (32 * h) (by omega) (by omega) hrcx hr8
     rw [if_pos (by omega)] at h1
     refine At.seq h1 fun d hr hz hmem hdf => ?_
-    have h2 := blk_y1 d CNT WP (16 * k) (by omega) (by rw [hr]; exact hrdi) (by rw [hr]; exact hrsi)
+    have h2 := blk_y1 d CNT WP (32 * k) (by omega) (by rw [hr]; exact hrdi) (by rw [hr]; exact hrsi)
       (by rw [hr]; exact hrcx) (by rw [hz]; exact hz0) (by rw [hmem]; exact (hm k (Nat.le_refl _) (by omega)).1)
       (by rw [hmem]; exact (hm k (Nat.le_refl _) (by omega)).2)
-    rw [show 16 * k + 16 = 16 * (k + 1) by omega] at h2
+    rw [show 32 * k + 32 = 32 * (k + 1) by omega] at h2
     refine At.seq h2 fun e er ez emem edf => ?_
     have h3 := loop_y1 CNT WP h hh j (k + 1) e (by omega) (by rw [er, hr]; exact hrdi)
       (by rw [er, hr]; exact hrsi) (by rw [er]) (by rw [er, hr]; exact hr8) (by rw [ez, hz]; exact hz0)
@@ -138,27 +138,27 @@ theorem loop_y1 (CNT WP : BitVec 64) (h : Nat) (hh : 16 * h + 16 < 2 ^ 62) :
     rw [emem, hmem, er, hr, ez, hz, edf, hdf] at h3
     simpa [zb2] using h3
 
-/-- The block loop `.Ly2`/`.Ly2t` from `rcx = 16 k` to `r8 = 16 h`, `h = k + j`. -/
-theorem loop_y2 (BK : BitVec 64) (h : Nat) (hh : 16 * h + 16 < 2 ^ 62) :
+/-- The block loop `.Ly2`/`.Ly2t` from `rcx = 32 k` to `r8 = 32 h`, `h = k + j`. -/
+theorem loop_y2 (BK : BitVec 64) (h : Nat) (hh : 32 * h + 32 < 2 ^ 62) :
     ∀ (j k : Nat) (s : MachineData), k + j = h →
-    s.regs.rdx.toBitVec = BK → s.regs.rcx.toBitVec = BitVec.ofNat 64 (16 * k) →
-    s.regs.r8.toBitVec = BitVec.ofNat 64 (16 * h) → s.zmms.zmm0 = 0#512 →
-    (∀ i, k ≤ i → i < h → (Mem.loadInt s.dmem (BK + BitVec.ofNat 64 (16 * i)) 16).isSome) →
-    At 52 s (Post 55 { s.regs with rcx := .ofBitVec (BitVec.ofNat 64 (16 * h)) } s.zmms (zb1 BK s.dmem k j) s.df)
+    s.regs.rdx.toBitVec = BK → s.regs.rcx.toBitVec = BitVec.ofNat 64 (32 * k) →
+    s.regs.r8.toBitVec = BitVec.ofNat 64 (32 * h) → s.zmms.zmm0 = 0#512 →
+    (∀ i, k ≤ i → i < h → (Mem.loadInt s.dmem (BK + BitVec.ofNat 64 (32 * i)) 32).isSome) →
+    At 52 s (Post 55 { s.regs with rcx := .ofBitVec (BitVec.ofNat 64 (32 * h)) } s.zmms (zb1 BK s.dmem k j) s.df)
   | 0, k, s, hkj, hrdx, hrcx, hr8, hz0, hm => by
     have e : k = h := by omega
     subst e
-    have := blk_y2t s (16 * k) (16 * k) (by omega) (by omega) hrcx hr8
+    have := blk_y2t s (32 * k) (32 * k) (by omega) (by omega) hrcx hr8
     simp only [Nat.lt_irrefl, ↓reduceIte] at this
     rw [regs_rcx _ _ hrcx]
     exact this
   | j + 1, k, s, hkj, hrdx, hrcx, hr8, hz0, hm => by
-    have h1 := blk_y2t s (16 * k) (16 * h) (by omega) (by omega) hrcx hr8
+    have h1 := blk_y2t s (32 * k) (32 * h) (by omega) (by omega) hrcx hr8
     rw [if_pos (by omega)] at h1
     refine At.seq h1 fun d hr hz hmem hdf => ?_
-    have h2 := blk_y2 d BK (16 * k) (by omega) (by rw [hr]; exact hrdx)
+    have h2 := blk_y2 d BK (32 * k) (by omega) (by rw [hr]; exact hrdx)
       (by rw [hr]; exact hrcx) (by rw [hz]; exact hz0) (by rw [hmem]; exact hm k (Nat.le_refl _) (by omega))
-    rw [show 16 * k + 16 = 16 * (k + 1) by omega] at h2
+    rw [show 32 * k + 32 = 32 * (k + 1) by omega] at h2
     refine At.seq h2 fun e er ez emem edf => ?_
     have h3 := loop_y2 BK h hh j (k + 1) e (by omega) (by rw [er, hr]; exact hrdx)
       (by rw [er]) (by rw [er, hr]; exact hr8) (by rw [ez, hz]; exact hz0)
@@ -733,9 +733,9 @@ theorem zw2_get (C W : BitVec 64) (x : BitVec 64) : ∀ (j k : Nat) (m : DataMem
     omega
 
 omit [Kraken.WellFormedLayout rc] in
-theorem zb2_get (C W : BitVec 64) (x : BitVec 64) : ∀ (j k : Nat) (m : DataMem), 16 * (k + j) ≤ 2 ^ 64 →
-    (zb2 C W m k j)[x]? = if (16 * k ≤ (x - C).toNat ∧ (x - C).toNat < 16 * (k + j)) ∨
-      (16 * k ≤ (x - W).toNat ∧ (x - W).toNat < 16 * (k + j)) then some 0 else m[x]?
+theorem zb2_get (C W : BitVec 64) (x : BitVec 64) : ∀ (j k : Nat) (m : DataMem), 32 * (k + j) ≤ 2 ^ 64 →
+    (zb2 C W m k j)[x]? = if (32 * k ≤ (x - C).toNat ∧ (x - C).toNat < 32 * (k + j)) ∨
+      (32 * k ≤ (x - W).toNat ∧ (x - W).toNat < 32 * (k + j)) then some 0 else m[x]?
   | 0, k, m, _ => by simp only [zb2]; rw [if_neg (by omega)]
   | j + 1, k, m, h => by
     rw [zb2, zb2_get C W x j (k + 1) _ (by omega), store0_get _ _ _ _ (by omega), store0_get _ _ _ _ (by omega)]
@@ -754,8 +754,8 @@ theorem zw1_get (B : BitVec 64) (x : BitVec 64) : ∀ (j k : Nat) (m : DataMem),
     omega
 
 omit [Kraken.WellFormedLayout rc] in
-theorem zb1_get (B : BitVec 64) (x : BitVec 64) : ∀ (j k : Nat) (m : DataMem), 16 * (k + j) ≤ 2 ^ 64 →
-    (zb1 B m k j)[x]? = if 16 * k ≤ (x - B).toNat ∧ (x - B).toNat < 16 * (k + j) then some 0 else m[x]?
+theorem zb1_get (B : BitVec 64) (x : BitVec 64) : ∀ (j k : Nat) (m : DataMem), 32 * (k + j) ≤ 2 ^ 64 →
+    (zb1 B m k j)[x]? = if 32 * k ≤ (x - B).toNat ∧ (x - B).toNat < 32 * (k + j) then some 0 else m[x]?
   | 0, k, m, _ => by simp only [zb1]; rw [if_neg (by omega)]
   | j + 1, k, m, h => by
     rw [zb1, zb1_get B x j (k + 1) _ (by omega), store0_get _ _ _ _ (by omega)]
@@ -776,10 +776,10 @@ theorem oddMem_get (m : DataMem) (C W x : BitVec 64) (n : Nat) (h1 : 1 ≤ n) (h
     omega
 
 omit [Kraken.WellFormedLayout rc] in
-/-- The 16-byte block loops followed by the word loops leave the memory of the word loops alone. -/
+/-- The 32-byte block loops followed by the word loops leave the memory of the word loops alone. -/
 theorem zero_blocks (m : DataMem) (CNT WP BK : BitVec 64) (n : Nat) (h1 : 1 ≤ n) (hn : n < 2 ^ 31) :
-    zw1 BK (zb1 BK (oddMem (zw2 CNT WP (zb2 CNT WP m 0 (n / 4)) (2 * (n / 4)) (n / 2 - 2 * (n / 4))) CNT WP n)
-      0 ((n + 1) / 2)) (2 * ((n + 1) / 2)) (n + 1 - 2 * ((n + 1) / 2)) =
+    zw1 BK (zb1 BK (oddMem (zw2 CNT WP (zb2 CNT WP m 0 (n / 8)) (4 * (n / 8)) (n / 2 - 4 * (n / 8))) CNT WP n)
+      0 ((n + 1) / 4)) (4 * ((n + 1) / 4)) (n + 1 - 4 * ((n + 1) / 4)) =
     zw1 BK (oddMem (zw2 CNT WP m 0 (n / 2)) CNT WP n) 0 (n + 1) := by
   apply Std.ExtHashMap.ext_getElem?
   intro x
@@ -803,28 +803,24 @@ theorem mapped_zb1 {a : BitVec 64} {k : Nat} (B : BitVec 64) :
   | m, i, j + 1, h => mapped_zb1 B _ (i + 1) j (mapped_store h _ _ _)
 
 omit [Kraken.WellFormedLayout rc] in
-/-- Two mapped words make a mapped 16-byte block. -/
-theorem mapped16 {m : DataMem} {B : BitVec 64} {i : Nat}
-    (h0 : (Mem.loadInt m (B + BitVec.ofNat 64 (8 * (2 * i))) 8).isSome)
-    (h1 : (Mem.loadInt m (B + BitVec.ofNat 64 (8 * (2 * i + 1))) 8).isSome) :
-    (Mem.loadInt m (B + BitVec.ofNat 64 (16 * i)) 16).isSome := by
+/-- Four mapped words make a mapped 32-byte block. -/
+theorem mapped32 {m : DataMem} {B : BitVec 64} {i : Nat}
+    (h : ∀ t < 4, (Mem.loadInt m (B + BitVec.ofNat 64 (8 * (4 * i + t))) 8).isSome) :
+    (Mem.loadInt m (B + BitVec.ofNat 64 (32 * i)) 32).isSome := by
   have e : ∀ a b, B + BitVec.ofNat 64 a + BitVec.ofNat 64 b = B + BitVec.ofNat 64 (a + b) := fun a b => by
     rw [BitVec.add_assoc, BitVec.ofNat_add]
-  rw [mapped_iff] at h0 h1 ⊢
+  rw [mapped_iff]
   intro j hj
   rw [e]
-  by_cases hj8 : j < 8
-  · have := h0 j hj8
-    rwa [e, show 8 * (2 * i) + j = 16 * i + j by omega] at this
-  · have := h1 (j - 8) (by omega)
-    rwa [e, show 8 * (2 * i + 1) + (j - 8) = 16 * i + j by omega] at this
+  have := (mapped_iff _ _ _).mp (h (j / 8) (by omega)) (j % 8) (Nat.mod_lt _ (by decide))
+  rwa [e, show 8 * (4 * i + j / 8) + j % 8 = 32 * i + j by omega] at this
 
-/-- Instructions 25-63: `count`, `workperm` (16-byte blocks, then the words up to `n >> 1`, then
-    the last `int` if `n` is odd) and `bucket` (16-byte blocks, then the words up to `n + 1`)
+/-- Instructions 25-63: `count`, `workperm` (32-byte blocks, then the words up to `n >> 1`, then
+    the last `int` if `n` is odd) and `bucket` (32-byte blocks, then the words up to `n + 1`)
     zeroed; the memory is the word loops' (`zero_blocks`). -/
 theorem phase_zero (s : MachineData) (CNT WP BK : BitVec 64) (n : Nat) (hn0 : 0 < n) (hn : n < 2 ^ 31)
     (hrdi : s.regs.rdi.toBitVec = CNT) (hrsi : s.regs.rsi.toBitVec = WP) (hrdx : s.regs.rdx.toBitVec = BK)
-    (hrcx : s.regs.rcx.toBitVec = 0) (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 (16 * (n / 4)))
+    (hrcx : s.regs.rcx.toBitVec = 0) (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 (32 * (n / 8)))
     (hr15 : s.regs.r15.toBitVec = BitVec.ofNat 64 n) (hrax : s.regs.rax.toBitVec = 0)
     (hz0 : s.zmms.zmm0 = 0#512)
     (hmc : ∀ i < n / 2, (Mem.loadInt s.dmem (CNT + BitVec.ofNat 64 (8 * i)) 8).isSome ∧
@@ -835,14 +831,14 @@ theorem phase_zero (s : MachineData) (CNT WP BK : BitVec 64) (n : Nat) (hn0 : 0 
     At 25 s (Post 64 { s.regs with rcx := .ofBitVec (BitVec.ofNat 64 (n + 1)), r8 := .ofBitVec (BitVec.ofNat 64 (n + 1)) } s.zmms
       (zw1 BK (oddMem (zw2 CNT WP s.dmem 0 (n / 2)) CNT WP n) 0 (n + 1)) s.df) := by
   rw [← zero_blocks s.dmem CNT WP BK n hn0 hn]
-  have h1 := loop_y1 CNT WP (n / 4) (by omega) (n / 4) 0 s (by omega) hrdi hrsi (by rw [hrcx]; rfl) hr8 hz0
-    (fun i _ hi => ⟨mapped16 (hmc (2 * i) (by omega)).1 (hmc (2 * i + 1) (by omega)).1,
-      mapped16 (hmc (2 * i) (by omega)).2 (hmc (2 * i + 1) (by omega)).2⟩)
+  have h1 := loop_y1 CNT WP (n / 8) (by omega) (n / 8) 0 s (by omega) hrdi hrsi (by rw [hrcx]; rfl) hr8 hz0
+    (fun i _ hi => ⟨mapped32 fun t ht => (hmc (4 * i + t) (by omega)).1,
+      mapped32 fun t ht => (hmc (4 * i + t) (by omega)).2⟩)
   refine At.seq h1 fun d1 r1 z1 m1 f1 => ?_
-  have h2 := blk_y1e d1 (16 * (n / 4)) n (by omega) hn (by rw [r1]) (by rw [r1]; exact hr15)
-  rw [show 16 * (n / 4) / 8 = 2 * (n / 4) by omega] at h2
+  have h2 := blk_y1e d1 (32 * (n / 8)) n (by omega) hn (by rw [r1]) (by rw [r1]; exact hr15)
+  rw [show 32 * (n / 8) / 8 = 4 * (n / 8) by omega] at h2
   refine At.seq h2 fun d2 r2 z2 m2 f2 => ?_
-  have h3 := loop_z1 CNT WP (n / 2) (by omega) (n / 2 - 2 * (n / 4)) (2 * (n / 4)) d2 (by omega)
+  have h3 := loop_z1 CNT WP (n / 2) (by omega) (n / 2 - 4 * (n / 8)) (4 * (n / 8)) d2 (by omega)
     (by rw [r2, r1]; exact hrdi) (by rw [r2, r1]; exact hrsi) (by rw [r2]) (by rw [r2]) (by rw [r2, r1]; exact hrax)
     (fun i _ hi => by
       rw [m2, m1]
@@ -853,21 +849,21 @@ theorem phase_zero (s : MachineData) (CNT WP BK : BitVec 64) (n : Nat) (hn0 : 0 
   have h43 : ∀ d : MachineData, d.regs = d3.regs → d.zmms = s.zmms → d.dmem = oddMem d3.dmem CNT WP n →
       d.df = s.df →
       At 43 d (Post 64 { s.regs with rcx := .ofBitVec (BitVec.ofNat 64 (n + 1)), r8 := .ofBitVec (BitVec.ofNat 64 (n + 1)) } s.zmms
-      (zw1 BK (zb1 BK (oddMem (zw2 CNT WP (zb2 CNT WP s.dmem 0 (n / 4)) (2 * (n / 4)) (n / 2 - 2 * (n / 4))) CNT WP n)
-        0 ((n + 1) / 2)) (2 * ((n + 1) / 2)) (n + 1 - 2 * ((n + 1) / 2))) s.df) := by
+      (zw1 BK (zb1 BK (oddMem (zw2 CNT WP (zb2 CNT WP s.dmem 0 (n / 8)) (4 * (n / 8)) (n / 2 - 4 * (n / 8))) CNT WP n)
+        0 ((n + 1) / 4)) (4 * ((n + 1) / 4)) (n + 1 - 4 * ((n + 1) / 4))) s.df) := by
     intro d r z m f
     refine At.seq (blk_z2s d n hn (by rw [r, r3, r2, r1]; exact hr15)) fun d4 r4 z4 m4 f4 => ?_
-    have h5 := loop_y2 BK ((n + 1) / 2) (by omega) ((n + 1) / 2) 0 d4 (by omega) (by rw [r4, r, r3, r2, r1]; exact hrdx)
+    have h5 := loop_y2 BK ((n + 1) / 4) (by omega) ((n + 1) / 4) 0 d4 (by omega) (by rw [r4, r, r3, r2, r1]; exact hrdx)
       (by rw [r4]; rfl) (by rw [r4]) (by rw [z4, z]; exact hz0)
       (fun i _ hi => by
         rw [m4, m, m3, m2, m1]
         exact mapped_oddMem (mapped_zw2 _ _ _ _ _ (mapped_zb2 _ _ _ _ _
-          (mapped16 (hmb (2 * i) (by omega)) (hmb (2 * i + 1) (by omega))))) _ _ _)
+          (mapped32 fun t ht => hmb (4 * i + t) (by omega)))) _ _ _)
     refine At.seq h5 fun d5 r5 z5 m5 f5 => ?_
-    have h6 := blk_y2e d5 (16 * ((n + 1) / 2)) n (by omega) hn (by rw [r5]) (by rw [r5, r4, r, r3, r2, r1]; exact hr15)
-    rw [show 16 * ((n + 1) / 2) / 8 = 2 * ((n + 1) / 2) by omega] at h6
+    have h6 := blk_y2e d5 (32 * ((n + 1) / 4)) n (by omega) hn (by rw [r5]) (by rw [r5, r4, r, r3, r2, r1]; exact hr15)
+    rw [show 32 * ((n + 1) / 4) / 8 = 4 * ((n + 1) / 4) by omega] at h6
     refine At.seq h6 fun d6 r6 z6 m6 f6 => ?_
-    have h7 := loop_z2 BK (n + 1) (by omega) (n + 1 - 2 * ((n + 1) / 2)) (2 * ((n + 1) / 2)) d6 (by omega)
+    have h7 := loop_z2 BK (n + 1) (by omega) (n + 1 - 4 * ((n + 1) / 4)) (4 * ((n + 1) / 4)) d6 (by omega)
       (by rw [r6, r5, r4, r, r3, r2, r1]; exact hrdx) (by rw [r6]) (by rw [r6])
       (by rw [r6, r5, r4, r, r3, r2, r1]; exact hrax)
       (fun i _ hi => by
