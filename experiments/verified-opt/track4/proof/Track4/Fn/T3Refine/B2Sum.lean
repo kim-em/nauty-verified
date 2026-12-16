@@ -4,9 +4,9 @@ import Track4.Fn.T3Refine.TrivDefs
 /-!
 # DN-B2 (`t3_rb2`): the dispatch, the sum and the two bucket stores
 
-Directive indices of `t3rb2Prog`: 0 the entry (`bmax = bmin + 1`?; else `rax = bmin` and
-`jmp .Ln_zero` at 4), 5 `.Lb2_go`, 8 `.Lb2_sum` (loop head, bottom-tested), 14 after the sum,
-23 `.Lb2_groups`.
+Directive indices of `t3rb2Prog`: 0 the entry (`bmax = bmin + 1`?; else `jmp t3_rb4` at 3,
+then two nops), 6 `.Lb2_go`, 9 `.Lb2_sum` (loop head, bottom-tested), 15 after the sum,
+24 `.Lb2_groups`.
 -/
 
 namespace Track3.Refine.Nc
@@ -44,14 +44,14 @@ theorem csum_nonneg (cnt : Nat → Int) (cell1 : Nat) :
 variable [WellFormedLayout t3rb2Prog]
 
 set_option maxHeartbeats 4000000 in
-/-- **The entry** (0): `bmax = bmin + 1` goes on to `.Lb2_go` (5); otherwise `rax = bmin` and
-the `jmp .Ln_zero` (4), as the old `.Ln_fill` (`t7_fill`). -/
+/-- **The entry** (0): `bmax = bmin + 1` goes on to `.Lb2_go` (6); otherwise the `jmp t3_rb4` (3),
+whose `.Lb4_old` is the old fallback (`rax = bmin; jmp .Ln_zero`). -/
 theorem b2_disp (d : MachineData) (bmin bmax : Nat) (hb1 : bmin < 2 ^ 62) (hb2 : bmax < 2 ^ 62)
     (h10 : d.regs.r10.toBitVec = BitVec.ofNat 64 bmin) (h11 : d.regs.r11.toBitVec = BitVec.ofNat 64 bmax) :
     Eventually (step1 t3rb2Prog.toExecutable) (fun st =>
-      (bmax ≠ bmin + 1 ∧ st.pc = bA 5 + -5225 ∧ st.data.regs.rax.toBitVec = BitVec.ofNat 64 bmin ∧
-        NcKeepB d st.data ∧ st.data.regs.r8 = d.regs.r8 ∧ st.data.dmem = d.dmem) ∨
-      (bmax = bmin + 1 ∧ st.pc = bA 5 ∧ RegK [.rax] d st.data ∧ st.data.dmem = d.dmem ∧
+      (bmax ≠ bmin + 1 ∧ st.pc = bA 4 + 1650 ∧ RegK [.rax] d st.data ∧ st.data.dmem = d.dmem ∧
+        st.data.rom = d.rom ∧ st.data.df = d.df) ∨
+      (bmax = bmin + 1 ∧ st.pc = bA 6 ∧ RegK [.rax] d st.data ∧ st.data.dmem = d.dmem ∧
         st.data.rom = d.rom ∧ st.data.df = d.df))
       ⟨d, bA 0⟩ := by
   sym =>
@@ -86,11 +86,9 @@ theorem b2_disp (d : MachineData) (bmin bmax : Nat) (hb1 : bmin < 2 ^ 62) (hb2 :
     exact .done _ (Or.inr ⟨h, rfl, by regk, rfl, rfl, rfl⟩)
   · simp only [decide_eq_false h, Bool.false_eq_true, ↓reduceIte, Kraken.Effects.All]
     sym =>
-    kstep 2
+    kstep 1
     tactic =>
-    refine .done _ (Or.inl ⟨h, rfl, ?_, ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩,
-      rfl, rfl⟩)
-    simp only [Nat.shiftRight_zero, Track4.Fn.ofNat_toNat_bv, h10]
+    exact .done _ (Or.inl ⟨h, rfl, by regk, rfl, rfl, rfl⟩)
 
 set_option maxHeartbeats 4000000 in
 /-- **The sum loop** `.Lb2_sum` (8) from `rcx = j` to 14: `rax = csum`. -/
@@ -102,11 +100,11 @@ theorem b2_sum_loop (P : TP) (s : St) (fr : SF → Int) (cell1 cell2 : Nat)
       d.regs.rcx.toBitVec = BitVec.ofNat 64 j →
       d.regs.rax.toBitVec = BitVec.ofNat 64 (csum s.count cell1 (j - cell1)).toNat →
       d.regs.r9.toBitVec = BitVec.ofNat 64 cell2 → d.regs.r14.toBitVec = P.pcnt →
-      Eventually (step1 t3rb2Prog.toExecutable) (fun st => st.pc = bA 14 ∧
+      Eventually (step1 t3rb2Prog.toExecutable) (fun st => st.pc = bA 15 ∧
         st.data.dmem = d.dmem ∧ st.data.rom = d.rom ∧ st.data.df = d.df ∧
         RegK [.rax, .rcx, .rdx] d st.data ∧
         st.data.regs.rax.toBitVec = BitVec.ofNat 64 (csum s.count cell1 (cell2 + 1 - cell1)).toNat)
-      ⟨d, bA 8⟩ := by
+      ⟨d, bA 9⟩ := by
   intro m
   induction m with
   | zero => intro j d hm hj1 hj2; omega

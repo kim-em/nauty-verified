@@ -1,5 +1,5 @@
 import Track4.Fn.T3Refine.RselLayout
-import Track4.Fn.T3Refine.Rb2Prog
+import Track4.Fn.T3Refine.B2Base
 
 /-!
 # `t3_rb2` in the dense image (iteration 13, DN-B2)
@@ -24,10 +24,6 @@ theorem chunk078_eq : chunk078 = t3rb2Prog := by decide
 
 /-- `t3rb2Prog` placed as chunk078. -/
 noncomputable def L78 : WellFormedLayout t3rb2Prog := chunk078_eq ▸ chunk078_layout
-
-/-- Directive `k` of `t3_rb2`. -/
-noncomputable abbrev bA [WellFormedLayout t3rb2Prog] (k : Nat) : Int64 :=
-  t3rb2Prog.toExecutable.addrOf k
 
 theorem exe78 : (letI := L78; t3rb2Prog.toExecutable) = (letI := chunk078_layout; chunk078.toExecutable) :=
   exe_cast3 (p := t3rb2Prog) (q := chunk078) chunk078_eq chunk078_layout

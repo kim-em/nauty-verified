@@ -3,6 +3,7 @@ import Track4.Fn.T3Refine.NcCount
 import Track4.Fn.T3Refine.NcCountHead
 import Track4.Fn.T3Refine.NcCountD
 import Track4.Fn.T3Refine.B2Run
+import Track4.Fn.T3Refine.B2Layout
 
 /-!
 # The nontrivial cell loop `.Ln_cell` to `.Ln_done` (K8)
