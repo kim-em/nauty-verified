@@ -5,6 +5,41 @@ check running at handoff). Worktree `/local/home/kmorrsn/nauty-verified.worktree
 branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF.md` and
 `lead/iter2-design.md` first. The coordinator owns `VERIFIED-OPTIMIZATION-PLAN.md`.
 
+## 00000000000000. State (fourteenth lead, a76cb4463d93bd84a)
+
+- **Dense it13 MERGED:** opt/track3 066cbd47 = merge of t3/i13 b31c15dc (ELF 6639844e). check_trust_d13 (`logs/check_trust_d13.log`): 140401-140409 axioms, 140410 "42999 constants", 140411-140413 6639844e x3, 140415 EXIT 0, 0 sorryAx. Re-gate (clean build) vs fa61e9f9 r6 cycles 1.0420/1.0427 (`l14/rg13`). E6 a/b/c (+ directive-flip variants) fail as required (`l12/e6/E6-LOG.txt`).
+- **Dense it14 (EW4) MERGED:** opt/track3 be3f3e47 = merge of t3/p14 80a20c83 (ELF 46259eae). check_trust_d14 on 6c428fac (`logs/check_trust_d14.log`): 141688-141696 axioms, 141697 "43841 constants", 141698-141700 46259eae x3, 141702 EXIT 0, 0 sorryAx. Re-gate vs 6639844e r6 cycles 1.0594/1.0557 (`l14/rg14`). E6 in `l12/i14/e6/E6-LOG.txt`. No new operand forms vs it13.
+- **build.sh fixed (in it14):** the layout step reads track 4's ELFs from `TRACK4_ELF_DIR` (default `.lake/verified-opt/track4`), checks them against `track4/receipt.json` and fails loudly. In a worktree without them, set `TRACK4_ELF_DIR=<opt-track3>/.lake/verified-opt/track4`. ct.sh copies them, so it is unaffected.
+- **Sparse it9 = ICA + DV3 + CS (ELF 49933eab), PROVED.** CS is SF's filler (t3/sf bbc4b59a): it moves refine_sg's ACTIVE loop and CELLSTART init into F as t3s_cs, entered by the retargeted `call nextelement` at 0x40ac8f, which drops its return address. Main approved it after the 3 x 10 gate vs 781872eb: +0 1.0506/1.0363, +16 1.0491/1.0367, +48 1.0491/1.0363. The dead word at -8(%rsp) is a frame fact (`T3Cs.body_of_nx`).
+  - Proof chain: S9c (CA, t3/s9a fe81cfd2), S9d (L0 for 49933eab, t3/s9d e9429d4f), S9e (t3s_cs, merge, 2e653f0c: Track3.Sparse EXIT 0, 76152 constants).
+  - S9i a31cc6bb667a87481 is integrating on t3/s9d (wt-s9d) and has done: the merge of 066cbd47 (8cd45bfe), receipt f32230a1, layout-sparse-iter9 7ada2708, TRUST row 9 + sde-s9 + the row-13 SDE amendment, and sparse E6.
+  - S9i's next step is to merge be3f3e47 (dense 46259eae).
+  - The lead then runs a clean re-gate vs 781872eb (>= 6 rounds, both measures >= 1.02) and `l11/ct.sh COMMIT s9 --sparse` under a Monitor, sends the lines to main, and merges after main confirms.
+- **Forms gap found and closed (S9i/FC):** COVERAGE9 had compared DV3 against ICA, not against 781872eb, so 9 sparse forms were new rather than 2. FC's `l12/fc/COVERAGE-S9.txt` covers all 9, and main accepted it. 10/10 PASS native and under SDE, with asm_tests.py run against **Kraken built at the trusted tree 711d3a8** (pin + track 4 patches). Kraken 3ed6ee76 lacks pcmpeqd, por and legacy movq. Residual: cmpq mem[abs] is covered only by the nearest form plus precedent.
+- **Standard SDE setup for track 3 (main):** a Kraken runner (krakenrunner_x64/att2intel) built from a git-archive of the trusted tree 711d3a8, in `l12/fc/kt` (657M; build log `l12/fc/build.log`). Run Kraken's asm_tests.py against it natively and under SDE 10.13.1. Test every Kraken-semantics claim against the trusted tree, never against 3ed6ee76.
+- **Write-up task (main): cumulative operand-form census.** For every operand form in the final dense and sparse ELFs, record whether it is covered by a pinned test, by our exact-form SDE tests, or accepted on a clause argument. A predecessor diff missed ICA's forms, so a per-iteration diff is not enough.
+- Lessons:
+  - A W32 `lea` stepped to `.done` hung the kernel. Fix: a continuation lemma over any rcx value (S9e's ce_61/ce_109, the TrivLRD.tl_901 pattern).
+  - S9d once used `pkill -f` on its own check process, against the rules. The kill rule is now repeated in proof-brief13.txt.
+  - / reached ENOSPC once. Check `df` before clean-checkout jobs, and remove each ct worktree once it is verified (briefs updated).
+- Orphaned P13 lean processes (TargetcellCore in i13-lean, ppid 1) were killed with main's approval.
+- Agents this session: I13, P14c and SF (inherited, done); S9d and S9e (done); I14 (done); FC (done); S9i (running). Log: `l12/agents.txt`.
+
+### Running at handoff (00:58 UTC 2026-12-16)
+- **S9i a31cc6bb667a87481** (wt-s9d, t3/s9d, Lean ~/track3-scratch/l12/s9d-lean, scratch l12/s9i). Done: merge of 066cbd47 (8cd45bfe), receipt f32230a1, layout 7ada2708, TRUST row 9 + sde-s9 + the row-13 amendment. Builds on that tree: Sparse EXIT 0 (lsp.log, 5028 jobs), Final.Dense EXIT 0 (ld.log). Now running sparse E6 (a2 build under its monitor; patches in l12/s9i/e6: (a) t3s_cs 0x40f1e7 jns->js, (b) cheapautom2 0x40efe3 jne->je, a2/b2 directive variants, (c) tampered ELF). After E6: merge opt/track3 be3f3e47 (receipt dense 46259eae; build.sh needs TRACK4_ELF_DIR=/local/home/kmorrsn/nauty-verified.worktrees/opt-track3/.lake/verified-opt/track4), rebuild Sparse + Final.Dense, report the final sha. S9i has twice ended its turn while builds ran: if it goes quiet, check l12/s9i/*.log and resume it with SendMessage.
+- No other agents or jobs. No monitors of the lead's remain.
+
+### Next steps (fifteenth lead)
+1. When S9i reports the final t3/s9d sha C: `df -h /`; clean re-gate: `~/track3-scratch/l14/rg13/run.sh` is dense-only, so copy it to l14/rg9 with BASE=~/track3-scratch/l12/base/sparse-781872eb, `counts.py ... sparse`, `outcheck.py --sparse`, >= 6 rounds; both cycles measures >= 1.02 (bundle measured 1.036-1.051).
+2. `~/track3-scratch/l11/ct.sh C s9 --sparse` under a bounded Monitor (re-arm every 30 min; d13/d14 took ~80 min). Send main: log path with line numbers for the axioms, the constant count, the sparseElf/receipt/built shas (49933eab), 0 sorryAx, EXIT 0. Merge `git merge --no-ff C` into opt/track3 only after main confirms; remove the ct/rb worktrees afterwards.
+3. Commit this State section to LEAD-HANDOFF.md if not yet there (it is committed on opt/track3 by lead14), update l12/agents.txt.
+4. Branch cleanup after s9 merges: t3/i13, t3/i13b, t3/p14, t3/s9a, t3/s9b, t3/s9d, t3/sf, t3/sq-dv4 worktrees (git worktree remove, no --force; then git branch -d). SF's detached l12/sf/wt-al16, wt-al48 hold uncommitted .nops patches (saved as l12/sf/al16.patch, al48.patch): ask main before discarding. l12/fc/kt (657M trusted-tree Kraken runner) is the standard SDE setup: keep.
+5. Write-up items: bugs #3/#4; sde-it13/sde-s9 upstream to Kraken; cumulative operand-form census.
+6. Next optimization targets are main's call (no it15/s10 candidate staffed). Parked: B4 (t3/dq 283121de) dense filler.
+
+### Briefs
+- ~/track3-scratch/l12/proof-brief13.txt, meas-brief13.txt: replace a76cb4463d93bd84a with the new lead id. They now include KILL RULE and DISK.
+
 ## 0000000000000. Next lead: start here (thirteenth lead's final update, a24dba6a4e94c26a7)
 
 - **Dense it13 PROVED:** t3/i13 864b09ec (P13a + P13b), Final.Dense EXIT 0, 16/16 standard axioms, trusted diff empty vs d14ddbcc. Contract* has only the forced index remaps. Reports are in `l12/p13a/` and `l12/p13b/`.
