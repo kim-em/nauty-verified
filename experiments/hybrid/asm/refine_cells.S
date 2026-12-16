@@ -53,18 +53,6 @@ refine_cells:
     movq 56(%rdi), %rsi
     leaq 8(%rsi,%rcx,4), %rsi           /* posp = bucket + (n+2) */
     jmp .Louter
-.Lsame:
-    movl 80(%rdi), %ecx                 /* n */
-.Lsame0:                                /* no split: every count equals bmin */
-    vmovq %xmm7, %rdx                   /* cell1 */
-    vmovq %xmm14, %r8                   /* cell1 = next */
-    movl %r8d, (%rbx,%rdx,4)            /* count[cell1] = next */
-    vmovq %rdx, %xmm13                  /* prev = cell1 */
-    addl %ebp, %edx                     /* longcode = MASH(longcode, bmin + cell1) */
-    movslq %edx, %rdx
-    xorq $27421, %r15
-    addq %rdx, %r15
-    andl $32767, %r15d
 .Louter:
     cmpl %ecx, %r8d
     jge .Ldone
@@ -80,15 +68,26 @@ refine_cells:
     movq %rax, %r8                      /* cell1 = next */
     jmp .Louter
 .Lcell:
-    vmovq %rax, %xmm14
+    vmovq %xmm15, %rdx
+    cmpl $3, %edx
+    jne .Lcell2
+    movq %rax, %r14                     /* One1 mode: next in r14, cell1 in rdi */
+    movq %r8, %rdi
+    jmp .LpickOne1
+.Lcell2:
+    cmpl $2, %edx
+    jne .Lcell3
+    movq %rax, %r14                     /* Pair mode: next in r14, cell1 in r12 */
+    movq %r8, %r12
+    jmp .LpickPair
+.Lcell3:
     vmovq %r8, %xmm7                    /* cell1 */
-    vmovq %xmm15, %rax
-    cmpl $3, %eax
-    je .LpickOne1
-    cmpl $2, %eax
-    je .LpickPair
-    cmpl $1, %eax
-    je .LpickFast
+    cmpl $1, %edx
+    jne .Lcell4
+    movq %rax, %rdi                     /* Fast mode: next in rdi */
+    jmp .LpickFast
+.Lcell4:
+    movq %rax, %rsi                     /* Mem mode: next in rsi (posp is recomputed at the cell's end) */
     jmp .LpickMem
 .LpickOne1:
 .LOne1:
@@ -112,8 +111,19 @@ refine_cells:
     incq %r8
     cmpq %r9, %r8
     jle .LOne1e
-    jmp .Lsame0
+    movq %r14, %r8                      /* cell1 = next */
+    movl %r8d, (%rbx,%rdi,4)            /* count[cell1] = next */
+    vmovq %rdi, %xmm13                  /* prev = cell1 */
+    movl %edi, %edx
+    addl %ebp, %edx                     /* longcode = MASH(longcode, bmin + cell1) */
+    movslq %edx, %rdx
+    xorq $27421, %r15
+    addq %rdx, %r15
+    andl $32767, %r15d
+    jmp .Louter
 .LOne1d:
+    vmovq %rdi, %xmm7
+    vmovq %r14, %xmm14
     movl %ebp, %esi
     jmp .LOne1m
 .LOne1c:
@@ -164,8 +174,20 @@ refine_cells:
     incq %r8
     cmpq %r9, %r8
     jle .LPaire
-    jmp .Lsame
+    movl 80(%rdi), %ecx                 /* n */
+    movq %r14, %r8                      /* cell1 = next */
+    movl %r8d, (%rbx,%r12,4)            /* count[cell1] = next */
+    vmovq %r12, %xmm13                  /* prev = cell1 */
+    movl %r12d, %edx
+    addl %ebp, %edx                     /* longcode = MASH(longcode, bmin + cell1) */
+    movslq %edx, %rdx
+    xorq $27421, %r15
+    addq %rdx, %r15
+    andl $32767, %r15d
+    jmp .Louter
 .LPaird:
+    vmovq %r12, %xmm7
+    vmovq %r14, %xmm14
     movl %ebp, %esi
     jmp .LPairm
 .LPairc:
@@ -221,8 +243,20 @@ refine_cells:
     incq %r8
     cmpq %r9, %r8
     jle .LFaste
-    jmp .Lsame
+    vmovq %xmm6, %rcx
+    movl 80(%rcx), %ecx                 /* n */
+    vmovq %xmm7, %rdx                   /* cell1 */
+    movq %rdi, %r8                      /* cell1 = next */
+    movl %r8d, (%rbx,%rdx,4)            /* count[cell1] = next */
+    vmovq %rdx, %xmm13                  /* prev = cell1 */
+    addl %ebp, %edx                     /* longcode = MASH(longcode, bmin + cell1) */
+    movslq %edx, %rdx
+    xorq $27421, %r15
+    addq %rdx, %r15
+    andl $32767, %r15d
+    jmp .Louter
 .LFastd:
+    vmovq %rdi, %xmm14
     movl %ebp, %esi
     jmp .LFastm
 .LFastc:
@@ -306,8 +340,22 @@ refine_cells:
     incq %r8
     cmpq %r9, %r8
     jle .LMeme
-    jmp .LsameR
+    vmovq %xmm6, %rdi
+    movl 80(%rdi), %ecx                 /* n */
+    vmovq %xmm7, %rdx                   /* cell1 */
+    movq %rsi, %r8                      /* cell1 = next */
+    movq 56(%rdi), %rsi
+    leaq 8(%rsi,%rcx,4), %rsi           /* posp */
+    movl %r8d, (%rbx,%rdx,4)            /* count[cell1] = next */
+    vmovq %rdx, %xmm13                  /* prev = cell1 */
+    addl %ebp, %edx                     /* longcode = MASH(longcode, bmin + cell1) */
+    movslq %edx, %rdx
+    xorq $27421, %r15
+    addq %rdx, %r15
+    andl $32767, %r15d
+    jmp .Louter
 .LMemd:
+    vmovq %rsi, %xmm14
     movl %ebp, %esi
     jmp .LMemm
 .LMemc:
@@ -345,12 +393,6 @@ refine_cells:
     cmpq %r9, %r8
     jle .LMemc
     jmp .Lsplit0
-.LsameR:
-    vmovq %xmm6, %rdi
-    movq 56(%rdi), %rsi
-    movl 80(%rdi), %ecx
-    leaq 8(%rsi,%rcx,4), %rsi           /* posp */
-    jmp .Lsame0
 .Lsplit0:
     vmovq %xmm6, %rdi
     vmovq %xmm7, %rcx                   /* cell1 */
