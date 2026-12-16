@@ -1,7 +1,7 @@
 import Track4.Sp.Fn.Search.Sweep
 import Track4.Sp.Fn.Search.Spec
-import Track4.Fn.Search.Emit
 import HexGraphIso.Nauty.Sparse.Search
+import Track4.Shared.Fn.Search.Emit
 
 /-!
 # The words a sparse node emits (hand-maintained)

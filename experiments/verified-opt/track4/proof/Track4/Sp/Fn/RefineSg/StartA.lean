@@ -2,7 +2,8 @@ import Track4.Sp.Fn.RefineSg.StartPure
 import Track4.Sp.Fn.RefineSg.Pro0
 import Track4.Sp.Fn.RefineSg.Finish
 import Track4.Sp.Fn.DenseNextelement
-import Track4.Fn.Refine.Pick
+import Track4.Shared.Fn.Refine.Pick
+import Track4.Shared.Lib.IO
 
 /-!
 # `refine_sg`'s start, part 1: the active scan's states and its entry (directives 116-126)

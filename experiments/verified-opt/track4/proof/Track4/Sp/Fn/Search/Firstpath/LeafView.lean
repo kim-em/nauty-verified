@@ -1,5 +1,4 @@
 import Track4.Sp.Fn.Search.Firstpath.TailProc
-import Track4.Fn.Refine1.PlaceQuad
 
 /-!
 # `firstpathnode0`'s leaf path: blocks of cells and the memory it writes

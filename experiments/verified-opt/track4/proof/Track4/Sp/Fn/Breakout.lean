@@ -5,6 +5,7 @@ import Kraken.X64.OmniSemantics
 import Kraken.X64.SysV
 import Kraken.X64.Sep
 import Kraken.SeparationTactics
+import HexGraphIso.Nauty.Spec.Equivariance
 
 /-!
 # Functional correctness of gcc's `breakout`

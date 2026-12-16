@@ -1,4 +1,5 @@
 import Track4.Fn.Refine1.PlaceScan
+import Track4.Shared.Fn.Refine1.PlaceAct
 
 /-!
 # A new group's start in `active` (`L408be1`, indices 248–256)
@@ -62,16 +63,6 @@ theorem or_spec (E : Env n) (hok : E.Ok) (v : Nat) (hv : v < n) {P : MachineStat
     BitVec.setWidth_eq, u64_ofNat, bitsU, BitVec.ofInt_natCast]
 
 end Bit
-
-theorem ofN32_inj {a b : Nat} (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) :
-    decide (BitVec.ofNat 32 a = BitVec.ofNat 32 b) = decide (a = b) := by
-  simp only [decide_eq_decide]
-  constructor
-  · intro h
-    have := congrArg BitVec.toNat h
-    simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this
-    exact this
-  · intro h; rw [h]
 
 /-- `L408be1` (index 248), in the group of `bmin + j`: `longcode`, `maxpos`, `bucket` done. -/
 structure G248 (C : PC n) (j : Nat) (x : Int) (w : BitVec 64) (bk : Nat → Int)

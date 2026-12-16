@@ -3,6 +3,7 @@ import Track4.Lib.Nauty
 import NautyVerified.Spec.Setwords
 import HexGraphIso.Nauty.Search.Search
 import HexGraphIso.Nauty.Invariant.OrbitComplete
+import Track4.Shared.Lib.NautyState
 
 /-!
 # nauty's state in the dense image
@@ -44,9 +45,6 @@ open NautyVerified.Spec (SetRep)
 open Hex.GraphIso.Nauty (VSet Search)
 
 /-! ## Values of cells -/
-
-/-- A pointer as the value of an 8-byte cell. -/
-abbrev ptr (p : BitVec 64) : Int := (p.toNat : Int)
 
 /-- A signed `int` array holding `o`. -/
 def intsZ (o : Array Int) : Nat → Int := fun i => o[i]!
@@ -670,11 +668,6 @@ theorem statics_zero :
 
 /-! ## Arrays, sets, graphs and partitions -/
 
-/-- `n` cells of `k` bytes from `p` holding `vs`, in a block of `cap ≥ n` cells (a
-`DYNALLSTAT` array of capacity `cap`; the cells past `n` are owned, contents unknown). -/
-def ArrCap (k : Nat) (p : BitVec 64) (vs : Nat → Int) (n cap : Nat) : Mem 64 → Prop :=
-  CellsAt k p vs n ⋆ Owned (k * (cap - n)) (cellAddr k p n)
-
 /-- `M` setwords from `p` representing `s`, in a block of `cap` setwords. -/
 def SetCap {n : Nat} (p : BitVec 64) (M cap : Nat) (s : VSet n) : Mem 64 → Prop := fun m =>
   ∃ ws : Nat → BitVec 64, SetRep ws M s ∧ ArrCap 8 p (words ws) M cap m
@@ -684,24 +677,6 @@ def SetCap {n : Nat} (p : BitVec 64) (M cap : Nat) (s : VSet n) : Mem 64 → Pro
 def GraphAt {n : Nat} (g : BitVec 64) (M : Nat) (gw : Nat → BitVec 64) (rows : Array (VSet n)) :
     Mem 64 → Prop := fun m =>
   (∀ v < n, SetRep (fun w => gw (M * v + w)) M rows[v]!) ∧ CellsAt 8 g (words gw) (M * n) m
-
-/-- `lab` and `ptn` make a partition nest on `n` vertices whose finest partition is closed at
-`level`: `lab` is a permutation of `0 .. n-1`, `ptn`'s values fit an `int`, and the last
-position ends a cell at `level` (the facts `targetcell`, `bestcell` and `refine` read). The
-partition at level `l` has a cell end at `i` exactly when `ptn[i] ≤ l`
-(HexGraphIso's `cells ptn l n`). -/
-structure PartOk (n level : Nat) (lab ptn : Array Nat) : Prop where
-  labSize : lab.size = n
-  labSmall : ∀ j < n, lab[j]! < n
-  labSurj : ∀ v < n, ∃ j < n, lab[j]! = v
-  ptnSize : ptn.size = n
-  ptnSmall : ∀ x < n, ptn[x]! < 2147483648
-  ptnLast : ptn[n - 1]! ≤ level
-
-/-- The `lab` and `ptn` arrays at `pl` and `pp` hold the partition nest `(lab, ptn)`, closed at
-`level`. -/
-def PartAt (pl pp : BitVec 64) (n level : Nat) (lab ptn : Array Nat) : Mem 64 → Prop := fun m =>
-  PartOk n level lab ptn ∧ (CellsAt 4 pl (arrInt lab) n ⋆ CellsAt 4 pp (arrInt ptn) n) m
 
 /-- `canong`'s first `samerows` rows represent `rows` (Clight `CanongAt`). -/
 def CanongAt {n : Nat} (c : BitVec 64) (M : Nat) (rows : Array (VSet n)) (samerows : Nat) :
@@ -718,33 +693,6 @@ def AutosAt {n : Nat} (ws : BitVec 64) (M capD : Nat) (autos : Array (VSet n × 
     (∀ i < autos.size, SetRep (fun w => ww (2 * M * i + w)) M autos[i]!.1 ∧
       SetRep (fun w => ww (2 * M * i + M + w)) M autos[i]!.2) ∧
     ArrCap 8 ws (words ww) (2 * 500 * M) capD m
-
-/-- A `DYNALLSTAT` block: `cap` cells of `k` bytes at the pointer `p` (both as the values of
-their statics), contents unknown. With `cap = 0` it is empty, whatever `p` holds. A nonempty
-block does not wrap (`0 ≤ p`, `p + k * cap ≤ 2^47`; the size cell is nonnegative, since code compares it unsigned, which `nauty_zalloc`'s contract gives for
-fresh blocks): code that reuses a cached block compares `p < p + k * m`. -/
-def DynBlock (k : Nat) (cap p : Int) : Mem 64 → Prop := fun m =>
-  0 ≤ cap ∧ (cap.toNat = 0 ∨ (0 ≤ p ∧ p + k * cap.toNat ≤ 2 ^ 47)) ∧
-    Owned (k * cap.toNat) (BitVec.ofInt 64 p) m
-
-theorem DynBlock.bound {k : Nat} {cap p : Int} {m : Mem 64} (h : DynBlock k cap p m)
-    (hc : cap.toNat ≠ 0) : 0 ≤ p ∧ p + k * cap.toNat ≤ 2 ^ 47 :=
-  h.2.1.resolve_left hc
-
-theorem DynBlock.cap_nonneg {k : Nat} {cap p : Int} {m : Mem 64} (h : DynBlock k cap p m) :
-    0 ≤ cap := h.1
-
-theorem DynBlock.owned {k : Nat} {cap p : Int} {m : Mem 64} (h : DynBlock k cap p m) :
-    Owned (k * cap.toNat) (BitVec.ofInt 64 p) m := h.2.2
-
-theorem DynBlock.intro {k : Nat} {cap p : Int} {m : Mem 64} (hc : 0 ≤ cap)
-    (hb : cap.toNat = 0 ∨ (0 ≤ p ∧ p + k * cap.toNat ≤ 2 ^ 47))
-    (h : Owned (k * cap.toNat) (BitVec.ofInt 64 p) m) : DynBlock k cap p m := ⟨hc, hb, h⟩
-
-theorem DynBlock.zero (k : Nat) (p : Int) : DynBlock k 0 p = emp := by
-  funext m; simp only [DynBlock, Int.le_refl, Int.toNat_zero, true_or, true_and, Nat.mul_zero]
-  have h : Owned 0 (BitVec.ofInt 64 p) = emp := by simp
-  rw [h]
 
 /-! ## The target-cell list -/
 
@@ -771,9 +719,6 @@ def tcParent (chain : List TcNode) (level : Nat) : BitVec 64 :=
   else ((chain[level - 2]?).map (·.1)).getD 0
 
 /-! ## The search state -/
-
-/-- `NAUTY_INFINITY` for 32-bit `int`s. -/
-abbrev nautyInf : Nat := 2000000002
 
 /-- The automorphism workspace holds this many `(fix, mcr)` pairs. -/
 abbrev wsPairs : Nat := 500
@@ -1010,17 +955,6 @@ def NautyStatics {n : Nat} (S : SLoc) (ctx : Hex.GraphIso.Nauty.Ctx n) (st : Sea
 
 Separated byte blocks have no address in common; so do separated cells. -/
 
-theorem sep_disjoint {bs cs : List UInt8} {a c : BitVec 64} {R : Mem 64 → Prop} {m : Mem 64}
-    (h : m =⋆ Eq (bs.At a) ⋆ Eq (cs.At c) ⋆ R) {i j : Nat} (hi : i < bs.length)
-    (hj : j < cs.length) : a + BitVec.ofNat 64 i ≠ c + BitVec.ofNat 64 j := by
-  obtain ⟨_, _, _, _, ⟨x, y, _, hd, hx, hy⟩, _⟩ := h
-  subst hx hy
-  intro he
-  have h1 : a + BitVec.ofNat 64 i ∈ bs.At a := (mem_At_iff _ _ _).2 ⟨i, hi, rfl⟩
-  have h2 : a + BitVec.ofNat 64 i ∈ cs.At c := (mem_At_iff _ _ _).2 ⟨j, hj, he⟩
-  exact (ExtHashMap.eq_empty_iff_forall_not_mem.mp hd (a + BitVec.ofNat 64 i))
-    (ExtHashMap.mem_inter_iff.2 ⟨h1, h2⟩)
-
 /-- Two separated cells have different addresses. -/
 theorem cell_ne {k k' : Nat} {a c : BitVec 64} {v w : Int} {R : Mem 64 → Prop} {m : Mem 64}
     (h : m =⋆ cell k a v ⋆ cell k' c w ⋆ R) (hk : 0 < k) (hk' : 0 < k') : a ≠ c := by
@@ -1051,18 +985,6 @@ theorem SInv.partOk {n : Nat} {st : Search n} (h : SInv st) (hn : n < 1073741824
   ptnSize := h.ptnSize
   ptnSmall x hx := by rcases h.ptnVals x hx with h' | h' <;> (try simp only [nautyInf] at h') <;> omega
   ptnLast := Nat.le_trans h.ptnLast hl
-
-/-- `PartAt` from the two arrays and `PartOk`. -/
-theorem PartAt.intro {pl pp : BitVec 64} {n level : Nat} {lab ptn : Array Nat}
-    {R : Mem 64 → Prop} {m : Mem 64} (hp : PartOk n level lab ptn)
-    (h : m =⋆ CellsAt 4 pl (arrInt lab) n ⋆ CellsAt 4 pp (arrInt ptn) n ⋆ R) :
-    m =⋆ PartAt pl pp n level lab ptn ⋆ R :=
-  sep_pure.2 ⟨hp, h⟩
-
-theorem PartAt.elim {pl pp : BitVec 64} {n level : Nat} {lab ptn : Array Nat}
-    {R : Mem 64 → Prop} {m : Mem 64} (h : m =⋆ PartAt pl pp n level lab ptn ⋆ R) :
-    PartOk n level lab ptn ∧ (m =⋆ CellsAt 4 pl (arrInt lab) n ⋆ CellsAt 4 pp (arrInt ptn) n ⋆ R) :=
-  sep_pure.1 h
 
 /-! ## The statics at entry -/
 

@@ -1,4 +1,5 @@
 import Track4.Sp.Fn.T3Targetcell.Segs
+import Track4.Shared.Lib.Nauty
 
 /-!
 # Helpers for `t3s_targetcell`'s cell-body segments (agent ST3)

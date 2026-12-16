@@ -9,6 +9,7 @@ import Kraken.X64.OmniSemantics
 import Kraken.X64.SysV
 import Kraken.X64.Sep
 import Kraken.SeparationTactics
+import Track4.Fn.KStep
 
 /-!
 # Functional correctness of gcc's `fmperm`

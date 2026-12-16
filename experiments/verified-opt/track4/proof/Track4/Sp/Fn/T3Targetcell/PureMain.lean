@@ -1,5 +1,6 @@
 import Track4.Sp.Fn.T3Targetcell.PureCount
-import Track4.Lib.Target
+import Track4.Shared.Lib.NautyState
+import Track4.Shared.Lib.Target
 
 /-!
 # `t3s_targetcell`'s model computes HexGraphIso's `Sparse.targetcell`

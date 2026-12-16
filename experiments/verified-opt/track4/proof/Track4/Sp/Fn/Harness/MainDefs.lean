@@ -1,7 +1,7 @@
 import Track4.Sp.Fn.Harness.SparsenautyPure
 import Track4.Sp.Lib.NautyTop
-import Track4.Fn.Harness.MainPure
 import NautyVerified.Statement.SparseExpected
+import Track4.Shared.Fn.Harness.MainDefs
 
 /-!
 # What the sparse `main`'s input loops read and compute (pure)

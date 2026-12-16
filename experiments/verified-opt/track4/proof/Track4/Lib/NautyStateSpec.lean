@@ -2,6 +2,7 @@ import Track4.Lib.NautyState
 import Track4.Lib.IO
 import Track4.Contract
 import NautyVerified.Spec.NodeOk
+import Track4.Shared.Lib.NautyStateSpec
 
 /-!
 # Contract templates over nauty's state
@@ -68,10 +69,6 @@ open Track4.Dense Track4.IO
 /-- Memory nobody owns any more. -/
 def Junk : Mem 64 → Prop := fun _ => True
 
-/-- An `int` argument passed on the stack: the 8-byte slot at `a`, whose low 32 bits are `x`. -/
-def ArgInt (a : BitVec 64) (x : Int) : Mem 64 → Prop := fun m =>
-  ∃ v : BitVec 64, v.setWidth 32 = BitVec.ofInt 32 x ∧ cell 8 a v.toInt m
-
 /-! ## `targetcell` -/
 
 /-- `targetcell`'s entry in the dense image (chunk 52, `0x4091b0`). -/
@@ -107,25 +104,11 @@ def targetcellSpec (Heap : Mem 64 → Prop) {n : Nat} (rows : Array (VSet n)) (g
 
 /-! ## `firstpathnode0` -/
 
-/-- How nauty.c's nodes return an `Exit` (Clight `exitValue`): the returned level and the
-`needshortprune` flag. -/
-def exitValue (level : Nat) : Hex.GraphIso.Nauty.Exit → Int × Bool
-  | .done => (level, false)
-  | .unwind target short => (target, short)
-  | .fuel => (level, false)
-
-/-- The node fuel HexGraphIso uses at `level`. -/
-abbrev nodeFuel (n level : Nat) : Nat := n + 3 - level
-
 /-- HexGraphIso's node at `level`, as nauty.c runs it (`inf = NAUTY_INFINITY`,
 `tc_level = 100`). -/
 abbrev hexNode {n : Nat} (first : Bool) (ctx : Hex.GraphIso.Nauty.Ctx n) (level numcells : Nat)
     (st : Search n) : Hex.GraphIso.Nauty.Exit × Search n :=
   Hex.GraphIso.Nauty.node first ctx nautyInf 100 (nodeFuel n level) level numcells st
-
-/-- The active set `refine` takes (Clight `Dispatch.ActiveOk`). -/
-def ActiveOk {n : Nat} (ptn : Array Nat) (level numcells : Nat) (active : VSet n) : Prop :=
-  (∀ v, active.mem v = true → v = 0 ∨ ptn[v - 1]! ≤ level) ∧ active.card ≤ numcells
 
 /-- The dense node precondition (Clight `denseNodeOk`). -/
 def denseNodeOk {n k : Nat} (G : Hex.GraphIso.Colored n k) (first : Bool) (level numcells : Nat)

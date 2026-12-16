@@ -1,4 +1,5 @@
 import Track4.Sp.Fn.T3Targetcell.Segs
+import Track4.Shared.Lib.Nauty
 
 /-!
 # `t3s_targetcell`: the scan's cell entry, fill loop and size store (agent ST2)

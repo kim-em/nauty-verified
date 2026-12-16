@@ -1,6 +1,5 @@
 import Track4.Sp.Fn.RefineSg.DistCTDefs
 import Track4.Sp.Fn.Search.Spec
-import Track4.Lib.IO
 
 /-!
 # `TailSeg`: the `bit[]` loads (1397, 1432, 1483, 1498)

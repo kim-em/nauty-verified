@@ -1,6 +1,7 @@
 import Track4.Lib.NautyStateSpec
 import Track4.Lib.Memset
 import NautyVerified.Spec.RefineFuel
+import Track4.Shared.Lib.Refine
 
 /-!
 # The common contract of `refine` and `refine1`
@@ -28,18 +29,9 @@ open NautyVerified.Spec (SetRep)
 open Hex.GraphIso.Nauty (VSet RefineSt)
 open Track4.Dense Track4.NautyState
 
-/-- `M` setwords at `p` representing `s`. -/
-def SetAt {n : Nat} (p : BitVec 64) (M : Nat) (s : VSet n) : Mem 64 → Prop := fun m =>
-  ∃ ws : Nat → BitVec 64, SetRep ws M s ∧ CellsAt 8 p (words ws) M m
-
 /-- HexGraphIso's state at `refine`'s entry (Clight `initSt`). -/
 def initSt {n : Nat} (lab ptn : Array Nat) (active : VSet n) (numcells : Nat) : RefineSt n :=
   { lab, ptn, active, numcells, hint := 0, maxpos := 0, longcode := numcells }
-
-/-- The stack arguments `active`, `code`, `m`, `n` above the return address `r`. -/
-def StackArgs (r : BitVec 64) (pact pcode : BitVec 64) (M n : Nat) : Mem 64 → Prop :=
-  cell 8 (r + 8) (ptr pact) ⋆ cell 8 (r + 16) (ptr pcode) ⋆ StackInt (r + 24) M ⋆
-    StackInt (r + 32) n
 
 /-- What `refine` reads and writes, holding the state `st` (`lab`, `ptn`, `*numcells`,
 `active`), with the graph and naugraph.c's statics. `count` (`n` ints) is scratch. -/
@@ -47,21 +39,6 @@ def RefineMem {n : Nat} (ctx : Hex.GraphIso.Nauty.Ctx n) (g : BitVec 64) (gw : N
     (pl pp pnc pcnt pact : BitVec 64) (st : RefineSt n) (dnSz dn : Int) : Mem 64 → Prop :=
   GraphAt g M gw ctx.g ⋆ CellsAt 4 pl (arrInt st.lab) n ⋆ CellsAt 4 pp (arrInt st.ptn) n ⋆
     cell 4 pnc st.numcells ⋆ Owned (4 * n) pcnt ⋆ SetAt pact M st.active ⋆ NaugraphAt dnSz dn
-
-/-- The facts about the arguments `refine` needs (Clight `PreOk` and `StOk` of `initSt`). -/
-structure RefinePre (n M level : Nat) (lab ptn : Array Nat) (numcells : Nat) : Prop where
-  n0 : 0 < n
-  nlt : n < 1073741824
-  nM : n ≤ 64 * M
-  M0 : 0 < M
-  Mlt : M < 33554432
-  levlt : level < 2147483648
-  labSize : lab.size = n
-  labSmall : ∀ i < n, lab[i]! < n
-  ptnSize : ptn.size = n
-  ptnSmall : ∀ i < n, ptn[i]! < 2147483648
-  ptnLast : ptn[n - 1]! ≤ level
-  ncle : numcells ≤ n
 
 /-- **The contract of `refine` and `refine1`** at `entry`, with `d` bytes of stack: memory goes
 from `initSt lab ptn active numcells` to HexGraphIso's `refine ctx level lab ptn active

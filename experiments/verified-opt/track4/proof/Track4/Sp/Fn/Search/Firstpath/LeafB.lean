@@ -1,5 +1,7 @@
 import Track4.Sp.Fn.Search.Firstpath.LeafA
 import Track4.Sp.Fn.Search.PruneAvx
+import Track4.Shared.Fn.Refine1.PlacePlace
+import Track4.Shared.Fn.Refine1.PlaceQuad
 
 /-!
 # `firstpathnode0`'s leaf path: the `firstlab := lab` loops

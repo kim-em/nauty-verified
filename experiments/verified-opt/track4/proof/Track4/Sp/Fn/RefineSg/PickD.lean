@@ -1,6 +1,5 @@
 import Track4.Sp.Fn.RefineSg.PickWS
 import Track4.Sp.Fn.Search.Spec
-import Track4.Lib.IO
 
 /-!
 # `refine_sg`'s splitter choice: the last queue entry (directives 418-442)

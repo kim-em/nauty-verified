@@ -1,4 +1,5 @@
 import Track4.Sp.Fn.T3Targetcell.ST1Lib
+import Track4.Shared.Lib.Nauty
 
 /-!
 # `t3s_targetcell`: the cell loop's tail (`SegK0`, `SegCmp`, `SegCnext`), `.Lsc_best`

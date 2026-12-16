@@ -1,4 +1,5 @@
 import Track4.Sp.Fn.T3Cs.Defs
+import Track4.Fn.KStep
 
 /-!
 # `t3s_cs`, part 3: the CELLSTART init's entry (19-24), head (25-28) and singleton exit (60-62)

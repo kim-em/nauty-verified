@@ -2,6 +2,7 @@ import Track4.Lib.Cells
 import Track4.Sp.Fn.Nextelement
 import Kraken.ToBytes
 import Track4.Contract
+import Track4.Shared.Lib.Nauty
 
 /-!
 # Representation lemmas for the nauty function contracts

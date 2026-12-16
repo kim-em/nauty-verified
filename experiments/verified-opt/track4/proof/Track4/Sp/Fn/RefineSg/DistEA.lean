@@ -1,6 +1,5 @@
 import Track4.Sp.Fn.RefineSg.DistDefs
 import Track4.Sp.Fn.Search.Spec
-import Track4.Lib.IO
 
 /-!
 # `EntrySeg`, part A: 196-203 (to the `bit[]` load at 204)

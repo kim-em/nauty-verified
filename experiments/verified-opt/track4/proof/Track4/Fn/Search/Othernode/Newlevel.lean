@@ -1,4 +1,5 @@
 import Track4.Fn.Search.Othernode.Prune
+import Track4.Shared.Fn.Search.Othernode.Newlevel
 
 /-!
 # `othernode0`: the prune tail's `newlevel` block (`L40264b`, index 274, to `L402580`, 217)
@@ -25,19 +26,6 @@ open Track4.Search.Firstpath (Env Outer fp_conv ofInt_ptr storeInt_val)
 open Track4.IO (rip_addr ite_True' ite_False')
 open Track4.Fn.Doref (sep_at store_at ofInt_bytes8)
 
-/-- A 32-bit `lea -1(%r), %e`. -/
-theorem lea32m1i (r : BitVec 64) (a : Int) (c : Int64) (hr : r.setWidth 32 = BitVec.ofInt 32 a)
-    (hc : c.toInt = -1) :
-    BitVec.setWidth 32 (r + BitVec.ofInt 64 c.toInt) = BitVec.ofInt 32 (a - 1) := by
-  rw [hc, BitVec.setWidth_add _ _ (by decide), hr,
-    show BitVec.setWidth 32 (BitVec.ofInt 64 (-1)) = BitVec.ofInt 32 (-1) by decide,
-    Int.sub_eq_add_neg, BitVec.ofInt_add]
-
-theorem lea32m1 (r : BitVec 64) (a : Nat) (c : Int64) (hr : r.setWidth 32 = BitVec.ofNat 32 a)
-    (hc : c.toInt = -1) :
-    BitVec.setWidth 32 (r + BitVec.ofInt 64 c.toInt) = BitVec.ofInt 32 ((a : Int) - 1) :=
-  lea32m1i r a c (by rw [hr, BitVec.ofInt_natCast]) hc
-
 theorem lea32m1n (a : Nat) (c : Int64) (hc : c.toInt = -1) :
     BitVec.setWidth 32 (BitVec.ofNat 64 (BitVec.setWidth 64 (BitVec.ofNat 32 a)).toNat +
       BitVec.ofInt 64 c.toInt) = BitVec.ofInt 32 ((a : Int) - 1) :=
@@ -50,9 +38,6 @@ theorem sw32_64 (x : BitVec 32) : BitVec.setWidth 32 (BitVec.setWidth 64 x) = x 
 
 theorem toInt32_ofInt {e : Int} (h1 : -2 ^ 31 ≤ e) (h2 : e < 2 ^ 31) : (BitVec.ofInt 32 e).toInt = e := by
   rw [BitVec.toInt_ofInt]; simp only [Int.bmod]; split <;> omega
-
-theorem toInt32_ofNat {a : Nat} (h : a < 2 ^ 31) : (BitVec.ofNat 32 a).toInt = a := by
-  rw [BitVec.toInt_eq_toNat_of_msb] <;> simp [BitVec.msb_eq_decide] <;> omega
 
 theorem eq32ni {a : Nat} {b : Int} (ha : a < 2 ^ 31) (hb1 : -2 ^ 31 ≤ b) (hb2 : b < 2 ^ 31) :
     BitVec.ofNat 32 a = BitVec.ofInt 32 b ↔ b = a := by

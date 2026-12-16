@@ -1,10 +1,10 @@
 import Track4.Sp.Fn.Search.SInv
-import Track4.Fn.Search.Sweep
 import NautyVerified.Spec.SparseSweepOk
 import HexGraphIso.Nauty.Sparse.PolicyScratch
 import HexGraphIso.Nauty.Sparse.ReturnOrigin
 import HexGraphIso.Nauty.Policy.Filters
 import Track4.Fn.Search.Firstpath.ShortPure
+import Track4.Shared.Fn.Search.Sweep
 
 /-!
 # The sparse sweep: node/sweep unfoldings and the sweep invariants (hand-maintained)

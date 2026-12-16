@@ -1,5 +1,6 @@
 import Track4.Fn.T3Refine.Segs
 import Track4.Fn.T3Refine.Plumb
+import Track4.Shared.Fn.T3Refine.Entry
 
 /-!
 # `t3_refine`'s fast path: the memory at the first `push` (Tier B)
@@ -24,12 +25,6 @@ open Hex.GraphIso.Nauty (VSet RefineSt)
 
 /-! ## Values of cells -/
 
-theorem cell_mod {k : Nat} {a : BitVec 64} {x y : Int} (h : x % 2 ^ (8 * k) = y % 2 ^ (8 * k)) :
-    cell k a x = cell k a y := by
-  unfold cell
-  rw [← Int.toBytes_emod k x, ← Int.toBytes_emod k y]
-  simp only [Int.take, h]
-
 /-- A 4-byte cell's value read as a signed 32-bit integer. -/
 theorem cell4_sx (a : BitVec 64) (v : Int) : cell 4 a (BitVec.ofInt 32 v).toInt = cell 4 a v :=
   cell_mod (by rw [BitVec.toInt_ofInt]; exact Int.bmod_emod)
@@ -46,10 +41,6 @@ theorem cells8_ofInt (a : BitVec 64) (vs : Nat → Int) : ∀ n,
     CellsAt 8 a (wd fun i => BitVec.ofInt 64 (vs i)) n = CellsAt 8 a vs n
   | 0 => rfl
   | n + 1 => by simp only [CellsAt]; rw [cells8_ofInt a vs n]; simp only [wd, cell8_ofInt]
-
-theorem cell8_nat (a : BitVec 64) (v : Int) :
-    cell 8 a ((BitVec.ofInt 64 v).toNat : Int) = cell 8 a v :=
-  cell_mod (by rw [BitVec.toNat_ofInt]; omega)
 
 theorem I32_sx (v : Int) : I32 (BitVec.ofInt 32 v).toInt := by
   have h1 := BitVec.le_toInt (BitVec.ofInt 32 v)
@@ -150,45 +141,6 @@ theorem owned_lt {n : Nat} {a b : BitVec 64} {bs : List UInt8} {F : Mem 64 → P
   exact not_mem_empty h4
 
 /-! ## naugraph.c's work blocks -/
-
-/-- A block of at least `need` cells: the first `need` cells and the rest owned. -/
-theorem dyn_split {k need : Nat} {cap p : Int} {F : Mem 64 → Prop} {m : Mem 64}
-    (h : m =⋆ DynBlock k cap p ⋆ F) (hn0 : 0 < need) (hc : (need : Int) ≤ cap) :
-    ∃ vs, m =⋆ CellsAt k (BitVec.ofInt 64 p) vs need ⋆
-      (Owned (k * (cap.toNat - need)) (cellAddr k (BitVec.ofInt 64 p) need) ⋆ F) := by
-  obtain ⟨m1, m2, hu, hd, hb, h2⟩ := h
-  have hbd := hb.bound (by omega)
-  have ho := hb.owned
-  rw [show k * cap.toNat = k * need + k * (cap.toNat - need) by
-    rw [← Nat.mul_add]; congr 1; omega, Owned.split _ _ _ (by
-      rw [← Nat.mul_add]
-      have : k * (need + (cap.toNat - need)) = k * cap.toNat := by congr 1; omega
-      omega)] at ho
-  obtain ⟨m3, m4, hu', hd', h3, h4⟩ := ho
-  obtain ⟨vs, h3⟩ := Track4.CellsAt.of_owned k _ need m3 (by
-    have : k * need ≤ k * cap.toNat := Nat.mul_le_mul_left _ (by omega)
-    omega) h3
-  refine ⟨vs, ?_⟩
-  have h5 : m =⋆ (CellsAt k (BitVec.ofInt 64 p) vs need ⋆
-      Owned (k * (cap.toNat - need)) (cellAddr k (BitVec.ofInt 64 p) need)) ⋆ F :=
-    ⟨m1, m2, hu, hd, ⟨m3, m4, hu', hd', h3, h4⟩, h2⟩
-  rw [sep_assoc] at h5
-  exact h5
-
-/-- The first `need` cells and the rest, back to the block. -/
-theorem dyn_join {k need : Nat} {cap p : Int} {vs : Nat → Int} {m : Mem 64}
-    (hc : (need : Int) ≤ cap) (h0 : 0 ≤ p) (hb : p + k * cap.toNat ≤ 2 ^ 47)
-    (h : (CellsAt k (BitVec.ofInt 64 p) vs need ⋆
-      Owned (k * (cap.toNat - need)) (cellAddr k (BitVec.ofInt 64 p) need)) m) :
-    DynBlock k cap p m := by
-  have hle : k * need ≤ k * cap.toNat := Nat.mul_le_mul_left _ (by omega)
-  refine Track4.NautyState.DynBlock.intro (by omega) (Or.inr ⟨h0, hb⟩) ?_
-  rw [show k * cap.toNat = k * need + k * (cap.toNat - need) by
-    rw [← Nat.mul_add]; congr 1; omega, Owned.split _ _ _ (by
-      rw [← Nat.mul_add]
-      have : k * (need + (cap.toNat - need)) = k * cap.toNat := by congr 1; omega
-      omega)]
-  exact sep_mono (fun m' h => Track4.CellsAt.owned k _ vs need m' (by omega) h) (fun _ h => h) h
 
 /-- naugraph.c's statics but the three block pointers. -/
 def NgRest (nb : NaugraphF → Int) : Mem 64 → Prop :=

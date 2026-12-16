@@ -1,6 +1,5 @@
 import Track4.Sp.Fn.Search.Othernode.PruneProc
 import Track4.Sp.Fn.Search.Othernode.Canonproc
-import Track4.Fn.Refine1.PlaceQuad
 
 /-!
 # `othernode0`: the better leaf's install (pure part and memory carving)

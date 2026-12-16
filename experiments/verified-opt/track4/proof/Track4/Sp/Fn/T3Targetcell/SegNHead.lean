@@ -1,4 +1,5 @@
 import Track4.Sp.Fn.T3Targetcell.SegNLib
+import Track4.Shared.Lib.Nauty
 
 /-!
 # `SegN`, the head of `.Lsc_N` (agent ST4): load `c = NNTCELL[e[ep]]`, then the singleton test,

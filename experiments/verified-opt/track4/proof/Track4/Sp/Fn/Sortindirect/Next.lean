@@ -1,6 +1,6 @@
 import Track4.Sp.Fn.Sortindirect.Inv
 import Track4.Sp.Fn.SortFrameMem
-import Track4.Fn.Search.Othernode.Newlevel
+import Track4.Shared.Fn.Search.Othernode.Newlevel
 
 /-!
 # `sortindirect`: `L407d81` (`test r9d; je L407fd4` = epilogue and `ret`; else pop to `L407c38`)
