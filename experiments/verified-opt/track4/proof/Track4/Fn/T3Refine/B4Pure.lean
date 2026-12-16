@@ -90,4 +90,54 @@ theorem lanes_inc (f : Nat → Int) : ∀ m b c, c < m → 0 ≤ f (b + c) →
     rw [this, show 16 * (c + 1) = 16 * c + 16 by omega, Nat.pow_add]
     rw [Nat.mul_add, show (2 : Nat) ^ 16 = 65536 by rfl, Nat.mul_comm (2 ^ (16 * c)) 65536]; omega
 
+theorem lanes_zero (f : Nat → Int) : ∀ m b, (∀ k < m, f (b + k) = 0) → lanes f b m = 0
+  | 0, _, _ => rfl
+  | m + 1, b, h => by
+    have h0 := h 0 (by omega)
+    rw [Nat.add_zero] at h0
+    simp only [lanes, h0, lanes_zero f m (b + 1) (fun k hk => by
+      have := h (k + 1) (by omega); rwa [show b + (k + 1) = b + 1 + k by omega] at this)]
+    rfl
+
+/-- Four lanes fit in 64 bits. -/
+theorem lanes_lt64 {f : Nat → Int} {b m : Nat} (h : LaneOK f b m) (hm : m ≤ 4) : lanes f b m < 2 ^ 64 := by
+  have := lanes_lt f m b h
+  have : 65536 ^ m ≤ 65536 ^ 4 := Nat.pow_le_pow_right (by decide) hm
+  have : (65536 : Nat) ^ 4 = 2 ^ 64 := by decide
+  omega
+
+/-- The tally's start: no member counted. -/
+theorem lanes_tally0 (cnt B0 : Nat → Int) (cell1 bmin bmax : Nat) :
+    lanes (ncTB cnt B0 cell1 bmin bmax 0) bmin (bmax + 1 - bmin) = 0 :=
+  lanes_zero _ _ _ fun k hk => by
+    simp only [ncTB, ncHist_zero]; rw [if_pos ⟨by omega, by omega⟩]
+
+/-- The histogram's lanes are in range while `len < 2^16`. -/
+theorem laneOK_tally (cnt B0 : Nat → Int) (cell1 bmin bmax len : Nat) (hl : len < 65536) :
+    LaneOK (ncTB cnt B0 cell1 bmin bmax len) bmin (bmax + 1 - bmin) := fun k hk => by
+  simp only [ncTB]; rw [if_pos ⟨by omega, by omega⟩]
+  have := ncHist_nonneg cnt cell1 len (bmin + k); have := ncHist_le cnt cell1 len (bmin + k)
+  omega
+
+/-- **One tally step**: adding `2^(16 (count - bmin))` counts the member in its lane. -/
+theorem lanes_tally (cnt B0 : Nat → Int) (cell1 bmin bmax len : Nat)
+    (h1 : (bmin : Int) ≤ cnt (cell1 + len)) (h2 : cnt (cell1 + len) ≤ bmax) :
+    lanes (ncTB cnt B0 cell1 bmin bmax (len + 1)) bmin (bmax + 1 - bmin) =
+      lanes (ncTB cnt B0 cell1 bmin bmax len) bmin (bmax + 1 - bmin) +
+        2 ^ (16 * ((cnt (cell1 + len)).toNat - bmin)) := by
+  generalize hc : (cnt (cell1 + len)).toNat - bmin = c
+  have hcv : cnt (cell1 + len) = ((bmin + c : Nat) : Int) := by omega
+  have e : ∀ k < bmax + 1 - bmin, ncTB cnt B0 cell1 bmin bmax (len + 1) (bmin + k) =
+      upd (ncTB cnt B0 cell1 bmin bmax len) (bmin + c)
+        (ncTB cnt B0 cell1 bmin bmax len (bmin + c) + 1) (bmin + k) := by
+    intro k hk
+    have hk' : bmin ≤ bmin + k ∧ bmin + k ≤ bmax := ⟨by omega, by omega⟩
+    by_cases hkc : k = c
+    · subst hkc
+      simp only [ncTB, upd, if_pos hk', ite_true, ncHist_succ', hcv]
+    · simp only [ncTB, upd, if_pos hk', ncHist_succ', hcv, if_neg (show bmin + k ≠ bmin + c by omega)]
+      simp only [show ¬ (((bmin + c : Nat) : Int) = ((bmin + k : Nat) : Int)) by omega, ite_false, Int.add_zero]
+  rw [lanes_congr _ _ _ bmin e, lanes_inc _ _ bmin c (by omega)]
+  simp only [ncTB]; rw [if_pos ⟨by omega, by omega⟩]; exact ncHist_nonneg _ _ _ _
+
 end Track3.Refine
