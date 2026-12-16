@@ -41,7 +41,7 @@ theorem we_head_pre (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : M
         st.data.regs.r12 = d.regs.r12 ∧ st.data.regs.r13 = d.regs.r13 ∧
         st.data.regs.r14 = d.regs.r14 ∧ st.data.regs.r15 = d.regs.r15 ∧
         st.data.regs.rbx = d.regs.rbx ∧ st.data.regs.rbp = d.regs.rbp ∧
-        st.data.regs.rsp = d.regs.rsp ∧
+        st.data.regs.rsp = d.regs.rsp ∧ st.data.regs.rdi = d.regs.rdi ∧
         st.data.dmem = d.dmem ∧ st.data.rom = d.rom ∧ st.data.df = d.df))
       ⟨d, wA 22⟩ := by
   have h1 := fr_load ha.mem .n
@@ -95,7 +95,7 @@ theorem we_head_pre (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : M
   case h_len => exact nc_low4_len _
   tactic =>
   simp only [Kraken.Effects.All_require_read_access, Kraken.Effects.All]
-  refine .done _ (Or.inr ⟨hcl, rfl, rfl, ?_, ?_, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩)
+  refine .done _ (Or.inr ⟨hcl, rfl, rfl, ?_, ?_, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩)
   · simp only [nc_ofInt8, ha.fix.ptn, BitVec.ofInt_toInt]
   · simp only [nc_low4_val, ha.fix.lev, BitVec.setWidth_setWidth_of_le _ (by omega : 32 ≤ 64),
       BitVec.setWidth_eq, BitVec.ofInt_natCast]

@@ -61,6 +61,21 @@ theorem pw_entry (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Mach
   · exact hk.v .r11 (by simp) (by simp (config := {zetaDelta := true}) [Reg64s.get64])
   · regk
 
+set_option maxHeartbeats 4000000 in
+set_option maxRecDepth 100000 in
+/-- `t3_pw`'s entry (0..1) to `.Lpw_re` (2): `r8 = r11 = 0`, nothing else changed. -/
+theorem pw_entry0 (d : MachineData) :
+    Eventually (step1 pwProg.toExecutable) (fun st => st.pc = pA 2 ∧
+      st.data.regs.r8.toBitVec = BitVec.ofNat 64 0 ∧ st.data.regs.r11.toBitVec = BitVec.ofNat 64 0 ∧
+      RegK [.r8, .r11] d st.data ∧ st.data.dmem = d.dmem ∧ st.data.rom = d.rom ∧ st.data.df = d.df)
+      ⟨d, pA 0⟩ := by
+  sym =>
+  kstep 2
+  tactic =>
+  refine .done _ ⟨rfl, ?_, ?_, by regk, rfl, rfl, rfl⟩
+  · simp (config := {zetaDelta := true}) [Reg64s.get64]
+  · simp (config := {zetaDelta := true}) [Reg64s.get64]
+
 end
 
 section
