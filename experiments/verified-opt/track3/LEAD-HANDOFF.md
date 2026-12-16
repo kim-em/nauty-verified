@@ -5,6 +5,61 @@ check running at handoff). Worktree `/local/home/kmorrsn/nauty-verified.worktree
 branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF.md` and
 `lead/iter2-design.md` first. The coordinator owns `VERIFIED-OPTIMIZATION-PLAN.md`.
 
+## 000000000000000d. State (eighteenth lead, a6e73cbcb7f0a4597), handoff 2026-12-16: WRITE-UP PHASE
+
+- **Phase:** track 3 is in the write-up/cleanup phase (main, 2026-12-16). No new optimization work and no new heavy jobs.
+  - Open user decision 14: extra from-scratch runs (empty .lake, no reflink). Don't start any before it is answered. It does not cover merge cts.
+  - Open user decision 15: whether to fund a deeper optimization round. Main recommends wrapping up.
+- **Decoupling (design C) + step D MERGED:** opt/track3 ac3bec73 = main's no-ff merge of t3/dc2 d09bdbf3 over 0b64f046 (tree = d09bdbf3). ELFs unchanged: dense fdc25843, sparse 49933eab.
+  - t3/dc2 history (all on f06305cc before the merge):
+    - a551799e extraction (25 Track4/Shared modules);
+    - 43e35fb7 trusted diff A (gen_dense.py header without the sha);
+    - build-gap fixes dfa2bdc4 and effd0b59 (verbatim moves and import lines only);
+    - e8766445 merge of 02760bc6 (29 generated headers regenerated, header line only);
+    - d09bdbf3 merge of t3/sd.
+  - Import-only edits: 44 at extraction (73 was DC1's name-matching estimate), 45 at HEAD with effd0b59's one.
+  - Evidence: `l12/dc3/REPORT.txt`. E1 definition (main): before/after on its own base, f06305cc vs effd0b59, pre-merge.
+    - E1: root hashes are equal for both flavours, and every non-generated constant reached by the sparse theorem is unchanged.
+    - One dense named theorem changed hash: Track4Sweep.sweep_false_some. That is a module-local matcher reuse, accepted by main after the value check (`l12/dc3/E1.txt` block SWEEP_FALSE_SOME, `l18/e1m/P-run.out`): the normalized matcher, the casesOn aux and the theorem type are all equal.
+    - E2: the sparse closure has no dense image modules.
+    - E3: `l12/dc3/e3.log`, PASS after a grep fix (`l12/dc4/e3-fix.diff`; run 1 kept as e3-run1.log) + `l12/dc4/e3b.log`.
+    - E4: trusted paths are empty vs 02760bc6 and f06305cc.
+  - E5 ct dense (`logs/check_trust_e5d.log`):
+    - l.150935 "ELF bytes from the kernel term: 75184 bytes";
+    - l.150936 46885 constants;
+    - l.150937 "denseElf (from the kernel term): fdc25843";
+    - l.150938 receipt fdc25843;
+    - l.150939 the elf_from_lean.py cross-check fdc25843;
+    - l.150940 built ELF fdc25843;
+    - cmp OK (implied by l.150941 "passed");
+    - l.150942 EXIT 0.
+  - E5 ct sparse (`logs/check_trust_e5s.log`):
+    - l.169611 91048 bytes;
+    - l.169612 48605 constants (was 80534: the dense image left the sparse closure);
+    - l.169613-6 49933eab x4;
+    - l.169617 passed;
+    - l.169618 EXIT 0.
+  - Step D (t3/sd e4eae2d9, main-approved trusted diff + the missing-theorem else-branch): check_trust.lean `--dump-elf` reads denseElf/sparseElf from the kernel term (readElf; exact shapes only: const, `++`, cons/nil, UInt8 literals, let/bvar).
+    - check_trust.sh compares its sha with the receipt (primary), then elf_from_lean.py (cross-check, no longer trusted), then the built ELF + cmp.
+    - Tests: `l12/sd/REPORT.txt`, neg.log, neg-thm.log, sh-tests.log.
+    - Track 4's own check still trusts elf_from_lean.py (write-up item, main).
+- **it17 (dense) search: no candidate** (D17, `l12/d17/REPORT.txt`).
+  - Corrected premise: it16 fdc25843 vs track 2 check42 6e2002d3 is ~1.007 total / 1.032 gm cyc, roughly level.
+  - Screens vs fdc25843: RS (store-free rout out-run) 0.904/0.923; RS2 0.968/0.972; TP2 1.0067/1.0020 (sub-gate).
+  - TP2 is parked at archive/t3-d17 efaff747 (ELF a986528b, outcheck 149/149, decoder 0 disagreements, no new forms, ~120-180 proof lines).
+  - Everything left is <= ~1% each (m2/pw epilogue needs a contract change; isautom; nextelement). Dense has plateaued like track 2. Sparse s10 stays parked.
+- **Load rule (main, pre-registered, gates and screens):**
+  - Wait <= 45 min for load < 64, then start at whatever load holds. Record the start/end load and the wait.
+  - Base and candidate interleaved; metric cyc. Start load > 90 means 10 rounds.
+  - Never abort or restart for a lower load.
+- **Archival done:**
+  - Tags archive/t3-{p16a,p16b,p16c,i16,sfix,d16,dc2,sd,d17}; branches deleted.
+  - Worktrees removed: wt-p16a/b/c, wt-i16, wt-sfix, wt-d16, wt-dc2, wt-dc2-base, wt-sd, wt-d17, l17/rb/wt-5a80acd8, and the ct worktrees l11/rb/wt-1dcb4371*, wt-d09bdbf3*.
+  - l16/p16*-lean and l16/dc2-base-lean removed. Gated/ct ELF dirs kept (l11/rb/b-*, l17/rb/b0-5a80acd8, l12/d16/bMT2*).
+  - Still on disk: l16/dc2-lean (DC project, ~private build) and many older t3/* worktrees from earlier leads (list with `git worktree list`). Remove them in the final cleanup.
+- **Heavy ledger** (`l16/heavy.txt`, machine-wide, cap 2): both slots FREE.
+- Lead18 notes: `~/track3-scratch/l18/STATE.txt`. Briefs: l18/proof-brief18.txt, meas-brief18.txt.
+
 ## 000000000000000c. State (seventeenth lead, a9654c7c221e1b200), handoff 2026-12-16
 
 - **Dense it16 MERGED:** opt/track3 02760bc6 = merge --no-ff of t3/i16 b67b09a7 over a3eb5efb. Dense ELF fdc25843 (MT2 = M2 + WE2 + PW2 + TP), sparse 49933eab (unchanged).
