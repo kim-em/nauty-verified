@@ -1,5 +1,6 @@
 import Track4.Sp.Fn.Harness.MainB
 import Track4.Sp.Fn.T3NvReadE.Spec
+import Track4.Fn.KStep
 
 /-!
 # The sparse `main` (chunk 0): the colour loop's blocks (`L401090`, idx 37..44)

@@ -1,4 +1,5 @@
 import Track4.Sp.Lib.IO
+import Track4.Shared.Lib.Nauty
 
 /-!
 # The I/O state when the process starts

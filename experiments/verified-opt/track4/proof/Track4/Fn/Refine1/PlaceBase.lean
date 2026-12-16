@@ -1,4 +1,5 @@
 import Track4.Fn.Refine1.PlaceMem
+import Track4.Shared.Fn.Refine1.PlaceBase
 
 /-!
 # The rest of a nontrivial cell: the common part
@@ -65,9 +66,6 @@ end PC
 variable {n : Nat}
 
 /-! ## Values -/
-
-theorem u64_ofNat (x : UInt64) (k : Nat) : BitVec.ofNat k x.toNat = x.toBitVec.setWidth k := by
-  rw [← UInt64.toNat_toBitVec, BitVec.ofNat_toNat]
 
 theorem sw_ofNat (x : Nat) {k m : Nat} (h : k ≤ m) :
     (BitVec.ofNat m x).setWidth k = BitVec.ofNat k x := by

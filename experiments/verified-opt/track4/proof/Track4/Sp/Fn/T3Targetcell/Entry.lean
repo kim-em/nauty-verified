@@ -1,6 +1,7 @@
 import Track4.Sp.Fn.T3Targetcell.Plumb
 import Track4.Sp.Fn.T3Targetcell.PureFacts
-import Track4.Fn.T3Refine.Entry
+import Track4.Shared.Fn.T3Refine.Entry
+import Track4.Shared.Fn.T3Refine.Plumb
 
 /-!
 # `t3s_targetcell`'s fast entry: the contract's memory as the body's (composition, agent SC)

@@ -1,6 +1,7 @@
 import Track4.Fn.Search.Spec
 import Track4.Fn.DenseDispatch
 import Track4.Lib.RomInv
+import Track4.Shared.Lib.NautyTop
 
 /-!
 # The contract of `nauty()` in the dense image
@@ -144,11 +145,6 @@ def NautyArgs (sp sb ws pc : BitVec 64) (M n : Nat) : Mem 64 → Prop :=
 naugraph.c's with `densenauty`'s workspace pair `(capD, ws)`. -/
 def NautyIn (capD : Nat) (ws : BitVec 64) : Mem 64 → Prop :=
   nautyR.At (fun _ => 0) ⋆ (NautilAt ⋆ NaugraphAt capD (ptr ws))
-
-/-- The harness's `ptn` for cell ends `ends` (verbatim copy of Clight `Harness.harnessPtn`):
-`0` at a cell end, `1` elsewhere. -/
-def harnessPtn (n : Nat) (ends : List Nat) : Array Nat :=
-  Array.ofFn (n := n) fun i => if i.val ∈ ends then 0 else 1
 
 /-- The search state `nauty()` starts the root node from (Clight `rootG`, with the root's
 `canong` irrelevant: no row of it is meaningful while `samerows = 0`). -/

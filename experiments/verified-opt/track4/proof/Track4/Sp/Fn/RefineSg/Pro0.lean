@@ -4,7 +4,6 @@ import Track4.Sp.Fn.Free
 import Track4.Sp.Fn.Calloc
 import Track4.Sp.Lib.Dispatch
 import Track4.Sp.Fn.Search.Spec
-import Track4.Fn.Refine.Prologue0
 
 /-!
 # `refine_sg`'s prologue, part 2: states, memory and the calls (directives 20-115)

@@ -4,7 +4,6 @@ import Track4.Sp.Fn.Sortindirect.Entry
 import Track4.Sp.Fn.Sortindirect.PartAll
 import Track4.Sp.Fn.SortindirectProg
 import Track4.Sparse.All
-import Track4.Fn.Nextelement
 import NautyVerified.Spec.SparseInts
 import Kraken.Tactics
 import Kraken.X64.OmniSemantics

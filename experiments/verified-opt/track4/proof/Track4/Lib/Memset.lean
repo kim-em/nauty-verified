@@ -2,6 +2,7 @@ import Track4.Lib.Nauty
 import Track4.Lib.Heap
 import Track4.Fn.Memset
 import NautyVerified.Spec.Setwords
+import Track4.Shared.Lib.Memset
 
 /-!
 # Calling `memset` to clear a set, and nautil.c's `bit[]`
@@ -223,10 +224,6 @@ theorem setRep_addW {n M : Nat} {ws : Nat → BitVec 64} {s : Hex.GraphIso.Nauty
     (h : SetRep ws M s) {v : Nat} (hv : v < n) : SetRep (addW ws v) M (s.insert v) :=
   NautyVerified.Spec.setRep_insert h hv
 
-theorem upd_words (ws : Nat → BitVec 64) (i : Nat) (x : BitVec 64) :
-    upd (words ws) i x.toInt = words (fun w => if w = i then x else ws w) := by
-  funext w; by_cases h : w = i <;> simp [upd, words, h]
-
 /-- The store of `ADDELEMENT`: word `v / 64` of the set becomes `ws (v / 64) ||| bitAt (v % 64)`. -/
 theorem CellsAt.addW {m : Mem 64} {p : BitVec 64} {ws : Nat → BitVec 64} {M : Nat}
     {R : Mem 64 → Prop} (h : m =⋆ CellsAt 8 p (words ws) M ⋆ R) {v : Nat} (hv : v / 64 < M) :
@@ -238,37 +235,6 @@ theorem CellsAt.addW {m : Mem 64} {p : BitVec 64} {ws : Nat → BitVec 64} {M : 
   funext w; by_cases hw : w = v / 64 <;> simp [Track4.addW, hw]
 
 /-! ## `int` arguments on the stack -/
-
-/-- An `int` argument passed on the stack: the 8-byte slot at `a`, whose low 32 bits are `x`
-(the same as `Track4.NautyState.ArgInt`, which lives in a module these contracts do not import). -/
-def StackInt (a : BitVec 64) (x : Int) : Mem 64 → Prop := fun m =>
-  ∃ v : BitVec 64, v.setWidth 32 = BitVec.ofInt 32 x ∧ cell 8 a v.toInt m
-
-theorem ofInt32_toInt (v : BitVec 64) : BitVec.ofInt 32 v.toInt = v.setWidth 32 := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_ofInt, BitVec.toNat_setWidth]
-  have := v.isLt
-  rw [BitVec.toInt_eq_toNat_cond]; split <;> omega
-
-/-- The 4-byte load of a stack `int` argument (`movl`/`movslq disp(%rsp)`): its low bytes, with a
-frame, reading `x`. -/
-theorem StackInt.load {m : Mem 64} {a : BitVec 64} {x : Int} {F : Mem 64 → Prop}
-    (h : m =⋆ StackInt a x ⋆ F) :
-    ∃ (bs : List UInt8) (F' : Mem 64 → Prop), bs.length = 4 ∧
-      BitVec.ofInt 32 (Int.ofBytes bs) = BitVec.ofInt 32 x ∧ (m =⋆ Eq (bs.At a) ⋆ F') := by
-  obtain ⟨m1, m2, hu, hd, ⟨v, hv, hc⟩, h2⟩ := h
-  unfold cell at hc
-  rw [eqAt_window _ a 0 4 (by simp [Int.toBytes_length]) (by simp [Int.toBytes_length])] at hc
-  rw [show a + BitVec.ofNat 64 0 = a by simp] at hc
-  refine ⟨((Int.toBytes 8 v.toInt).drop 0).take 4, (Eq (((Int.toBytes 8 v.toInt).take 0).At a) ⋆
-    Eq (((Int.toBytes 8 v.toInt).drop (0 + 4)).At (a + BitVec.ofNat 64 (0 + 4)))) ⋆ F,
-    by simp [Int.toBytes_length], ?_, ?_⟩
-  · rw [List.drop_zero, ← BitVec.ofInt_ofBytes_take 32 4 rfl, ofBytes_toBytes, ← hv,
-      ← ofInt32_toInt]
-    apply BitVec.eq_of_toNat_eq
-    simp only [BitVec.toNat_ofInt, Int.take]
-    rw [Int.emod_emod_of_dvd _ (by decide)]
-  · rw [← sep_assoc]; exact ⟨m1, m2, hu, hd, hc, h2⟩
 
 /-! ## Indices of an `int` element -/
 

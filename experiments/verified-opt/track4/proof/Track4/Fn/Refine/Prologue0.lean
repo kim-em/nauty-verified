@@ -1,5 +1,6 @@
 import Track4.Fn.Refine.State
 import Track4.Fn.Free
+import Track4.Shared.Fn.Refine.Prologue0
 
 /-!
 # `refine`'s prologue: memory, states and addresses
@@ -163,34 +164,8 @@ theorem pr_ar_sb0 {P : RP} {fr : RF → Int} (h : pr_Ar P fr) (v : Int) :
 
 /-! ## Values -/
 
-theorem pr_toInt64 {k : Nat} (h : k < 2 ^ 63) : (BitVec.ofNat 64 k).toInt = k := by
-  unfold BitVec.toInt; simp only [BitVec.toNat_ofNat]; split <;> omega
-
-theorem pr_toNat_ofInt {c : Int} (h0 : 0 ≤ c) (h1 : c < 2 ^ 62) :
-    (BitVec.ofInt 64 c).toNat = c.toNat := by
-  rw [BitVec.toNat_ofInt]; omega
-
-theorem pr_ofInt_i64 (x : Int64) : BitVec.ofInt 64 x.toInt = x.toBitVec := by
-  rw [Int64.toInt, BitVec.ofInt_toInt]
-
 theorem pr_ofNat32 (x : UInt64) : BitVec.ofNat 32 x.toNat = x.toBitVec.setWidth 32 := by
   rw [← UInt64.toNat_toBitVec, BitVec.ofNat_toNat]
-
-/-- The `jbe` condition after `cmp %y, %x` (carry or zero): `x ≤ y`, unsigned. -/
-theorem pr_jbe (x y : BitVec 64) :
-    ((x - y).unsigned != x.unsigned - y.unsigned || x - y == BitVec.zero 64) =
-      decide (x.toNat ≤ y.toNat) := by
-  have hx := x.isLt; have hy := y.isLt
-  by_cases h : x.toNat ≤ y.toNat
-  · simp only [h, decide_true, Bool.or_eq_true, bne_iff_ne, ne_eq, beq_iff_eq]
-    by_cases he : x.toNat = y.toNat
-    · right; apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_sub]; omega
-    · left; simp only [BitVec.unsigned, BitVec.toNat_sub]; omega
-  · simp only [h, decide_false, Bool.or_eq_false_iff, bne_eq_false_iff_eq, beq_eq_false_iff_ne,
-      ne_eq]
-    refine ⟨?_, ?_⟩
-    · simp only [BitVec.unsigned, BitVec.toNat_sub]; omega
-    · intro he; have := congrArg BitVec.toNat he; simp [BitVec.toNat_sub] at this; omega
 
 /-! ## Addresses -/
 

@@ -1,5 +1,6 @@
 import Track4.Lib.Dispatch
 import Track4.Fn.IOInit
+import Track4.Shared.Fn.Search.Spec
 
 /-!
 # The contracts of the search nodes
@@ -126,15 +127,6 @@ theorem ProcSpec.tabs {entry ra : Int64} {Pre : OS → MachineData → Prop}
 `sub $8`), `nv_write`'s return address, and the 40 bytes `nv_write` writes below its `rsp`
 (the digit buffer in the red zone): 72 bytes, rounded up to 80. -/
 abbrev emitStack : Nat := 80
-
-/-- What the harness's `userautomproc` writes for the generator `g` on `n` points (verbatim
-copy of Clight `Proofs/Search/Spec.lean`'s `genWords`, a CompCert-dependent module). -/
-def genWords (g : Array Nat) (n : Nat) : List Int :=
-  1 :: (List.range n).map fun i => ((g[i]! : Nat) : Int)
-
-/-- The words written for a list of generators (verbatim copy of Clight `gensWords`). -/
-def gensWords (gs : List (Array Nat)) (n : Nat) : List Int :=
-  gs.flatMap fun g => genWords g n
 
 /-- **The contract of `userautomproc` = `emit_generator(count, perm, orbits, numorbits,
 stabvertex, n)`** (`0x401fe0`): with `perm` an `int` array of `n` points at `rsi` and `n` in

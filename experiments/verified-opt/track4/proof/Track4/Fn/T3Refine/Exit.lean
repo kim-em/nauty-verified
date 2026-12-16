@@ -1,5 +1,6 @@
 import Track4.Fn.T3Refine.Entry
 import Track4.Fn.T3Refine.PureMain
+import Track4.Shared.Fn.T3Refine.Exit
 
 /-!
 # `t3_refine`'s fast path: the memory after the `ret` (Tier B)
@@ -24,8 +25,6 @@ open Hex.GraphIso.Nauty (VSet RefineSt)
 theorem junk_intro {Y : Mem 64 → Prop} {m : Mem 64} (h : Y m) : (Track4.Junk ⋆ Y) m := by
   rw [← emp_sep Y] at h
   exact sep_mono (fun _ _ => trivial) (fun _ h => h) h
-
-theorem sep_cast {X Y : Mem 64 → Prop} {m : Mem 64} (e : X = Y) (h : X m) : Y m := e ▸ h
 
 /-- **The memory after the `ret`** is `RefineContract`'s. -/
 theorem ex_mem (d : Nat) (hd : 192 ≤ d) (hlt : d < 2 ^ 64) {n : Nat}

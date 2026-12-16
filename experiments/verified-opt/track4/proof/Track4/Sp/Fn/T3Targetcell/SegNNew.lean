@@ -1,4 +1,5 @@
 import Track4.Sp.Fn.T3Targetcell.SegNLib
+import Track4.Shared.Lib.Nauty
 
 /-!
 # `SegN`, `.Lsc_new` (agent ST4): `HITS[cur] += run; cur = c; run = 1;` and the push

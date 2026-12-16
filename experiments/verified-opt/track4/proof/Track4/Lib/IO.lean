@@ -7,6 +7,7 @@ import Kraken.Tactics
 import Kraken.X64.SysV
 import Kraken.X64.Sep
 import Kraken.SeparationTactics
+import Track4.Shared.Lib.IO
 
 /-!
 # The harness's I/O state
@@ -234,11 +235,6 @@ theorem ofInt_cell4 (n : Nat) : BitVec.ofInt 32 (Int.ofBytes (Int.toBytes 4 (n :
 
 /-! ## Facts for stepping through the code -/
 
-theorem rip_addr (A d : Int64) :
-    BitVec.setWidth 64 (BitVec.ofInt 64 A.toInt + BitVec.ofInt 64 0 + BitVec.ofInt 64 d.toInt) =
-      (A + d).toBitVec := by
-  simp
-
 theorem ite_True' {α : Sort _} {h : Decidable True} (a b : α) : @ite α True h a b = a :=
   match h with | isTrue _ => rfl | isFalse h => (h trivial).elim
 
@@ -264,9 +260,6 @@ theorem sext_mod256 (x y : BitVec 64) (h : y.setWidth 32 = x.setWidth 32) :
   rw [h]
   have h1 := congrArg BitVec.toNat (signExtend_setWidth8 x)
   simpa using h1
-
-theorem bv_ne_zero {x : BitVec 64} (h : x.toNat ≠ 0) : (x == BitVec.zero 64) = false := by
-  simp only [beq_eq_false_iff_ne]; intro h'; exact h (by rw [h']; rfl)
 
 /-- The registers at the head of a `write_all(1, outbuf, len)` loop (`flush_out`) after `w` of the
 `len` bytes are written; `r8d` holds the exit status `st`. -/

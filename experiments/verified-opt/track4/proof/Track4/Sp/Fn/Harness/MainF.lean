@@ -1,5 +1,6 @@
 import Track4.Sp.Fn.Harness.MainE
 import Track4.Sp.Fn.Harness.MainDefs
+import Track4.Shared.Fn.Harness.MainPure
 
 /-!
 # The sparse `main` (chunk 0): the colour loop in the process (`L401090`, idx 37..44)

@@ -1,10 +1,11 @@
 import Track4.Sparse.Program
-import Track4.Lib.Refine
-import Track4.Lib.Target
-import Track4.Lib.RomInv
 import HexGraphIso.Nauty.Sparse.Search
 import NautyVerified.Spec.SparseNodeOk
 import NautyVerified.Spec.SparseRefine
+import Track4.Shared.Lib.NautyStateSpec
+import Track4.Shared.Lib.Refine
+import Track4.Shared.Lib.RomInv
+import Track4.Shared.Lib.Target
 
 /-!
 # The sparse dispatch contracts (statements only)

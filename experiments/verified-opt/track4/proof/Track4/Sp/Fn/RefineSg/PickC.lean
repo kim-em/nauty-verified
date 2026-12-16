@@ -1,6 +1,6 @@
 import Track4.Sp.Fn.RefineSg.PickPure
 import Track4.Sp.Fn.Search.Spec
-import Track4.Lib.IO
+import Track4.Shared.Lib.IO
 
 /-!
 # `refine_sg`'s splitter choice: a singleton found at `i < 10` (directives 748-769)

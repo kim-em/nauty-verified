@@ -1,4 +1,5 @@
 import Track4.Fn.Refine1.PlaceSetup
+import Track4.Shared.Fn.Refine1.PlacePlace
 
 /-!
 # The placement loop (`L408c60`, indices 284–294)
@@ -17,22 +18,6 @@ namespace Track4.Fn.Refine1.Place
 open Track4.NautyState Track4.Dense Track4.RefineC Track4.Fn.Refine1
 
 variable {n : Nat}
-
-theorem ckpt' {exe : Kraken.Executable Instr ConstExpr} {P : MachineState → Prop} {d : MachineData}
-    {pc : Int64} (h : ∀ s', s' = d → Eventually (step1 exe) P ⟨s', pc⟩) :
-    Eventually (step1 exe) P ⟨d, pc⟩ := h d rfl
-
-def Hd (p : Prop) : Prop := p
-
-theorem ofN64_inj {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
-    decide (BitVec.ofNat 64 a = BitVec.ofNat 64 b) = decide (a = b) := by
-  simp only [decide_eq_decide]
-  constructor
-  · intro h
-    have := congrArg BitVec.toNat h
-    simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this
-    exact this
-  · intro h; rw [h]
 
 theorem cs_getE (C : PC n) {o : Nat} (ho : o < C.cs.length) : C.cs[o]! = C.cs[o] :=
   getElem!_pos C.cs o ho

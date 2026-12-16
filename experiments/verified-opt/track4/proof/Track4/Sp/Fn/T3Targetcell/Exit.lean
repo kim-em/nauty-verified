@@ -1,5 +1,5 @@
 import Track4.Sp.Fn.T3Targetcell.Entry
-import Track4.Fn.T3Refine.Exit
+import Track4.Shared.Fn.T3Refine.Exit
 
 /-!
 # `t3s_targetcell`'s exit: the body's memory as the contract's (composition, agent SC)
