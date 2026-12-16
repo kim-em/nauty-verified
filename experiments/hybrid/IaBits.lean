@@ -457,4 +457,402 @@ def phases (P : Par) : Option Bool :=
 /-- The two-phase `isautom_core`: `1` (`TRUE`) or `0` (`FALSE`). -/
 def twoPhase (P : Par) : Option Int := (phases P).map fun r => if r then 1 else 0
 
+/-! ## One-step unfoldings (the asm's exit compare first) -/
+
+theorem mloop_eq (P : Par) (l jj : Nat) (acc : BitVec 64) : mloop P l jj acc =
+    if l ≤ jj then acc
+    else mloop P l (jj + 1) (if moved P jj then acc ||| (0x8000000000000000#64 >>> (jj % 64)) else acc) := by
+  rw [mloop]
+
+theorem rowsA_eq (P : Par) (w : Nat) (M : BitVec 64) (i : Nat) : rowsA P w M i =
+    if 64 * w ≤ i then true else rowHit P w i (-1#64) M && rowsA P w M (i + 1) := by
+  rw [rowsA]
+
+theorem rowsB_eq (P : Par) (w : Nat) (M : BitVec 64) (l i : Nat) : rowsB P w M l i =
+    if l ≤ i then true else rowHit P w i (bitmask (i % 64)) M && rowsB P w M l (i + 1) := by
+  rw [rowsB]
+
+theorem words2_eq (P : Par) (w : Nat) : words2 P w =
+    if P.n ≤ 64 * w then true else word2 P w && words2 P (w + 1) := by
+  rw [words2]
+
+/-! ## Phase 1 and the old row loop, set-based -/
+
+/-- Every element `b` of `x` (word `w`) maps into `gp`. -/
+theorem allElt_iff (P : Par) (gp : Nat → BitVec 64) (w : Nat) (x : BitVec 64) :
+    allElt P gp w x = true ↔ ∀ b < 64, x.getMsbD b = true → isElt gp (P.perm (64 * w + b)).toNat = true := by
+  simp only [allElt, List.all_eq_true, List.mem_range, Bool.or_eq_true, Bool.not_eq_true']
+  constructor
+  · intro h b hb hx
+    rcases h b hb with h1 | h1
+    · rw [hx] at h1; cases h1
+    · exact h1
+  · intro h b hb
+    cases hx : x.getMsbD b
+    · exact Or.inl rfl
+    · exact Or.inr (h b hb hx)
+
+/-- The words of row `i` from the word `x` at `w`, `k` more words. -/
+theorem words_allElt (P : Par) (i : Nat) (gp : Nat → BitVec 64) : ∀ k w (x : BitVec 64),
+    ∃ r, words P i gp k w x = some r ∧ (r = true ↔ allElt P gp w x = true ∧
+      ∀ w', w < w' → w' ≤ w + k → allElt P gp w' (row P i w') = true)
+  | k, w, x => by
+    have hb := bits_allElt P gp w 64 x (fun j hj => by omega)
+    rw [words.eq_def]
+    simp only [hb]
+    cases ha : allElt P gp w x with
+    | true =>
+      cases k with
+      | zero =>
+        exact ⟨true, rfl, by simp only [true_iff]; exact ⟨by trivial, fun w' h1 h2 => by omega⟩⟩
+      | succ k =>
+        obtain ⟨r', hr', hd'⟩ := words_allElt P i gp k (w + 1) (row P i (w + 1))
+        refine ⟨r', hr', ?_⟩
+        rw [hd']
+        constructor
+        · rintro ⟨h1, h2⟩
+          refine ⟨by trivial, fun w' a b => ?_⟩
+          by_cases hw : w' = w + 1
+          · subst hw; exact h1
+          · exact h2 w' (by omega) (by omega)
+        · rintro ⟨-, h⟩
+          exact ⟨h _ (by omega) (by omega), fun w' a b => h w' (by omega) (by omega)⟩
+    | false =>
+      exact ⟨false, rfl, ⟨(fun h => absurd h (by decide)), fun h => by cases h.1⟩⟩
+
+/-- Row `i` passes check41's row check. -/
+def RowOK (P : Par) (i : Nat) : Prop :=
+  allElt P (row P (P.perm i).toNat) (rowStart P i).1 (rowStart P i).2 = true ∧
+    ∀ w', (rowStart P i).1 < w' → w' ≤ (rowStart P i).1 + (P.m - 1 - (rowStart P i).1) →
+      allElt P (row P (P.perm i).toNat) w' (row P i w') = true
+
+/-- Phase 1 with the skip offset `s`: every row not skipped passes. -/
+theorem rowsS_spec (P : Par) (s : Nat) : ∀ k i, ∃ r, rowsS P s k i = some r ∧
+    (r = true ↔ ∀ j, i ≤ j → j < i + k → ¬ (P.perm j - (j : Int) = (s : Int)) → RowOK P j)
+  | 0, i => ⟨true, rfl, by simp only [true_iff]; exact fun j h1 h2 => by omega⟩
+  | k + 1, i => by
+    by_cases hs : P.perm i - (i : Int) = (s : Int)
+    · obtain ⟨r', hr', hd'⟩ := rowsS_spec P s k (i + 1)
+      refine ⟨r', by rw [rowsS, if_pos hs]; exact hr', ?_⟩
+      rw [hd']
+      constructor
+      · intro h j a b hj
+        by_cases e : j = i
+        · subst e; exact absurd hs hj
+        · exact h j (by omega) (by omega) hj
+      · intro h j a b hj
+        exact h j (by omega) (by omega) hj
+    · obtain ⟨r, hr, hd⟩ := words_allElt P i (row P (P.perm i).toNat) (P.m - 1 - (rowStart P i).1)
+        (rowStart P i).1 (rowStart P i).2
+      simp only [rowsS, if_neg hs, hr]
+      cases r with
+      | true =>
+        have hg : RowOK P i := hd.1 rfl
+        obtain ⟨r', hr', hd'⟩ := rowsS_spec P s k (i + 1)
+        refine ⟨r', hr', ?_⟩
+        rw [hd']
+        constructor
+        · intro h j a b hj
+          by_cases e : j = i
+          · subst e; exact hg
+          · exact h j (by omega) (by omega) hj
+        · intro h j a b hj
+          exact h j (by omega) (by omega) hj
+      | false =>
+        exact ⟨false, rfl, ⟨(fun h => absurd h (by decide)),
+          fun h => by cases hd.2 (h i (by omega) (by omega) hs)⟩⟩
+
+/-- With the skip offset `n` no row is skipped: phase 1 is check41's `rows`. -/
+theorem rowsS_skipN {P : Par} (h : Dom P) : ∀ k i, i + k ≤ P.n → rowsS P P.n k i = rows P k i
+  | 0, i, _ => rfl
+  | k + 1, i, hk => by
+    have hp := h.perm i (by omega)
+    have hs : ¬ (P.perm i - (i : Int) = (P.n : Int)) := by omega
+    rw [rowsS, rows, if_neg hs]
+    dsimp only
+    cases words P i (row P (P.perm i).toNat) (P.m - 1 - (rowStart P i).1) (rowStart P i).1 (rowStart P i).2 with
+    | none => rfl
+    | some b => cases b <;> simp [rowsS_skipN h k (i + 1) (by omega)]
+
+/-! ## Rows and pairs -/
+
+/-- `j ∈ row v`. -/
+def edge (P : Par) (v q : Nat) : Bool := (row P v (q / 64)).getMsbD (q % 64)
+
+/-- `perm[q] ∈ row perm[v]`. -/
+def maps (P : Par) (v q : Nat) : Bool := isElt (row P (P.perm v).toNat) (P.perm q).toNat
+
+theorem isElt_getMsbD (a : Nat → BitVec 64) (c : Nat) : isElt a c = (a (c / 64)).getMsbD (c % 64) := by
+  rw [isElt_msb, BitVec.msb_eq_getMsbD_zero, BitVec.getMsbD_shiftLeft]
+  simp
+
+/-- No row has an element in `[n, 64 m)`. -/
+theorem edge_lt {P : Par} (h : Dom P) {v q : Nat} (hv : v < P.n) (hq : q < 64 * P.m) (he : edge P v q = true) :
+    q < P.n := by
+  apply Nat.lt_of_not_le
+  intro hn
+  have := h.tail v hv (q - P.n) (by omega)
+  rw [show P.n + (q - P.n) = q by omega] at this
+  unfold edge at he
+  rw [this] at he
+  cases he
+
+/-- Check41's row check of a non-digraph row: every `q > i` in row `i` maps. -/
+theorem rowOK_iff {P : Par} (h : Dom P) (hd : P.digraph = 0) {i : Nat} (hi : i < P.n) :
+    RowOK P i ↔ ∀ q, i < q → q < P.n → edge P i q = true → maps P i q = true := by
+  have hst : rowStart P i = (i / 64, row P i (i / 64) &&& bitmask (i % 64)) := by
+    simp [rowStart, hd]
+  have hnm := h.n_le
+  have hk : i / 64 + (P.m - 1 - i / 64) = P.m - 1 := by omega
+  unfold RowOK
+  rw [hst]
+  simp only [hk, allElt_iff]
+  constructor
+  · rintro ⟨h0, h1⟩ q hq hqn hE
+    have hb := Nat.mod_lt q (show 0 < 64 by decide)
+    have he : 64 * (q / 64) + q % 64 = q := Nat.div_add_mod q 64
+    unfold maps
+    unfold edge at hE
+    rw [← he]
+    by_cases hw : q / 64 = i / 64
+    · rw [hw] at hE ⊢
+      apply h0 _ hb
+      rw [BitVec.getMsbD_and, getMsbD_bitmask _ _ hb, hE]
+      simp; omega
+    · exact h1 _ (by omega) (by omega) _ hb hE
+  · intro hr
+    have key : ∀ w b, w < P.m → b < 64 → (row P i w).getMsbD b = true → i < 64 * w + b →
+        isElt (row P (P.perm i).toNat) (P.perm (64 * w + b)).toNat = true := by
+      intro w b hw hb hm hlt
+      have e1 : (64 * w + b) / 64 = w := by omega
+      have e2 : (64 * w + b) % 64 = b := by omega
+      have hE : edge P i (64 * w + b) = true := by unfold edge; rw [e1, e2]; exact hm
+      exact hr _ hlt (edge_lt h hi (by omega) hE) hE
+    refine ⟨fun b hb hm => ?_, fun w' a c b hb hm => key w' b (by omega) hb hm (by omega)⟩
+    rw [BitVec.getMsbD_and, getMsbD_bitmask _ _ hb] at hm
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hm
+    exact key _ b (by omega) hb hm.1 (by omega)
+
+theorem moved_false {P : Par} {v : Nat} (h : moved P v = false) : P.perm v = (v : Int) := by
+  unfold moved at h; simpa using h
+
+/-- A pair of fixed points maps to itself (track 3's `maps_fixed`). -/
+theorem maps_fixed (P : Par) {v q : Nat} (hv : moved P v = false) (hq : moved P q = false) :
+    maps P v q = edge P v q := by
+  unfold maps edge
+  rw [moved_false hv, moved_false hq, Int.toNat_natCast, Int.toNat_natCast, isElt_getMsbD]
+
+/-- **The pair cover** (track 3's `pair_cover`): every row passes iff every moved row passes and
+    every pair `v < q < n` with `q` moved and `q ∈ row v` maps. -/
+theorem pair_cover {P : Par} (h : Dom P) (hd : P.digraph = 0) :
+    (∀ v < P.n, RowOK P v) ↔
+      (∀ v < P.n, moved P v = true → RowOK P v) ∧
+      (∀ v q, v < q → q < P.n → moved P q = true → edge P v q = true → maps P v q = true) := by
+  constructor
+  · intro hr
+    refine ⟨fun v hv _ => hr v hv, fun v q hvq hq _ he => ?_⟩
+    exact (rowOK_iff h hd (by omega)).1 (hr v (by omega)) q hvq hq he
+  · rintro ⟨h1, h2⟩ v hv
+    cases hmv : moved P v
+    · refine (rowOK_iff h hd hv).2 fun q hvq hq he => ?_
+      cases hmq : moved P q
+      · rw [maps_fixed P hmv hmq]; exact he
+      · exact h2 v q hvq hq hmq he
+    · exact h1 v hv hmv
+
+/-! ## Phase 2, set-based -/
+
+theorem top_bits : ∀ t < 64, (0x8000000000000000#64).getMsbD t = decide (t = 0) := by decide
+
+theorem ones_bits : ∀ t < 64, (-1#64).getMsbD t = true := by decide
+
+/-- `.Lm`: bit `b` of word `w` is set iff it was, or `64 w + b` is moved and in `[jj, l)`. -/
+theorem mloop_bit (P : Par) (w b : Nat) (hb : b < 64) (l jj : Nat) (acc : BitVec 64)
+    (hj : 64 * w ≤ jj) (hl : l ≤ 64 * w + 64) :
+    (mloop P l jj acc).getMsbD b =
+      (acc.getMsbD b || (decide (jj ≤ 64 * w + b) && decide (64 * w + b < l) && moved P (64 * w + b))) := by
+  rw [mloop_eq]
+  by_cases h : l ≤ jj
+  · rw [if_pos h]
+    rcases Nat.lt_or_ge (64 * w + b) l with e | e
+    · have : ¬ jj ≤ 64 * w + b := by omega
+      simp [this]
+    · have : ¬ 64 * w + b < l := by omega
+      simp [this]
+  · rw [if_neg h, mloop_bit P w b hb l (jj + 1) _ (by omega) hl]
+    have hm : jj % 64 = jj - 64 * w := by omega
+    have hs : ((0x8000000000000000#64) >>> (jj % 64)).getMsbD b = decide (b = jj - 64 * w) := by
+      rw [BitVec.getMsbD_ushiftRight, hm]
+      by_cases e : b < jj - 64 * w
+      · simp [e] <;> omega
+      · rw [top_bits _ (by omega)]; simp [e, hb] <;> omega
+    have hif : (if moved P jj = true then acc ||| (0x8000000000000000#64 >>> (jj % 64)) else acc).getMsbD b =
+        (acc.getMsbD b || (moved P jj && decide (b = jj - 64 * w))) := by
+      split
+      · next hmv => rw [BitVec.getMsbD_or, hs, hmv]; simp
+      · next hmv => simp at hmv; simp [hmv]
+    rw [hif]
+    by_cases e : 64 * w + b = jj
+    · have d1 : decide (b = jj - 64 * w) = true := by simp only [decide_eq_true_eq]; omega
+      have d2 : decide (jj + 1 ≤ 64 * w + b) = false := by simp only [decide_eq_false_iff_not]; omega
+      have d3 : decide (jj ≤ 64 * w + b) = true := by simp only [decide_eq_true_eq]; omega
+      have d4 : decide (64 * w + b < l) = true := by simp only [decide_eq_true_eq]; omega
+      rw [d1, d2, d3, d4, e]
+      simp
+    · have e1 : decide (jj + 1 ≤ 64 * w + b) = decide (jj ≤ 64 * w + b) := by
+        apply decide_eq_decide.mpr; omega
+      have e2 : decide (b = jj - 64 * w) = false := by simp only [decide_eq_false_iff_not]; omega
+      rw [e1, e2]
+      simp
+termination_by l - jj
+
+/-- The bits of `mask w`: the moved points of word `w` below `n`. -/
+theorem mask_bit (P : Par) (w b : Nat) (hb : b < 64) :
+    (mask P w).getMsbD b = (decide (64 * w + b < P.n) && moved P (64 * w + b)) := by
+  unfold mask
+  rw [mloop_bit P w b hb _ _ _ (Nat.le_refl _) (by unfold lim; omega)]
+  have : decide (64 * w + b < lim P w) = decide (64 * w + b < P.n) := by
+    unfold lim; apply decide_eq_decide.mpr; omega
+  simp [this]
+
+theorem rowHit_iff (P : Par) (w i : Nat) (a M : BitVec 64) :
+    rowHit P w i a M = true ↔ ∀ b < 64, a.getMsbD b = true → (row P i w).getMsbD b = true →
+      M.getMsbD b = true → maps P i (64 * w + b) = true := by
+  unfold rowHit maps
+  rw [allElt_iff]
+  simp only [BitVec.getMsbD_and, Bool.and_eq_true]
+  constructor
+  · intro h b hb h1 h2 h3; exact h b hb ⟨⟨h1, h2⟩, h3⟩
+  · rintro h b hb ⟨⟨h1, h2⟩, h3⟩; exact h b hb h1 h2 h3
+
+theorem rowsA_spec (P : Par) (w : Nat) (M : BitVec 64) (i : Nat) :
+    rowsA P w M i = true ↔ ∀ i', i ≤ i' → i' < 64 * w → rowHit P w i' (-1#64) M = true := by
+  rw [rowsA_eq]
+  by_cases h : 64 * w ≤ i
+  · rw [if_pos h]; simp only [true_iff]; intro i' a b; omega
+  · rw [if_neg h, Bool.and_eq_true, rowsA_spec P w M (i + 1)]
+    constructor
+    · rintro ⟨h1, h2⟩ i' a b
+      by_cases e : i' = i
+      · subst e; exact h1
+      · exact h2 i' (by omega) b
+    · intro h'; exact ⟨h' i (Nat.le_refl _) (by omega), fun i' a b => h' i' (by omega) b⟩
+termination_by 64 * w - i
+
+theorem rowsB_spec (P : Par) (w : Nat) (M : BitVec 64) (l i : Nat) :
+    rowsB P w M l i = true ↔ ∀ i', i ≤ i' → i' < l → rowHit P w i' (bitmask (i' % 64)) M = true := by
+  rw [rowsB_eq]
+  by_cases h : l ≤ i
+  · rw [if_pos h]; simp only [true_iff]; intro i' a b; omega
+  · rw [if_neg h, Bool.and_eq_true, rowsB_spec P w M l (i + 1)]
+    constructor
+    · rintro ⟨h1, h2⟩ i' a b
+      by_cases e : i' = i
+      · subst e; exact h1
+      · exact h2 i' (by omega) b
+    · intro h'; exact ⟨h' i (Nat.le_refl _) (by omega), fun i' a b => h' i' (by omega) b⟩
+termination_by l - i
+
+theorem words2_spec (P : Par) (w : Nat) :
+    words2 P w = true ↔ ∀ w', w ≤ w' → 64 * w' < P.n → word2 P w' = true := by
+  rw [words2_eq]
+  by_cases h : P.n ≤ 64 * w
+  · rw [if_pos h]; simp only [true_iff]; intro w' a b; omega
+  · rw [if_neg h, Bool.and_eq_true, words2_spec P (w + 1)]
+    constructor
+    · rintro ⟨h1, h2⟩ w' a b
+      by_cases e : w' = w
+      · subst e; exact h1
+      · exact h2 w' (by omega) b
+    · intro h'; exact ⟨h' w (Nat.le_refl _) (by omega), fun w' a b => h' w' (by omega) b⟩
+termination_by P.n - 64 * w
+
+/-- One word of phase 2: every row `i < min(n, 64 w + 64)` and moved `q = 64 w + b ∈ (i, n)` of
+    row `i` maps. -/
+theorem word2_spec (P : Par) (w : Nat) :
+    word2 P w = true ↔ ∀ i b, i < lim P w → b < 64 → i < 64 * w + b → 64 * w + b < P.n →
+      moved P (64 * w + b) = true → (row P i w).getMsbD b = true → maps P i (64 * w + b) = true := by
+  unfold word2
+  by_cases h0 : mask P w = 0#64
+  · rw [if_pos h0]
+    simp only [true_iff]
+    intro i b _ hb _ hn hm _
+    have := mask_bit P w b hb
+    rw [h0] at this
+    simp [hn, hm] at this
+  · rw [if_neg h0, Bool.and_eq_true, rowsA_spec, rowsB_spec]
+    simp only [rowHit_iff]
+    constructor
+    · rintro ⟨hA, hB⟩ i b hi hb hib hn hm he
+      by_cases hiw : i < 64 * w
+      · exact hA i (Nat.zero_le _) hiw b hb (ones_bits b hb) he (by rw [mask_bit P w b hb]; simp [hn, hm])
+      · refine hB i (by omega) hi b hb ?_ he (by rw [mask_bit P w b hb]; simp [hn, hm])
+        rw [getMsbD_bitmask _ _ hb]; simp; omega
+    · intro h
+      refine ⟨fun i _ hiw b hb _ he hM => ?_, fun i hi1 hi2 b hb hm he hM => ?_⟩
+      · rw [mask_bit P w b hb] at hM
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at hM
+        exact h i b (by unfold lim; omega) hb (by omega) hM.1 hM.2 he
+      · rw [mask_bit P w b hb] at hM
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at hM
+        rw [getMsbD_bitmask _ _ hb] at hm
+        simp only [decide_eq_true_eq] at hm
+        exact h i b hi2 hb (by unfold lim at hi2; omega) hM.1 hM.2 he
+
+/-- **Phase 2**: every pair `v < q < n` with `q` moved and `q ∈ row v` maps. -/
+theorem words2_iff (P : Par) :
+    words2 P 0 = true ↔
+      ∀ v q, v < q → q < P.n → moved P q = true → edge P v q = true → maps P v q = true := by
+  rw [words2_spec]
+  constructor
+  · intro h v q hvq hq hm he
+    have hb := Nat.mod_lt q (show 0 < 64 by decide)
+    have e : 64 * (q / 64) + q % 64 = q := Nat.div_add_mod q 64
+    unfold edge at he
+    rw [← e] at hm hq ⊢
+    exact (word2_spec P (q / 64)).1 (h (q / 64) (Nat.zero_le _) (by omega)) v (q % 64)
+      (by unfold lim; omega) hb (by omega) hq hm he
+  · intro h w _ hw
+    refine (word2_spec P w).2 fun i b _ hb hib hn hm he => h i _ hib hn hm ?_
+    unfold edge
+    rw [show (64 * w + b) / 64 = w by omega, show (64 * w + b) % 64 = b by omega]
+    exact he
+
+/-! ## The equivalence -/
+
+/-- **The two-phase model is `isautom_core`'s model** on its domain, digraphs included. Not
+    `sparse` (digraph or `4 k > n`): the skip offset is `n`, phase 1 is check41's `rows`. `sparse`:
+    phase 1 checks the moved rows and phase 2 the moved columns, which is every row by the pair
+    cover. -/
+theorem twoPhase_eq_run (P : Par) (h : Dom P) : twoPhase P = run P := by
+  have hrows : rows P P.n 0 = rowsS P P.n P.n 0 := (rowsS_skipN h P.n 0 (by omega)).symm
+  unfold twoPhase run phases
+  rw [if_pos h, hrows]
+  by_cases hs : sparse P = true
+  · have hd : P.digraph = 0 := by simp only [sparse, Bool.and_eq_true, decide_eq_true_eq] at hs; exact hs.1
+    obtain ⟨r1, h1, hd1⟩ := rowsS_spec P 0 P.n 0
+    obtain ⟨r, hr, hdr⟩ := rowsS_spec P P.n P.n 0
+    rw [skipOff, if_pos hs, h1, hr]
+    have hskip : ∀ j, j < P.n → ¬ (P.perm j - (j : Int) = (P.n : Int)) := by
+      intro j hj; have := h.perm j hj; omega
+    have hmv : ∀ j, ¬ (P.perm j - (j : Int) = ((0 : Nat) : Int)) ↔ moved P j = true := by
+      intro j; unfold moved; simp; omega
+    have e : r = (r1 && words2 P 0) := by
+      apply Bool.eq_iff_iff.mpr
+      have L : (∀ j, 0 ≤ j → j < 0 + P.n → ¬ (P.perm j - (j : Int) = (P.n : Int)) → RowOK P j) ↔
+          ∀ v < P.n, RowOK P v :=
+        ⟨fun hh v hv => hh v (Nat.zero_le _) (by omega) (hskip v hv), fun hh j _ b _ => hh j (by omega)⟩
+      have R : (∀ j, 0 ≤ j → j < 0 + P.n → ¬ (P.perm j - (j : Int) = ((0 : Nat) : Int)) → RowOK P j) ↔
+          ∀ v < P.n, moved P v = true → RowOK P v :=
+        ⟨fun hh v hv hm => hh v (Nat.zero_le _) (by omega) ((hmv v).2 hm),
+          fun hh j _ b hj => hh j (by omega) ((hmv j).1 hj)⟩
+      rw [hdr, Bool.and_eq_true, hd1, words2_iff, L, R, pair_cover h hd]
+    subst e
+    cases r1 <;> simp [hs]
+  · have hs' : sparse P = false := by simpa using hs
+    rw [skipOff, if_neg hs]
+    cases rowsS P P.n P.n 0 with
+    | none => rfl
+    | some b => cases b <;> simp [hs']
+
 end NautyVerified.Hybrid.IaBits
