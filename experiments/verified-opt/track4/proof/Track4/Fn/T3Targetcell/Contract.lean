@@ -13,6 +13,7 @@ import Track4.Fn.T3Targetcell.SegW4
 import Track4.Fn.T3Targetcell.SegA
 import Track4.Fn.T3Targetcell.SegRet
 import Track4.Fn.T3Targetcell.StartsOk
+import Track4.Fn.T3Targetcell.TcsLayout
 
 /-!
 # `t3_targetcell`'s contract at its dispatch slot (Tier C, the top)
@@ -37,14 +38,15 @@ open Kraken.X64 Kraken.X64.SysV Kraken.X64.Stack
 open Track4.NautyState (targetcellContractAt)
 open Hex.GraphIso.Nauty (VSet)
 
-/-- The segment facts `seg_fast_of'` consumes (all proved: `segsOk`). -/
+/-- The segment facts `seg_fast_dense` consumes (all proved: `segsOk`; D15-TS: S in the dense
+program, `SegSD`, through `t3_tcs`). -/
 structure SegsOk : Prop where
   hst : StartsOk
   hH : ∀ [WellFormedLayout t3tcProg], SegH
   hHno : ∀ [WellFormedLayout t3tcProg], SegHno
   hF : ∀ [WellFormedLayout t3tcProg], SegF
   hPro : ∀ [WellFormedLayout t3tcProg], SegPro
-  hS : ∀ [WellFormedLayout t3tcProg], SegS'
+  hS : SegSD
   hSdone : ∀ [WellFormedLayout t3tcProg], SegSdone'
   hI : ∀ [WellFormedLayout t3tcProg], SegI
   hA : ∀ [WellFormedLayout t3tcProg], SegA
@@ -52,13 +54,13 @@ structure SegsOk : Prop where
 
 /-- **Every segment, proved** (KA, KB, KC, KD, TM). -/
 theorem segsOk : SegsOk :=
-  ⟨startsOk_ok, segH_ok, segHno_ok, segF_ok, segPro_ok, segS'_ok, segSdone'_ok, segI_ok,
+  ⟨startsOk_ok, segH_ok, segHno_ok, segF_ok, segPro_ok, segSD, segSdone'_ok, segI_ok,
     segA_ok, segRet_ok⟩
 
 /-- `SegFastDW` from the segments, `t3_tcR`'s new segments `hT` and `FxW → Fx`. -/
 theorem segFastDW_of (hfx : ∀ P, FxW P → Fx P) (hS : SegsOk) (hT : TcROk) : SegFastDW :=
   fun t P s fr d res s' hw =>
-    @seg_fast_dense hS.hst (@hS.hH L56) (@hS.hHno L56) (@hS.hF L56) (@hS.hPro L56) (@hS.hS L56)
+    @seg_fast_dense hS.hst (@hS.hH L56) (@hS.hHno L56) (@hS.hF L56) (@hS.hPro L56) hS.hS
       (@hS.hSdone L56) (@hS.hI L56) (segRD_of hT) (@hS.hA L56) (@hS.hRet L56)
       t P s fr d res s' (hfx P hw)
 
