@@ -365,3 +365,96 @@ theorem bitsG_eq_bits (P : Par) (gp : Nat → BitVec 64) (w : Nat) (x : BitVec 6
   rw [bitsG_allElt P gp w 64 x (fun j hj h => by omega), bits_allElt P gp w 64 x (fun j hj => by omega)]
 
 end NautyVerified.Hybrid.IaAsm
+
+/-!
+# The two-phase model of the check42 `isautom_core` (ia2)
+
+The frozen asm (check42, DP5's ia2: track 3's `t3_iaex` split) first decides `sparse`: not
+`digraph`, and `4 k ≤ n` for the number `k` of moved points (`.Lcnt`, budget `n / 4`). Then:
+
+* phase 1 (`rowsS`): check41's row loop `rows`, a row `i` skipped iff `perm[i] - i` is the skip
+  offset `skipOff` (`r15`: `0` if `sparse`, else `n`, which `perm[i] - i` never is);
+* if `sparse`, phase 2 (`words2`, `.Lw`): for each word `w` with `64 w < n`, `M = mask w` (the
+  moved points of word `w`, `.Lm`); unless `M = 0`, rows `i < 64 w` (`rowsA`, `.LiA`) check
+  `g[i][w] & M` and rows `64 w ≤ i < min(n, 64 w + 64)` (`rowsB`, `.LiB`) check
+  `bits after i & g[i][w] & M` (`rowHit`, `allElt`: every bit `b` needs `perm[64 w + b]` in row
+  `perm[i]`; `.LbA`/`.LbB` are `bitsG`).
+
+Each loop is one recursive function whose `if` is the asm's exit compare. `twoPhase_eq_run`: on
+`Dom` this is `IsautomCore.run`.
+-/
+
+namespace NautyVerified.Hybrid.IaBits
+
+open NautyVerified.IsautomCore
+open NautyVerified.Hybrid.IaAsm
+open NautyVerified.RefineCells (isElt)
+
+/-- `perm[i] != i`. -/
+def moved (P : Par) (i : Nat) : Bool := P.perm i != (i : Int)
+
+/-- The number of moved points `k = |{i < n : perm[i] != i}|`. -/
+def nMoved (P : Par) : Nat := (List.range P.n).countP (moved P)
+
+/-- Not `digraph`, and `4 k ≤ n` (`.Lcnt` with the budget `floor(n / 4)`). -/
+def sparse (P : Par) : Bool := decide (P.digraph = 0) && decide (4 * nMoved P ≤ P.n)
+
+/-- The skip offset `r15`: `0` if `sparse`, else `n`. -/
+def skipOff (P : Par) : Nat := if sparse P then 0 else P.n
+
+/-- Phase 1: check41's `rows`, the row `i` skipped iff `perm[i] - i = s` (`.Lrow`). -/
+def rowsS (P : Par) (s : Nat) : Nat → Nat → Option Bool
+  | 0, _ => some true
+  | k + 1, i =>
+    if P.perm i - (i : Int) = (s : Int) then rowsS P s k (i + 1) else
+    let st := rowStart P i
+    match words P i (row P (P.perm i).toNat) (P.m - 1 - st.1) st.1 st.2 with
+    | some true => rowsS P s k (i + 1)
+    | r => r
+
+/-- Phase 2's row limit `min(n, 64 w + 64)` (`.Llim`). -/
+def lim (P : Par) (w : Nat) : Nat := min P.n (64 * w + 64)
+
+/-- `.Lm`: `acc` or'ed with `bit jj` for every moved `jj` from `jj` below `l`. -/
+def mloop (P : Par) (l jj : Nat) (acc : BitVec 64) : BitVec 64 :=
+  if l ≤ jj then acc
+  else mloop P l (jj + 1) (if moved P jj then acc ||| (0x8000000000000000#64 >>> (jj % 64)) else acc)
+termination_by l - jj
+
+/-- The moved points of word `w` (`r13` after `.Lm`). -/
+def mask (P : Par) (w : Nat) : BitVec 64 := mloop P (lim P w) (64 * w) 0#64
+
+/-- Row `i`'s check in word `w`: every element of `(a & g[i][w]) & M` maps into row `perm[i]`. -/
+def rowHit (P : Par) (w i : Nat) (a M : BitVec 64) : Bool :=
+  allElt P (row P (P.perm i).toNat) w ((a &&& row P i w) &&& M)
+
+/-- `.LiA`: the rows `i < 64 w`, unmasked. -/
+def rowsA (P : Par) (w : Nat) (M : BitVec 64) (i : Nat) : Bool :=
+  if 64 * w ≤ i then true else rowHit P w i (-1#64) M && rowsA P w M (i + 1)
+termination_by 64 * w - i
+
+/-- `.LiB`: the rows `i < l`, the bits after `i`. -/
+def rowsB (P : Par) (w : Nat) (M : BitVec 64) (l i : Nat) : Bool :=
+  if l ≤ i then true else rowHit P w i (bitmask (i % 64)) M && rowsB P w M l (i + 1)
+termination_by l - i
+
+/-- One word of phase 2 (`.Lmd` .. `.Lwnext`). -/
+def word2 (P : Par) (w : Nat) : Bool :=
+  if mask P w = 0#64 then true
+  else rowsA P w (mask P w) 0 && rowsB P w (mask P w) (lim P w) (64 * w)
+
+/-- Phase 2's word loop `.Lw`. -/
+def words2 (P : Par) (w : Nat) : Bool :=
+  if P.n ≤ 64 * w then true else word2 P w && words2 P (w + 1)
+termination_by P.n - 64 * w
+
+/-- The two phases, in the asm's order (`testq r15; jne .Ltrue`). -/
+def phases (P : Par) : Option Bool :=
+  match rowsS P (skipOff P) P.n 0 with
+  | some true => some (if sparse P then words2 P 0 else true)
+  | r => r
+
+/-- The two-phase `isautom_core`: `1` (`TRUE`) or `0` (`FALSE`). -/
+def twoPhase (P : Par) : Option Int := (phases P).map fun r => if r then 1 else 0
+
+end NautyVerified.Hybrid.IaBits
