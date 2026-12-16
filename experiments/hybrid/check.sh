@@ -395,10 +395,26 @@ python3 "$here/pc_stdio.py" "$elf" "$out/pc.json" "$work/modules/PcStdioImage.le
 fi
 project_path=$(lake env printenv LEAN_PATH)
 lean_bin=$(realpath "$(lean --print-prefix)/bin/lean")
+loop_modules=(PassCongr ExternalProgram Programs CellsPrograms TrivPrograms RcPrograms BcPrograms IaPrograms PsPrograms PuPrograms Scan Leaf StackSlot ClightLeaf Call Injection CompiledCalls Marshal SameClight SameXi Mixed External ExternalTarget RegisterMoves ExternalFrame SameCalls ExternalClight ExternalPipeline ExternalCompile FrameProgram Abi CellsMem CellsBytes CellsCount CellsFlags CellsState CellsStep CellsBlocksA CellsBlocksB CellsBlocksC CellsBlocksD CellsImgOps CellsCountLoop CellsLoopA CellsLoopB CellsEnds CellsPair CellsSplitBlk CellsTwoBlk CellsTwo CellsSplit CellsRelink CellsNative CellsSpec CellsOuter CellsSpecProof CellsAsm CellsImage CellsRealize CellsBridge "${triv_modules[@]}" "${bc_modules[@]}" "${ia_modules[@]}" "${ps_modules[@]}" "${pu_modules[@]}" CaBody CaPrograms SparseCaPrograms "${ca_modules[@]}" "${rc_modules[@]}" Track2 SparseExternalProgram SparseExternalPipeline SparsePrograms SgPrograms SparseCalls SparseExternalClight SparseExternalCompile "${sg_modules[@]}" SgBridge BsPrograms "${bs_modules[@]}" SparsePuPrograms SparsePuBridge IgPrograms "${ig_modules[@]}" SparseIgBridge SparseCaBridge SparseTrack2 DenseMixed Audit)
 (
     cd "$work/modules"
     export LEAN_PATH="$PWD:$work/core/.lake/build/lib/lean:$project_path"
-    for mod in PassCongr ExternalProgram Programs CellsPrograms TrivPrograms RcPrograms BcPrograms IaPrograms PsPrograms PuPrograms Scan Leaf StackSlot ClightLeaf Call Injection CompiledCalls Marshal SameClight SameXi Mixed External ExternalTarget RegisterMoves ExternalFrame SameCalls ExternalClight ExternalPipeline ExternalCompile FrameProgram Abi CellsMem CellsBytes CellsCount CellsFlags CellsState CellsStep CellsBlocksA CellsBlocksB CellsBlocksC CellsBlocksD CellsImgOps CellsCountLoop CellsLoopA CellsLoopB CellsEnds CellsPair CellsSplitBlk CellsTwoBlk CellsTwo CellsSplit CellsRelink CellsNative CellsSpec CellsOuter CellsSpecProof CellsAsm CellsImage CellsRealize CellsBridge "${triv_modules[@]}" "${bc_modules[@]}" "${ia_modules[@]}" "${ps_modules[@]}" "${pu_modules[@]}" CaBody CaPrograms SparseCaPrograms "${ca_modules[@]}" "${rc_modules[@]}" Track2 SparseExternalProgram SparseExternalPipeline SparsePrograms SgPrograms SparseCalls SparseExternalClight SparseExternalCompile "${sg_modules[@]}" SgBridge BsPrograms "${bs_modules[@]}" SparsePuPrograms SparsePuBridge IgPrograms "${ig_modules[@]}" SparseIgBridge SparseCaBridge SparseTrack2 DenseMixed Audit; do
+    # Opt-in olean cache (HYBRID_OLEAN_CACHE=DIR; olean_cache.py, TRUST.md): every module's key covers
+    # lean's version, every external .olean, its source and its import closure. A hit copies an .olean
+    # that an earlier passing clean-checkout run compiled from the same bytes; hits and misses are logged.
+    if [[ -n ${HYBRID_OLEAN_CACHE:-} ]]; then
+        LEAN_BIN="$lean_bin" python3 "$here/olean_cache.py" keys "$work/olean-keys.txt" "${loop_modules[@]}"
+    fi
+    for mod in "${loop_modules[@]}"; do
+        if [[ -n ${HYBRID_OLEAN_CACHE:-} ]]; then
+            key=$(awk -v m="$mod" '$1 == m { print $2; exit }' "$work/olean-keys.txt")
+            if [[ -n $key && -f $HYBRID_OLEAN_CACHE/$key.olean ]]; then
+                cp "$HYBRID_OLEAN_CACHE/$key.olean" "$mod.olean"
+                echo "olean cache hit: $mod $key $(sha256sum < "$mod.olean" | cut -c1-64)"
+                continue
+            fi
+            echo "olean cache miss: $mod $key"
+        fi
         "$lean_bin" -o "$mod.olean" "$mod.lean"
     done
     "$lean_bin" --stdin <<'LEAN'
@@ -665,3 +681,11 @@ if [[ $route_a = 1 ]]; then
 fi
 (cd "$out" && sha256sum "${hashed[@]}" | tee SHA256SUMS)
 echo "Checked densenauty_track2 and Sparse.sparsenauty_track2 (CompCert Asm with the Kraken-defined leaf, refine_cells, refine_trivial, bestcell_core, isautom_core, permset_core, nv_put_core, cheapautom and refine_core (dense) and refine_sg_pure, bestcell_sg_core, nv_put_core, isautom_sg_core and cheapautom_sg (sparse) and the ABI bridges; see TRUST.md) and the listed linked-machine theorems."
+# Fill the olean cache only here, after every check passed, and only from a clean checkout.
+if [[ -n ${HYBRID_OLEAN_CACHE:-} && ${HYBRID_OLEAN_CACHE_FILL:-0} = 1 ]]; then
+    if [[ -z $(git -C "$root" status --porcelain --ignored=no | { grep -v '^?? .lake' || true; }) ]]; then
+        (cd "$work/modules" && python3 "$here/olean_cache.py" fill "$work/olean-keys.txt")
+    else
+        echo "olean cache not filled: the checkout's porcelain is not empty"
+    fi
+fi
