@@ -4479,7 +4479,7 @@ refine_sg:
 	movl	%ebx, %esi
 	movq	%r13, %rdi
 	movl	%r12d, %ebp
-	call	nextelement
+	call	t3s_cs	/* SF CS (2a): was nextelement */
 	movl	%eax, %edx
 	testl	%eax, %eax
 	jns	.L844
@@ -4557,7 +4557,7 @@ refine_sg:
 	notq	%rdx
 	andq	%rdx, (%rbx,%rax,8)
 	movq	%r13, %rdx
-	call	distvals
+	call	t3s_distvals	/* SQ DV (2a): was distvals */
 	movl	216(%rsp), %r8d
 	movq	16(%rsp), %r11
 	movl	$0, 36(%rsp)
@@ -7795,12 +7795,12 @@ vmark1_val:
 	.type	dispatch_sparse, @object
 	.size	dispatch_sparse, 88
 dispatch_sparse:
-	.quad	isautom_sg
+	.quad	t3s_isautom
 	.quad	testcanlab_sg
 	.quad	updatecan_sg
 	.quad	refine_sg
 	.quad	refine_sg
-	.quad	t3s_cheapautom
+	.quad	t3s_cheapautom2
 	.quad	t3s_targetcell
 	.quad	nausparse_freedyn
 	.quad	nausparse_check

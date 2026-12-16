@@ -5,7 +5,10 @@ as a literal program. Comments give each directive's index and address. Generate
 `Track4.Sparse.chunk060_expected` of the sparse ELF before the NT A2 slice (spRefA), with a trap
 (`Track4.Dense.trap 6`) at directive 509, the `jg` the slice retargets to `L40dd80`, and (sparse iteration 7, TPMC) at the 11 pick jccs retargeted into
 F: 344 (`jle` to `t3s_tp963`), 353, 361, ..., 417 (9x `jge` to `t3s_tp887`) and 442 (`jle` to
-`t3s_tp950`). The literal
+`t3s_tp950`). Since sparse iteration 9, directive 212's `call` (piece 60's 211) has the rel32 of piece
+60, 17114 (`t3s_distvals` at `0x40f080`; it was -1334, gcc's `distvals`); since sparse iteration 9's
+filler CS, directive 136's `call` has piece 60's rel32 17708 (`t3s_cs` at `0x40f1c0`; it was -21332,
+`nextelement`). The literal
 is a *shadow* of today's piece 60 (`Addr.lean`: `sg_walk`, `sg_labels`), and its segment proofs
 move to the whole program by `eventually_chunk_shadow` (`Base.lean`). -/
 
@@ -289,7 +292,7 @@ def refineSgProg : Program := [
   -- 135 0x40ac8c
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W32) (Operation.mov (RegOrMem.reg (Reg.low (Reg64.rbp) (Width.W32))) (Operand.regOrMem (RegOrMem.reg (Reg.low (Reg64.r12) (Width.W32)))))),
   -- 136 0x40ac8f
-  Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.call (RelRegOrMem.rel (ConstExpr.int64 (-21332))))),
+  Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.call (RelRegOrMem.rel (ConstExpr.int64 17708)))),
   -- 137 0x40ac94
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W32) (Operation.mov (RegOrMem.reg (Reg.low (Reg64.rdx) (Width.W32))) (Operand.regOrMem (RegOrMem.reg (Reg.low (Reg64.rax) (Width.W32)))))),
   -- 138 0x40ac96
@@ -439,7 +442,7 @@ def refineSgProg : Program := [
   -- 210 0x40ad9e
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.mov (RegOrMem.reg (Reg.low (Reg64.rdx) (Width.W64))) (Operand.regOrMem (RegOrMem.reg (Reg.low (Reg64.r13) (Width.W64)))))),
   -- 211 0x40ada1
-  Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.call (RelRegOrMem.rel (ConstExpr.int64 (-1334))))),
+  Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W64) (Operation.call (RelRegOrMem.rel (ConstExpr.int64 17114)))),
   -- 212 0x40ada6
   Kraken.Directive.instr (Instr.regular (Width.W64) (Width.W32) (Operation.mov (RegOrMem.reg (Reg.low (Reg64.r8) (Width.W32))) (Operand.regOrMem (RegOrMem.mem { base := some (RegOrRip.reg (Reg64.rsp)), idx := none, disp := ConstExpr.int64 216 })))),
   -- 213 0x40adae

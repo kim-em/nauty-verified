@@ -397,7 +397,7 @@ theorem sc_call (t : MachineData) (P : RP) (lab ptn : Array Nat) (active : VSet 
     (numcells : Nat) (V : BV) (q : Array Nat) (last : Option Nat) (s : MachineData)
     (hH : ScanH t P lab ptn active numcells V q last s) (hq : q.size < 2 ^ 32) :
     Eventually (step1 refineSgProg.toExecutable)
-      (fun m => m.pc = refineSgProg.toExecutable.addrOf (min 137 1555) + -21332 ∧
+      (fun m => m.pc = refineSgProg.toExecutable.addrOf (min 137 1555) + 17708 ∧
         NxK t P lab ptn active numcells V q last (refineSgProg.toExecutable.addrOf (min 137 1555))
           m.data)
       ⟨s, refineSgProg.toExecutable.addrOf 132⟩ := by

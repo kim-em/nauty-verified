@@ -34,14 +34,20 @@ noncomputable abbrev tpPieces : List (Directive × Nat) :=
   chunk082_expected ++ (chunk083_expected ++ chunk084_expected)
 
 /-- The pieces after the window: 085 (`t3s_pad6`), 086 (`t3s_ntc4`), 087 (`t3s_pad7`), 088
-(`t3s_nv_read_e`), 089 (`t3s_free`). -/
+(`t3s_nv_read_e`), 089 (`t3s_pad8`), 090 (`t3s_isautom`), 091 (`t3s_pad9`), 092 (`t3s_cheapautom2`),
+093 (`t3s_pad10`), 094 (`t3s_distvals`), 095 (`t3s_pad11`), 096 (`t3s_cs`), 097 (`t3s_free`). -/
 noncomputable abbrev tpAfter : List (Directive × Nat) :=
-  chunk085_expected ++ (chunk086_expected ++ (chunk087_expected ++ (chunk088_expected ++ chunk089_expected)))
+  chunk085_expected ++ (chunk086_expected ++ (chunk087_expected ++ (chunk088_expected ++
+    (chunk089_expected ++ (chunk090_expected ++ (chunk091_expected ++ (chunk092_expected ++
+    (chunk093_expected ++ (chunk094_expected ++ (chunk095_expected ++ (chunk096_expected ++
+    chunk097_expected)))))))))))
 
 theorem sparseDss_split :
     sparseDss = sparseDss.take 82 ++
       [chunk082_expected, chunk083_expected, chunk084_expected, chunk085_expected,
-        chunk086_expected, chunk087_expected, chunk088_expected, chunk089_expected] :=
+        chunk086_expected, chunk087_expected, chunk088_expected, chunk089_expected,
+        chunk090_expected, chunk091_expected, chunk092_expected, chunk093_expected,
+        chunk094_expected, chunk095_expected, chunk096_expected, chunk097_expected] :=
   (List.take_append_drop 82 sparseDss).symm.trans (congrArg _ rfl)
 
 theorem sparseDecoded_split :
@@ -50,7 +56,7 @@ theorem sparseDecoded_split :
   simp only [tpPieces, tpAfter, List.flatten_append, List.flatten_cons, List.flatten_nil, List.append_nil,
     List.append_assoc]
 
-/-- The sparse program is the window `tpPieces` between the pieces before and pieces 085-089 (`tpAfter`). -/
+/-- The sparse program is the window `tpPieces` between the pieces before and pieces 085-097 (`tpAfter`). -/
 theorem sparse_window_tp :
     sparseProg.toExecutable = placedExe (Int64.ofNat 0x401000)
       ((sparseDss.take 82).flatten ++ (tpPieces ++ tpAfter)) := by
