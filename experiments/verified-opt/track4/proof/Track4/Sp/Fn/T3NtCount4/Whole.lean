@@ -27,14 +27,14 @@ set_option maxRecDepth 100000
 /-- Piece 086 placed by the whole layout is `chunk086_expected` at `0x40e580`. -/
 theorem chunk086_placed :
     (chunkWF sparseProgs sparseLayoutCat 86 (by decide)).toLayout.apply sparseProgs[86] =
-      placedExe 0x40e580 chunk086_expected :=
-  (sparse_chunk_exe 86 (by decide) _ chunk086_start).trans
-    (placed_eq_sized 0x40e580 chunk086_expected chunk086_sizeOk).symm
+      placedExe 0x40e580 Sparse.chunk086_expected :=
+  (sparse_chunk_exe 86 (by decide) _ Sparse.chunk086_start).trans
+    (placed_eq_sized 0x40e580 Sparse.chunk086_expected Sparse.chunk086_sizeOk).symm
 
 theorem chunk086_placed' :
     (@Kraken.Program.toExecutable _ _ sparseProgs[86]
       (chunkWF sparseProgs sparseLayoutCat 86 (by decide)).toLayout) =
-      placedExe 0x40e580 chunk086_expected := chunk086_placed
+      placedExe 0x40e580 Sparse.chunk086_expected := chunk086_placed
 
 theorem ntcSized_nd : (Kraken.Program.labels (ntcSized.map Prod.fst)).Nodup := by
   rw [ntcSized_fst]; exact ntcProg_labels_nodup
@@ -42,9 +42,9 @@ theorem ntcSized_nd : (Kraken.Program.labels (ntcSized.map Prod.fst)).Nodup := b
 theorem ntcSized_sz : (ntcSized.map Prod.snd).sum < 2 ^ 64 := by
   rw [ntcSized_snd, ntcSizes_sum]; decide
 
-theorem ntc_shadowWalk : shadowWalk ntcSized chunk086_expected = true := by decide +kernel
+theorem ntc_shadowWalk : shadowWalk ntcSized Sparse.chunk086_expected = true := by decide +kernel
 
-theorem ntc_labelsAgree : labelsAgree ntcSized chunk086_expected = true := by decide +kernel
+theorem ntc_labelsAgree : labelsAgree ntcSized Sparse.chunk086_expected = true := by decide +kernel
 
 /-- `ntcLayout`'s executable is `ntcSized` placed at `0x40e580`. -/
 theorem ntcLayout_exe :
@@ -76,7 +76,7 @@ theorem nt_whole (t : MachineData) (P : RP) (st : Hex.GraphIso.Nauty.Sparse.Refi
   have hrun : Eventually (step1 sparseProg.toExecutable) (fun m =>
       m.pc = 0x40e87b ∧ ∃ V', OX t P st split V0 V' m.data) ⟨s, 0x40e580⟩ :=
     eventually_chunk_shadow sparseProgs sparseLayoutCat 86 (by decide) 0x40e580 ntcSized
-      chunk086_expected chunk086_placed ntcSized_sizeOk ntcSized_sz ntcSized_nd ntc_shadowWalk
+      Sparse.chunk086_expected chunk086_placed ntcSized_sizeOk ntcSized_sz ntcSized_nd ntc_shadowWalk
       ntc_labelsAgree hown
   have ha : (@Kraken.Program.toExecutable _ _ sparseProgs[86]
       (chunkWF sparseProgs sparseLayoutCat 86 (by decide)).toLayout).addrOf 242 = 0x40e87b := by
