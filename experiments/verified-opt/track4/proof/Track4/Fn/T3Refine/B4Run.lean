@@ -48,6 +48,23 @@ theorem bk_ncTB (C B0 : Nat → Int) (cell1 bmin bmax len : Nat) :
   · rw [if_pos (show bmin ≤ v ∧ v < bmax + 1 by omega)]
   · rw [if_neg (show ¬ (bmin ≤ v ∧ v < bmax + 1) by omega), if_neg h]
 
+/-- `NcKeepB` from a run that writes only `rax`. -/
+theorem NcKeepB.ofRegK {d d' : MachineData} (h : RegK [.rax] d d') (hro : d'.rom = d.rom)
+    (hdf : d'.df = d.df) : NcKeepB d d' := by
+  have g : ∀ r : Reg64, r ≠ .rax → d'.regs.get64 r = d.regs.get64 r := fun r hr => h r (by simpa using hr)
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hro, hdf⟩
+  · exact UInt64.toBitVec_inj.mp (by simpa [Reg64s.get64] using g .rdi (by decide))
+  · exact UInt64.toBitVec_inj.mp (by simpa [Reg64s.get64] using g .rsp (by decide))
+  · exact UInt64.toBitVec_inj.mp (by simpa [Reg64s.get64] using g .r9 (by decide))
+  · exact UInt64.toBitVec_inj.mp (by simpa [Reg64s.get64] using g .r10 (by decide))
+  · exact UInt64.toBitVec_inj.mp (by simpa [Reg64s.get64] using g .r11 (by decide))
+  · exact UInt64.toBitVec_inj.mp (by simpa [Reg64s.get64] using g .r12 (by decide))
+  · exact UInt64.toBitVec_inj.mp (by simpa [Reg64s.get64] using g .r13 (by decide))
+  · exact UInt64.toBitVec_inj.mp (by simpa [Reg64s.get64] using g .r14 (by decide))
+  · exact UInt64.toBitVec_inj.mp (by simpa [Reg64s.get64] using g .r15 (by decide))
+  · exact UInt64.toBitVec_inj.mp (by simpa [Reg64s.get64] using g .rbx (by decide))
+  · exact UInt64.toBitVec_inj.mp (by simpa [Reg64s.get64] using g .rbp (by decide))
+
 variable [WellFormedLayout t3rb4Prog]
 
 set_option maxHeartbeats 4000000 in
