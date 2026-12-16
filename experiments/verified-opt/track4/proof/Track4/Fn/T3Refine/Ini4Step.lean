@@ -327,4 +327,139 @@ theorem iu_t25 (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Machin
     exact .done _ ⟨by constructor <;> rfl, rfl, Or.inr ⟨Int.not_lt.mp hp, rfl⟩⟩
 
 
+set_option maxHeartbeats 1000000 in
+/-- `incq %rax` at directive 15 (from 14), on to 16. -/
+theorem iu_inc15 (d : MachineData) (x : Nat) (hax : d.regs.rax.toBitVec = BitVec.ofNat 64 x) :
+    Eventually (step1 t3iniProg.toExecutable) (fun st => IKeep d st.data ∧
+      st.data.regs = { d.regs with rax := ⟨BitVec.ofNat 64 (x + 1)⟩ } ∧ st.pc = iA 16)
+      ⟨d, iA 14⟩ := by
+  sym =>
+  kstep 1
+  tactic =>
+  rename_i w _
+  have hw : w = BitVec.ofNat 64 (x + 1) := by
+    simp only [w, Nat.shiftRight_zero, Track4.Fn.ofNat_toNat_bv, hax]
+    exact iu_succ x
+  clear_value w; subst hw
+  exact .done _ ⟨by constructor <;> rfl, rfl, rfl⟩
+
+set_option maxHeartbeats 1000000 in
+/-- `incq %rax` at directive 17 (from 16), on to 18. -/
+theorem iu_inc17 (d : MachineData) (x : Nat) (hax : d.regs.rax.toBitVec = BitVec.ofNat 64 x) :
+    Eventually (step1 t3iniProg.toExecutable) (fun st => IKeep d st.data ∧
+      st.data.regs = { d.regs with rax := ⟨BitVec.ofNat 64 (x + 1)⟩ } ∧ st.pc = iA 18)
+      ⟨d, iA 16⟩ := by
+  sym =>
+  kstep 1
+  tactic =>
+  rename_i w _
+  have hw : w = BitVec.ofNat 64 (x + 1) := by
+    simp only [w, Nat.shiftRight_zero, Track4.Fn.ofNat_toNat_bv, hax]
+    exact iu_succ x
+  clear_value w; subst hw
+  exact .done _ ⟨by constructor <;> rfl, rfl, rfl⟩
+
+set_option maxHeartbeats 1000000 in
+/-- `incq %rax` at directive 19 (from 18), on to 20. -/
+theorem iu_inc19 (d : MachineData) (x : Nat) (hax : d.regs.rax.toBitVec = BitVec.ofNat 64 x) :
+    Eventually (step1 t3iniProg.toExecutable) (fun st => IKeep d st.data ∧
+      st.data.regs = { d.regs with rax := ⟨BitVec.ofNat 64 (x + 1)⟩ } ∧ st.pc = iA 20)
+      ⟨d, iA 18⟩ := by
+  sym =>
+  kstep 1
+  tactic =>
+  rename_i w _
+  have hw : w = BitVec.ofNat 64 (x + 1) := by
+    simp only [w, Nat.shiftRight_zero, Track4.Fn.ofNat_toNat_bv, hax]
+    exact iu_succ x
+  clear_value w; subst hw
+  exact .done _ ⟨by constructor <;> rfl, rfl, rfl⟩
+
+set_option maxHeartbeats 1000000 in
+/-- `incq %rax` at directive 27 (from 27), on to 28. -/
+theorem iu_inc27 (d : MachineData) (x : Nat) (hax : d.regs.rax.toBitVec = BitVec.ofNat 64 x) :
+    Eventually (step1 t3iniProg.toExecutable) (fun st => IKeep d st.data ∧
+      st.data.regs = { d.regs with rax := ⟨BitVec.ofNat 64 (x + 1)⟩ } ∧ st.pc = iA 28)
+      ⟨d, iA 27⟩ := by
+  sym =>
+  kstep 1
+  tactic =>
+  rename_i w _
+  have hw : w = BitVec.ofNat 64 (x + 1) := by
+    simp only [w, Nat.shiftRight_zero, Track4.Fn.ofNat_toNat_bv, hax]
+    exact iu_succ x
+  clear_value w; subst hw
+  exact .done _ ⟨by constructor <;> rfl, rfl, rfl⟩
+
+set_option maxHeartbeats 1000000 in
+/-- `.Li_ns0` (20): `jmp .Linit_ns`. -/
+theorem iu_ns0 (d : MachineData) :
+    Eventually (step1 t3iniProg.toExecutable) (fun st => st.data = d ∧ st.pc = iA 22 + -8169)
+      ⟨d, iA 20⟩ := by
+  sym =>
+  kstep 1
+  tactic =>
+  exact .done _ ⟨rfl, rfl⟩
+
+set_option maxHeartbeats 1000000 in
+/-- `.Li_done` (29): `jmp .Linit_done`. -/
+theorem iu_done (d : MachineData) :
+    Eventually (step1 t3iniProg.toExecutable) (fun st => st.data = d ∧ st.pc = iA 31 + -8151)
+      ⟨d, iA 29⟩ := by
+  sym =>
+  kstep 1
+  tactic =>
+  exact .done _ ⟨rfl, rfl⟩
+
+set_option maxHeartbeats 1000000 in
+/-- `jmp .Li_1` (28). -/
+theorem iu_back1 (d : MachineData) :
+    Eventually (step1 t3iniProg.toExecutable) (fun st => st.data = d ∧ st.pc = iA 22)
+      ⟨d, iA 28⟩ := by
+  sym =>
+  kstep 1
+  tactic =>
+  exact .done _ ⟨rfl, rfl⟩
+
+set_option maxHeartbeats 1000000 in
+/-- 12: `mov %rcx,%rax; jmp .Li_4`. -/
+theorem iu_next4 (d : MachineData) :
+    Eventually (step1 t3iniProg.toExecutable) (fun st => IKeep d st.data ∧
+      st.data.regs = { d.regs with rax := d.regs.rcx } ∧ st.pc = iA 0)
+      ⟨d, iA 12⟩ := by
+  sym =>
+  kstep 2
+  tactic =>
+  refine .done _ ⟨by constructor <;> rfl, ?_, rfl⟩
+  simp only [Nat.shiftRight_zero, Track4.Fn.ofNat_toNat_bv, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+
+set_option maxHeartbeats 1000000 in
+/-- `.Li_1` (22) at `c` (`rax`): `c ≥ n` to `.Li_done`'s jump, else to the test (25). -/
+theorem iu_ge (P : TP) (d : MachineData) (c : Nat) (hP : Fx P) (hm : MapT P d) (hc : c ≤ P.n)
+    (hax : d.regs.rax.toBitVec = BitVec.ofNat 64 c) :
+    Eventually (step1 t3iniProg.toExecutable) (fun st => IKeep d st.data ∧
+      st.data.regs = d.regs ∧ ((P.n ≤ c ∧ st.pc = iA 29) ∨ (c < P.n ∧ st.pc = iA 25)))
+      ⟨d, iA 22⟩ := by
+  have hn := hP.nlt
+  sym =>
+  kstep 1
+  tactic =>
+  rename_i v st
+  have hge : (st.sf == st.of) = decide ((P.n : Int) ≤ c) := by
+    have := cond_ge64 (BitVec.ofNat 64 c) (BitVec.ofNat 64 P.n)
+    rw [toInt_ofNat64 (by omega), toInt_ofNat64 (by omega)] at this
+    rw [← this]
+    simp (config := {zetaDelta := true}) only [st, v, hax, hm.rbp, Nat.shiftRight_zero,
+      BitVec.ofNat_toNat, BitVec.setWidth_eq, Track4.Fn.ofNat_toNat_bv,
+      toInt_ofNat64 (show c < 2^63 by omega), toInt_ofNat64 (show P.n < 2^63 by omega)]
+  clear_value st v
+  sym =>
+  kstep 1
+  tactic =>
+  by_cases h : (P.n : Int) ≤ c
+  · simp only [hge, decide_eq_true h, ↓reduceIte]
+    exact .done _ ⟨by constructor <;> rfl, rfl, Or.inl ⟨by omega, rfl⟩⟩
+  · simp only [hge, decide_eq_false h, Bool.false_eq_true, ↓reduceIte]
+    exact .done _ ⟨by constructor <;> rfl, rfl, Or.inr ⟨by omega, rfl⟩⟩
+
 end Track3.Refine
