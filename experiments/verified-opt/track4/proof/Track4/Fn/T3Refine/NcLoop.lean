@@ -148,24 +148,6 @@ theorem nc_cellE (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int
     ⟨hpc1, hbe1, ha1, hN1, h81, h91, h101, h111, hdi1, hC, hB, hne, hH⟩ |
     ⟨hpc1, hb3, hn1, ha1, hN1, h81, h91, h101, h111, hdi1, hC, hB, hne, hH⟩)
   rotate_left
-  rotate_left
-  · -- DQ-B4: `bmax - bmin ≤ 3`, `n ≤ 65535`, in `t3_rb4`
-    simp only at hpc1 hb3 hn1 ha1 hN1 h81 h91 h101 h111 hdi1 hC hB hne hH
-    subst hpc1
-    rw [if_neg hne] at hcell
-    have e : s1 = sS P s C B bmin bmax cell1 cell2 ∧ b = true := by
-      simp only [Option.some.injEq, Prod.mk.injEq] at hcell
-      exact ⟨by rw [← hcell.1]; rfl, hcell.2.symm⟩
-    obtain ⟨rfl, rfl⟩ := e
-    have hM := members_ok P.par s.ws sp s.lab s.count s.bucket cell1 cell2 hc12 _ hmem
-    have hBe : B = ncTB C s.bucket cell1 bmin bmax (cell2 + 1 - cell1) := by
-      funext j; rw [hH.bk j]; rfl
-    refine eventually_trans _ _ _ _ (lift86 (b4_run t P s fr d1 cell1 cell2 nx C B bmin bmax hF ha1 hl hI hc12
-      hc2 hnx hM hH.le hb3 hn1 hH.hi hBe hnc h81 h91 h101 h111 hdi1 hN1.r12 hN1.r14)) ?_
-    rintro st ⟨hpc, fr3, hm5, k5, hro5, hdf5, hsi5, hfix3, hK3, hcl3, hlc3, hhint3, hmp3⟩
-    refine ev_at (pc := tA 501) (by rw [hpc]; exact jmp_b4placed) ?_
-    exact lift54 (b2_tail t P sp s fr d1 cell1 cell2 nx C B bmin bmax _ _ fr3 st.data hF ha1 hN1 hI hc12
-      hc2 hnx hM hC hB hH.le hH.hi h91 hm5 k5 hro5 hdf5 hsi5 hfix3 hK3 hcl3 hlc3 hhint3 hmp3)
   · -- DN-B2: `bmax = bmin + 1`, in `t3_rb2`
     simp only at hpc1 hbe1 ha1 hN1 h81 h91 h101 h111 hdi1 hC hB hne hH
     subst hpc1
@@ -184,6 +166,23 @@ theorem nc_cellE (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int
     refine ev_at (pc := tA 501) (by rw [hpc]; exact jmp_b2placed) ?_
     exact lift54 (b2_tail t P sp s fr d1 cell1 cell2 nx C B bmin (bmin + 1) _ _ fr3 st.data hF ha1 hN1 hI hc12
       hc2 hnx hM hC hB (by omega) hH.hi h91 hm5 k5 hro5 hdf5 hsi5 hfix3 hK3 hcl3 hlc3 hhint3 hmp3)
+  · -- DQ-B4: `bmax - bmin ≤ 3`, `n ≤ 65535`, in `t3_rb4`
+    simp only at hpc1 hb3 hn1 ha1 hN1 h81 h91 h101 h111 hdi1 hC hB hne hH
+    subst hpc1
+    rw [if_neg hne] at hcell
+    have e : s1 = sS P s C B bmin bmax cell1 cell2 ∧ b = true := by
+      simp only [Option.some.injEq, Prod.mk.injEq] at hcell
+      exact ⟨by rw [← hcell.1]; rfl, hcell.2.symm⟩
+    obtain ⟨rfl, rfl⟩ := e
+    have hM := members_ok P.par s.ws sp s.lab s.count s.bucket cell1 cell2 hc12 _ hmem
+    have hBe : B = ncTB C s.bucket cell1 bmin bmax (cell2 + 1 - cell1) := by
+      funext j; rw [hH.bk j]; rfl
+    refine eventually_trans _ _ _ _ (lift86 (b4_run t P s fr d1 cell1 cell2 nx C B bmin bmax hF ha1 hl hI hc12
+      hc2 hnx hM hH.le hb3 hn1 hH.hi hBe hnc h81 h91 h101 h111 hdi1 hN1.r12 hN1.r14)) ?_
+    rintro st ⟨hpc, fr3, hm5, k5, hro5, hdf5, hsi5, hfix3, hK3, hcl3, hlc3, hhint3, hmp3⟩
+    refine ev_at (pc := tA 501) (by rw [hpc]; exact jmp_b4placed) ?_
+    exact lift54 (b2_tail t P sp s fr d1 cell1 cell2 nx C B bmin bmax _ _ fr3 st.data hF ha1 hN1 hI hc12
+      hc2 hnx hM hC hB hH.le hH.hi h91 hm5 k5 hro5 hdf5 hsi5 hfix3 hK3 hcl3 hlc3 hhint3 hmp3)
   rcases hpc with ⟨hpc, he⟩ | ⟨hpc, hne⟩
   · obtain rfl : pc1 = tA kNMash := hpc
     simp only at he
