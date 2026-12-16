@@ -131,8 +131,7 @@ t3_refine:
 	xorl	%edx, %edx		/* prev = 0 */
 	xorl	%eax, %eax		/* cell1 = 0 */
 .Linit:					/* loop head: cell1 */
-	cmpq	%rbp, %rax
-	jge	.Linit_done
+	jmp	t3_ini			/* D15-IU: was cmpq %rbp,%rax; jge .Linit_done (5 bytes); .Linit_s is dead */
 .Linit_s:				/* singletons (ptn[cell1] <= level): cell1 = cell1 + 1 */
 	cmpl	%r15d, (%r13,%rax,4)
 	jg	.Linit_ns
@@ -2862,6 +2861,57 @@ t3_nvw:
 .Lnw_old:
 	jmp	0x4013c0
 	.size t3_nvw, .-t3_nvw
+
+	.globl t3_pad16
+	.type t3_pad16,@function
+t3_pad16:
+	.nops (0x40 - ((0x4098c0 + (. - t3_refine)) & 0x3f)) & 0x3f, 11
+	.size t3_pad16, .-t3_pad16
+
+/* t3_ini (D15-IU): t3_refine's .Linit head and singleton scan (.Linit_s), out of line, four
+   ptn entries per pass. Entered by .Linit's `jmp` with rax = cell1, rbp = n, r13 = ptn,
+   r15d = level. While cell1 + 4 <= n and ptn[cell1 .. cell1+4) are all <= level, cell1 += 4;
+   then one at a time while cell1 < n. Leaves by `jmp .Linit_ns` with rax = the first cell1
+   with ptn[cell1] > level, or by `jmp .Linit_done` with rax >= n (rax = n exactly unless it
+   was > n on entry, as the old loop). Same rax and the same ptn reads (a prefix in order) as
+   .Linit/.Linit_s (the tests are made in index order and the first ptn[i] > level leaves).
+   Clobbers rcx (written by .Linit_ns before it is read; dead at
+   .Linit_done) and the flags. Indices < n < 2^31, signed compares as the old loop. */
+	.globl t3_ini
+	.type t3_ini,@function
+t3_ini:
+.Li_4:					/* loop head: cell1 */
+	leaq	4(%rax), %rcx
+	cmpq	%rbp, %rcx
+	jg	.Li_1			/* fewer than four entries left */
+	cmpl	%r15d, (%r13,%rax,4)
+	jg	.Li_ns0
+	cmpl	%r15d, 4(%r13,%rax,4)
+	jg	.Li_ns1
+	cmpl	%r15d, 8(%r13,%rax,4)
+	jg	.Li_ns2
+	cmpl	%r15d, 12(%r13,%rax,4)
+	jg	.Li_ns3
+	movq	%rcx, %rax		/* cell1 += 4; the bound is re-checked at .Li_4 */
+	jmp	.Li_4
+.Li_ns3:
+	incq	%rax
+.Li_ns2:
+	incq	%rax
+.Li_ns1:
+	incq	%rax
+.Li_ns0:
+	jmp	.Linit_ns
+.Li_1:					/* loop head: cell1 */
+	cmpq	%rbp, %rax
+	jge	.Li_done
+	cmpl	%r15d, (%r13,%rax,4)
+	jg	.Li_ns0
+	incq	%rax
+	jmp	.Li_1
+.Li_done:
+	jmp	.Linit_done
+	.size t3_ini, .-t3_ini
 
 	/* filler up to the end of track 4's code segment; its own symbol makes it its own chunk
 	   in gen_dense.py, so that t3_refine's chunk holds only t3_refine */
