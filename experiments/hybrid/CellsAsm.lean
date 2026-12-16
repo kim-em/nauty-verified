@@ -49,12 +49,13 @@ theorem ctx_spec [Kraken.WellFormedLayout cells] : CtxSpec := by
     rw [addr_ws _ _ _ _ hq (by omega), hmd0]
     exact h.load_ws himg _ (by omega)
   intro d a b c e f hr hz hmd hdf
-  have O : Outer E st 0 0 d := ⟨by rw [hr, hr0]; exact hA, by rw [hr, hr0], by rw [hr, hr0], by rw [hr, hr0, hlc],
-    by rw [hr, hr0], by rw [hr], by rw [hr], by rw [hr, hr0], by rw [hr, hr0], by rw [hz, hz0]; rfl,
+  have O : Outer E st 0 0 d := ⟨fun _ _ => by rw [hr, hr0]; exact hA, by rw [hr, hr0], by rw [hr, hr0],
+    by rw [hr, hr0, hlc], fun _ => by rw [hr, hr0], by rw [hr], by rw [hr], fun _ => by rw [hr, hr0],
+    by rw [hr, hr0], by rw [hz, hz0]; rfl,
     by rw [hr, hr0]; rfl, by rw [hz, hr0]; rfl, by rw [hdf, hdf0],
     by rw [hmd, hmd0]; exact himg⟩
   have hwf : Wf E.P st := ⟨hD.lab, hptn, hD.last, hD.longcode⟩
-  exact reload h O _ fun d' O' L' =>
+  exact reload h O (by rw [hr, hr0]; exact hA) _ fun d' O' L' =>
     outer h (fun u hu v hv => hD.symm u hu v hv) st' ra hret (E.P.n + 1) 0 0 st d' O' L' hwf hcnt hD.n_pos (by omega) hrun
 
 /-- `refine_cells.S`, linked anywhere, implements `RefineCells.onBytes`. -/
