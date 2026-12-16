@@ -154,4 +154,211 @@ theorem bits_step {x : BitVec 64} {f : Nat} (hx : x ≠ 0) (h : ∀ j < 64 - (f 
 theorem bits_fuel {x : BitVec 64} (h : ∀ j < 64 - 0, x.getMsbD j = false) : x = 0 :=
   eq_zero_of_msb h
 
+/-! ## The greatest-first bits loop
+
+The frozen asm visits the elements of a word greatest first in nauty's order (lowest bit first):
+`b = 63 - tzcnt x`, then `x &= x - 1`. `bitsG` is that loop; `bitsG_eq_bits` says it has the
+model's `bits` result with the model's 64 rounds. Both are `some (allElt ..)`: every element `j`
+of the word has `ISELEMENT(pgp, perm[64 w + j])` (`bits_allElt`, `bitsG_allElt`). The early
+`FALSE` exit makes the visit order irrelevant for the result; neither loop writes anything. -/
+
+/-- The bits loop of the asm: the greatest element `b = 63 - tzcnt x` first, cleared by
+    `x &= x - 1`; at most `k` rounds. -/
+def bitsG (P : Par) (gp : Nat → BitVec 64) (w : Nat) : Nat → BitVec 64 → Option Bool
+  | 0, x => if x = 0#64 then some true else none
+  | k + 1, x =>
+    if x = 0#64 then some true else
+    let b := 63 - x.ctz.toNat
+    if isElt gp (P.perm (64 * w + b)).toNat then bitsG P gp w k (x &&& (x - 1))
+    else some false
+
+/-- Every element `j` of the word `x` (word index `w`) has `ISELEMENT(gp, perm[64 w + j])`. -/
+def allElt (P : Par) (gp : Nat → BitVec 64) (w : Nat) (x : BitVec 64) : Bool :=
+  (List.range 64).all fun j => !x.getMsbD j || isElt gp (P.perm (64 * w + j)).toNat
+
+theorem allElt_zero (P : Par) (gp : Nat → BitVec 64) (w : Nat) : allElt P gp w 0#64 = true := by
+  simp [allElt]
+
+/-- Splitting the element `b` off `x` (`y` is `x` without `b`). -/
+theorem allElt_split {P : Par} {gp : Nat → BitVec 64} {w : Nat} {x y : BitVec 64} {b : Nat} (hb : b < 64)
+    (hy : ∀ j < 64, x.getMsbD j = (y.getMsbD j || decide (j = b))) :
+    allElt P gp w x = (isElt gp (P.perm (64 * w + b)).toNat && allElt P gp w y) := by
+  apply Bool.eq_iff_iff.mpr
+  simp only [allElt, Bool.and_eq_true, List.all_eq_true, List.mem_range, Bool.or_eq_true, Bool.not_eq_true']
+  constructor
+  · intro h
+    refine ⟨?_, fun j hj => ?_⟩
+    · rcases h b hb with h1 | h1
+      · rw [hy b hb] at h1; simp at h1
+      · exact h1
+    · rcases h j hj with h1 | h1
+      · left; rw [hy j hj] at h1; simp only [Bool.or_eq_false_iff] at h1; exact h1.1
+      · right; exact h1
+  · rintro ⟨h1, h2⟩ j hj
+    by_cases e : j = b
+    · subst e; right; exact h1
+    · rcases h2 j hj with h3 | h3
+      · left; rw [hy j hj, h3]; simp [e]
+      · right; exact h3
+
+/-- The model's `bits`, with the bits before `64 - f` clear, is `allElt`. -/
+theorem bits_allElt (P : Par) (gp : Nat → BitVec 64) (w : Nat) :
+    ∀ (f : Nat) (x : BitVec 64), (∀ j < 64 - f, x.getMsbD j = false) →
+      bits P gp w f x = some (allElt P gp w x)
+  | 0, x, h => by
+    rw [bits_fuel h]
+    exact (bits_zero P gp w 0).trans (congrArg some (allElt_zero P gp w).symm)
+  | f + 1, x, h => by
+    by_cases hx : x = 0#64
+    · subst hx; rw [bits_zero, allElt_zero]
+    obtain ⟨hlt, hset, hbefore⟩ := clzOf_spec hx
+    have hy : ∀ j < 64, x.getMsbD j = ((x &&& bitmask (clzOf x)).getMsbD j || decide (j = clzOf x)) := by
+      intro j hj
+      rw [BitVec.getMsbD_and, getMsbD_bitmask _ _ hj]
+      by_cases h1 : j < clzOf x
+      · rw [hbefore j h1]; simp; omega
+      · by_cases h2 : j = clzOf x
+        · subst h2; rw [hset]; simp
+        · simp [h2, show clzOf x < j by omega]
+    rw [allElt_split hlt hy]
+    unfold bits
+    rw [if_neg hx]
+    dsimp only
+    by_cases he : isElt gp (P.perm (64 * w + clzOf x)).toNat
+    · rw [if_pos he, he, Bool.true_and]
+      exact bits_allElt P gp w f _ (bits_step hx h)
+    · rw [if_neg he]
+      simp [he]
+
+theorem testBit_pred_odd' (m : Nat) (hm : m % 2 = 1) (t : Nat) :
+    (m - 1).testBit t = (m.testBit t && t ≠ 0) := by
+  have e1 : m - 1 = 2 ^ 1 * (m / 2) + 0 := by omega
+  have e2 : m = 2 ^ 1 * (m / 2) + 1 := by omega
+  rw [e1, Nat.testBit_two_pow_mul_add _ (by decide)]
+  conv => rhs; rw [e2, Nat.testBit_two_pow_mul_add _ (by decide)]
+  rcases t with _ | t
+  · simp
+  · simp
+
+/-- `x & (x - 1)` is `x` without its lowest set bit. -/
+theorem getLsbD_clear_low (w : BitVec 64) (hw : w ≠ 0) (j : Nat) :
+    (w &&& (w - 1)).getLsbD j = (w.getLsbD j && j ≠ w.ctz.toNat) := by
+  rw [BitVec.getLsbD_and]
+  generalize hc : w.ctz.toNat = c
+  have hlow : ∀ i < c, w.getLsbD i = false := fun i hi => BitVec.getLsbD_false_of_lt_ctz (by omega)
+  have hcb : w.getLsbD c = true := hc ▸ BitVec.getLsbD_true_ctz_of_ne_zero hw
+  by_cases hj : j < c
+  · rw [hlow j hj]; simp
+  have hn0 : w.toNat ≠ 0 := fun h0 => hw (BitVec.eq_of_toNat_eq (by simp [h0]))
+  have hlt := w.isLt
+  have hsub : (w - 1).toNat = w.toNat - 1 := by
+    rw [BitVec.toNat_sub, show (1 : BitVec 64).toNat = 1 from rfl]
+    omega
+  have hmod : w.toNat % 2 ^ c = 0 := by
+    apply Nat.eq_of_testBit_eq
+    intro i
+    rw [Nat.testBit_mod_two_pow, Nat.zero_testBit]
+    by_cases hi : i < c
+    · simp only [hi, decide_true, Bool.true_and]; rw [BitVec.testBit_toNat]; exact hlow i hi
+    · simp [hi]
+  have hm : w.toNat / 2 ^ c % 2 = 1 := by
+    have := hcb
+    rw [← BitVec.testBit_toNat, Nat.testBit_eq_decide_div_mod_eq] at this
+    simpa using this
+  have hpos : 0 < 2 ^ c := Nat.two_pow_pos c
+  generalize hmd : w.toNat / 2 ^ c = m at hm
+  have hdec : w.toNat = 2 ^ c * m + 0 := by
+    have := Nat.div_add_mod w.toNat (2 ^ c); rw [hmd] at this; omega
+  have hm1 : 1 ≤ m := by omega
+  have hdec' : w.toNat - 1 = 2 ^ c * (m - 1) + (2 ^ c - 1) := by
+    rw [Nat.mul_sub_one]
+    have : 2 ^ c ≤ 2 ^ c * m := Nat.le_mul_of_pos_right _ hm1
+    omega
+  have hA : (w - 1).getLsbD j = (m - 1).testBit (j - c) := by
+    rw [← BitVec.testBit_toNat, hsub, hdec', Nat.testBit_two_pow_mul_add _ (by omega), if_neg hj]
+  have hB : w.getLsbD j = m.testBit (j - c) := by
+    rw [← BitVec.testBit_toNat, hdec, Nat.testBit_two_pow_mul_add _ hpos, if_neg hj]
+  rw [hA, hB, testBit_pred_odd' _ hm]
+  by_cases hjc : j = c
+  · subst hjc; simp
+  · have : j - c ≠ 0 := by omega
+    simp [this, hjc]
+
+/-- The greatest element of a nonzero `x`, `b = 63 - tzcnt x`: below 64, set, and no later
+    element; clearing it with `x & (x - 1)` removes exactly `b`. -/
+theorem topElt_spec {x : BitVec 64} (hx : x ≠ 0) :
+    x.ctz.toNat < 64 ∧ x.getMsbD (63 - x.ctz.toNat) = true ∧
+      (∀ j < 64, 63 - x.ctz.toNat < j → x.getMsbD j = false) ∧
+      (∀ j < 64, (x &&& (x - 1)).getMsbD j = (x.getMsbD j && decide (j ≠ 63 - x.ctz.toNat))) := by
+  have hc : x.ctz.toNat < 64 := by simpa [BitVec.lt_def] using BitVec.ctz_lt_iff_ne_zero.mpr hx
+  refine ⟨hc, ?_, ?_, ?_⟩
+  · rw [BitVec.getMsbD_eq_getLsbD]
+    simp only [show 63 - x.ctz.toNat < 64 by omega, decide_true, Bool.true_and]
+    rw [show 64 - 1 - (63 - x.ctz.toNat) = x.ctz.toNat by omega]
+    exact BitVec.getLsbD_true_ctz_of_ne_zero hx
+  · intro j hj hb
+    rw [BitVec.getMsbD_eq_getLsbD]
+    simp only [hj, decide_true, Bool.true_and]
+    exact BitVec.getLsbD_false_of_lt_ctz (by omega)
+  · intro j hj
+    rw [BitVec.getMsbD_eq_getLsbD, BitVec.getMsbD_eq_getLsbD]
+    simp only [hj, decide_true, Bool.true_and]
+    rw [getLsbD_clear_low x hx]
+    congr 1
+    apply decide_eq_decide.mpr
+    omega
+
+/-- `bitsG` of `0`. -/
+theorem bitsG_zero (P : Par) (gp : Nat → BitVec 64) (w : Nat) : ∀ f, bitsG P gp w f 0#64 = some true
+  | 0 => by simp [bitsG]
+  | _ + 1 => by simp [bitsG]
+
+/-- A nonzero word with no element at or after `f + 1` has its greatest element at or before `f`;
+    after clearing it, no element is at or after `f`. -/
+theorem bitsG_step {x : BitVec 64} {f : Nat} (hx : x ≠ 0) (h : ∀ j < 64, f + 1 ≤ j → x.getMsbD j = false) :
+    ∀ j < 64, f ≤ j → (x &&& (x - 1)).getMsbD j = false := by
+  obtain ⟨hc, hset, hafter, hclr⟩ := topElt_spec hx
+  have : 63 - x.ctz.toNat ≤ f := by
+    apply Nat.le_of_not_lt
+    intro hlt
+    rw [h _ (by omega) hlt] at hset; cases hset
+  intro j hj hf
+  rw [hclr j hj]
+  by_cases e : j = 63 - x.ctz.toNat
+  · simp [e]
+  · rw [hafter j hj (by omega)]; simp
+
+/-- The asm's `bitsG`, with no element at or after `f`, is `allElt`. -/
+theorem bitsG_allElt (P : Par) (gp : Nat → BitVec 64) (w : Nat) :
+    ∀ (f : Nat) (x : BitVec 64), (∀ j < 64, f ≤ j → x.getMsbD j = false) →
+      bitsG P gp w f x = some (allElt P gp w x)
+  | 0, x, h => by
+    rw [eq_zero_of_msb (fun j hj => h j hj (Nat.zero_le _))]
+    exact (bitsG_zero P gp w 0).trans (congrArg some (allElt_zero P gp w).symm)
+  | f + 1, x, h => by
+    by_cases hx : x = 0#64
+    · subst hx; rw [bitsG_zero, allElt_zero]
+    obtain ⟨hc, hset, hafter, hclr⟩ := topElt_spec hx
+    have hy : ∀ j < 64, x.getMsbD j = ((x &&& (x - 1)).getMsbD j || decide (j = 63 - x.ctz.toNat)) := by
+      intro j hj
+      rw [hclr j hj]
+      by_cases e : j = 63 - x.ctz.toNat
+      · subst e; rw [hset]; simp
+      · simp [e]
+    rw [allElt_split (by omega) hy]
+    unfold bitsG
+    rw [if_neg hx]
+    dsimp only
+    by_cases he : isElt gp (P.perm (64 * w + (63 - x.ctz.toNat))).toNat
+    · rw [if_pos he, he, Bool.true_and]
+      exact bitsG_allElt P gp w f _ (bitsG_step hx h)
+    · rw [if_neg he]
+      simp [he]
+
+/-- **The visit-order equivalence.** With the model's 64 rounds, the asm's greatest-first loop
+    `bitsG` has the result of the model's least-first `bits` on every word. -/
+theorem bitsG_eq_bits (P : Par) (gp : Nat → BitVec 64) (w : Nat) (x : BitVec 64) :
+    bitsG P gp w 64 x = bits P gp w 64 x := by
+  rw [bitsG_allElt P gp w 64 x (fun j hj h => by omega), bits_allElt P gp w 64 x (fun j hj => by omega)]
+
 end NautyVerified.Hybrid.IaAsm
