@@ -1672,6 +1672,36 @@ The coordinator verified all three. The bench agent checked the hashes of the so
 
 **Host load and reproducibility.** On sparse, the carried-over entrants reproduce frame 51 to within 0.006: iteration 8 1.299× against 1.297×, check36 1.253× against 1.250×, check34 1.215× against 1.209×, and G1 1.149× against 1.149×. On dense, the static carried-over entrants sit 0.009–0.028 above frame 51's under-load run (iteration 12 2.780× against 2.752×, check36 2.572× against 2.556×, G1 2.006× against 1.997×, and 2.000× in frame 49). Their pairwise ratio moved less (iteration 12 against check36 is 1.081×, against 1.077× in frame 51), which fits the known shift of about 0.01 whenever the dense lineup changes, plus the lighter load. No run was repeated.
 
+### Frame 53 (dense only): track 3 dense iteration 16
+
+**Dense only.** The sparse side is carried over from frame 52 ([runs/frame52-sparse](runs/frame52-sparse)): track 3's sparse ELF is still `49933eab…`, which iteration 16 leaves unchanged, and track 2's sparse ELF is still check36. The dense run used 14 rounds (7 entrants) at a load average of 53–73 and also recorded user-mode cycles. Every bench.py run held the shared lock `~/.cache/nv-bench.lock`.
+
+**Entrants.** The provenance is in `entrants-frame53.json`. Dropped as superseded: iteration 12. Iteration 15 and check36 stay as lighter curves (check36 keeps the lineup at 7 entrants, so 14 rounds stays valid).
+- **Track 3 dense iteration 16:** `fdc25843934da9ccaed94a229dd3690e2758fe080da7dda4b72e440851a0755f` (static). It adds MT2 (M2, WE2, PW2 and TP) to iteration 15. It is opt/track3 02760bc6, the merge of t3/i16 1dcb4371. The ELF was copied from `~/track3-scratch/l11/rb/b-1dcb4371/dense`. Its log is `~/track3-scratch/logs/check_trust_d16.log` (no `sorryAx`):
+  - line 150626: `Track3.dense_elf_correct: [propext, Classical.choice, Quot.sound]`;
+  - line 150635: "trust check passed: 46846 constants";
+  - line 150640: EXIT 0.
+
+  The matching sparse check, `check_trust_s16.log`, passes with 80534 constants (line 264061, EXIT 0 at 264066) for the unchanged `49933eab…`.
+
+The coordinator verified it. The bench agent checked the hashes of the source and the copy.
+
+**Dense run.** [runs/frame53-dense](runs/frame53-dense) has 7 entrants and 14 rounds. It ran on CPU 163 (6.8% busy at the pick; the runner's own before-sample reads 23%, after 6.5%) at a load average of 73 falling to 53, with track 4 at 14.01 s. Every output matched the expected output. The cycles come from `ucount`, taking the minimum of 3 runs on CPU 99 (the quietest CPU left, 18% busy) at a load average of 74–87.
+
+| Dense entrant | Total (wall) | Wall vs track 4 (geomean, total) | Cycles vs track 4 (geomean, total) |
+|---|---:|---:|---:|
+| **track 3 iter 16** | 3.14 s | **3.223×, 4.466×** | 3.721×, 4.711× |
+| **track 2 check42** | 3.17 s | **3.130×, 4.427×** | 3.583×, 4.674× |
+| track 3 iter 15 | 3.27 s | 3.092×, 4.280× | 3.546×, 4.499× |
+| track 2 check36 | 4.04 s | 2.569×, 3.472× | 2.834×, 3.614× |
+| track 1 (gcc runtime) G1, static | 5.23 s | 2.006×, 2.681× | 2.127×, 2.753× |
+| track 1 (gcc runtime) p2h, dynamic | 5.31 s | 1.874×, 2.640× | 2.108×, 2.757× |
+| track 4 (proved) | 14.01 s | 1 | 1 |
+
+- **Iteration 16** retakes the dense lead. It is 1.030× faster than check42 by geomean and 1.009× by total (cycles 1.039× and 1.008×), and 1.042× and 1.043× faster than iteration 15 (cycles 1.049× and 1.047×).
+
+**Attempts and reproducibility.** The wait for a load below 64 started at 13:49 at a load of 103. Two attempts were stopped at the CPU pick before they measured anything, because the picked CPU was busy, which is a technical failure declared in advance. The first picked CPU 115 at 44% busy (14:51, after waiting for another agent's lock). The second picked CPU 118 at 20% (15:44). Their logs are kept in `.lake/verified-opt/frame53-dense-busypick{,2}.log`. The third attempt waited for a quiet CPU inside the lock, then started bench.py. The carried-over entrants reproduce frame 52 to within 0.006: check42 3.130× against 3.136×, iteration 15 3.092× against 3.093×, check36 2.569× against 2.572×, and G1 2.006× against 2.006×. Their cycle ratios agree to within 0.004. No completed run was repeated.
+
 ### Corpus: 149 instances, the same graphs for dense and sparse
 
 | Family | Instances | n |
