@@ -1,0 +1,17 @@
+Dense iteration 16 layout (MT2 = M2 + WE2 + PW2 + TP; D16 t3/d16 7afbf52d; ELF fdc25843, base d34f7a0f). From D16's l12/d16/layout.txt (lay.py cmp of all PT_LOAD segments vs d34f7a0f).
+ outside F [0x4098c0,0x40ce15) only 0x400028/0x400029 differ (ELF e_shoff: the symtab grew). No retained gcc byte changes.
+Changed bytes inside existing F routines (everything else below the old t3_free 0x40bbdf is identical; all existing routines keep their addresses):
+ 0x409d27 49 83 f9 01 75 05 -> e9 14 20 00 00 90
+ 0x40a09e 96 fc ff ff -> 52 1c 00 00
+ 0x40aa07 4c 09 c6 4c 8d 46 ff -> e9 34 16 00 00 66 90
+ 0x40abc6 68 f1 ff ff -> 36 13 00 00
+ 0x40abdf 4f f1 ff ff -> 1d 10 00 00
+ 0x40abf8 36 f1 ff ff -> 04 10 00 00
+ 0x409d27 t3_refine .Lnt_window: cmpq $1,%r9; jne .Lnt_go (6 bytes) -> jmp t3_we; nop                          [WE]
+ 0x40a09d t3_refine .Ln_subdone: jmp .Ln_cell -> jmp .Lm_r (t3_m2's S_MODE dispatcher; rel32 only)             [M2]
+ 0x40aa07 t3_tcR .Ltr_P1s: orq %r8,%rsi; leaq -1(%rsi),%r8 (7 bytes) -> jmp t3_tp1; 66 90   [TP]
+ 0x40abc5 t3_rsel .Lrs_p: jmp .Lnt_go -> jmp t3_pw (rel32)                                                      [PW]
+ 0x40abde t3_rsel .Lrs_same: jmp .Lnt_go -> jmp t3_m2 (rel32)                                                   [M2]
+ 0x40abf7 t3_rsel .Lrs_w: jmp .Lnt_go -> jmp t3_m2 (rel32)                                                      [M2]
+New code, each after its own .nops pad (t3_pad18..21): t3_m2 0x40bc00, t3_we 0x40bd40, t3_pw 0x40bf00, t3_pad21+t3_tp1 0x40c040; t3_free 0x40c075.
+Alignment gate builds (uncommitted .nops K after t3_pad18..21): +16 52b039a3 (m2/we/pw/tp1 0x40bc10/0x40bd50/0x40bf10/0x40c050), +48 8810ab3f (0x40bc30/0x40bdb0/0x40bfb0/0x40c0f0); all = +K mod 64. Outside F again only 0x400028/29.
