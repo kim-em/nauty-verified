@@ -115,6 +115,28 @@ Before freezing, checking the models against traces found:
     SWAR lemmas without `bv_decide`.
 - **The buffer I/O model is future work.**
 
+### What the final run rebuilt and what it inherited
+
+The final run was uncached: `NOCACHE=1 L16/bin/cleanrun.sh` at a29d15e5, log `opt-track2/.lake/t2-final.log`, EXIT 0
+(l.362668). It ran in a fresh detached worktree with an empty porcelain, but it is not a from-scratch build. Log line 6
+records that `.lake/build` and `.lake/packages` were reflinked from the dev tree (opt-track2), and `.lake/CompCert`
+from opt-track2. Loading an `.olean` does not re-run the kernel on its proofs (TRUST.md), so the run splits into two
+parts.
+
+- **Elaborated fresh in this run:**
+  - The Kraken pin, built from `git archive 7e805ea8` in the work directory (no reflink).
+  - `check.sh`'s main module loop, with no olean cache. This covers the Decode/Programs modules generated from the ELFs
+    and the copied hybrid proof modules, through `Audit`.
+  - The final trust check, `#print axioms` over 1019421 constants.
+  - Every lake target the reflinked build did not hold up to date. The log has 1475 `Built` lines.
+- **Inherited through the reflink:** lake targets that were already up to date in the reflinked `.lake/build` and
+  `.lake/packages` (CompCert4Lean and the other packages, and the project's lake targets such as
+  `NautyVerified.Statement.Final`). These appear as 1191 `Replayed` lines. Their `.olean` files were loaded, not
+  re-checked by the kernel in this run.
+
+The remaining step for a fully independent build is a from-scratch run with no reflink: an empty `.lake`, Lake's
+artifact cache disabled, and the olean cache off.
+
 ## 5. Measurement caveats
 
 - All speed numbers come from one host, an AMD EPYC 9R14 (Zen 4), using `counts.py` cycles (total ratio and paired
