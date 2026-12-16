@@ -6,9 +6,10 @@ import PsState
 
 `loop_zero`: from `.L7` (9) at word `j` of the zero loop, the bytes of `set2` below `8 j` zero,
 the routine reaches instruction 12 with `set2` the empty set. `loop_bits`: from `.L11` (18) with
-a nonzero word `x` of `set1` word `w`, the model's `bits` (at most `f` rounds, the bits before
-`64 - f` clear), the routine reaches `.L10` (31) with `set2` updated. `loop_words`: from `.L9`
-(34) at word `w`, the remaining words (`words`), to instruction 37.
+a nonzero word `x` of `set1` word `w`, the asm's greatest-first loop `bitsLo` (at most `f` rounds,
+the bits below `64 - f` by `getLsbD` clear), the routine reaches `.L10` (31) with `set2` updated.
+`loop_words`: from `.L9` (34) at word `w`, the remaining words (the model's `words`, whose `bits`
+is `bitsLo` by `bitsLo_eq_bits`), to instruction 37.
 -/
 
 namespace NautyVerified.Hybrid.PsAsm
@@ -16,7 +17,6 @@ namespace NautyVerified.Hybrid.PsAsm
 open NautyVerified.Hybrid.CellsAsm NautyVerified.PermsetCore
 open NautyVerified.IsautomCore (bitmask)
 open NautyVerified.RefineCells (addElt bit upd)
-open NautyVerified.Proofs.Isautom (clzOf clzOf_spec)
 
 set_option linter.deprecated false
 
@@ -82,13 +82,14 @@ theorem loop_zero {E : Ctx} (h : E.Ok) (Q : MachineState → Prop) :
         (u := d1.regs.r11) hr2 hz2 hdf2, by rw [hr2], by rw [hr2]; exact hZ1.rax, by rw [hr2]; exact hZ1.r11⟩
 
 
-/-- From `.L11` (18) with the nonzero remaining word `x` of `set1` word `w`: the bits loop. -/
+/-- From `.Lb` (18) with the nonzero remaining word `x` of `set1` word `w`: the asm's bits loop
+(`bitsLo`, greatest element first). -/
 theorem loop_bits {E : Ctx} (h : E.Ok) (w : Nat) (hw : w < E.P.m) (Q : MachineState → Prop) :
     ∀ (f : Nat) (x : BitVec 64) (s s'' : Nat → BitVec 64) (d : MachineData),
       x ≠ 0 →
-      (∀ j < 64 - f, x.getMsbD j = false) →
+      (∀ j < 64 - f, x.getLsbD j = false) →
       (∀ j < 64, x.getMsbD j = true → (E.P.set1 w).getMsbD j = true) →
-      bits E.P w f x s = some s'' →
+      bitsLo E.P w f x s = some s'' →
       Fr E w d → d.regs.r10.toBitVec = x → E.Img (wb s) d.dmem →
       (∀ d', Fr E w d' → E.Img (wb s'') d'.dmem → At 31 d' Q) →
       At 18 d Q := by
@@ -96,17 +97,16 @@ theorem loop_bits {E : Ctx} (h : E.Ok) (w : Nat) (hw : w < E.P.m) (Q : MachineSt
   induction f with
   | zero =>
     intro x s s'' d hx hz _ _ _ _ _ _
-    exact absurd (IaAsm.bits_fuel hz) hx
+    exact absurd (eq_zero_of_lsb hz) hx
   | succ f ih =>
     intro x s s'' d hx hz hsub hbits hF hr10 hI hK
     have hx0 : ¬ x = 0#64 := hx
-    unfold bits at hbits
+    unfold bitsLo at hbits
     rw [if_neg hx0] at hbits
-    dsimp only at hbits
-    obtain ⟨hblt, hbset, -⟩ := clzOf_spec hx
-    have hcl := IaAsm.clz_eq_clzOf hx
-    have hq := h.elt_lt w (clzOf x) hw hblt (hsub _ hblt hbset)
-    generalize hpdef : (E.P.perm (64 * w + clzOf x)).toNat = p at hbits
+    have hct := ctz_lt' hx
+    have hblt : 63 - x.ctz.toNat < 64 := by omega
+    have hq := h.elt_lt w (63 - x.ctz.toNat) hw hblt (hsub _ hblt (getMsbD_ctz hx))
+    generalize hpdef : (E.P.perm (64 * w + (63 - x.ctz.toNat))).toNat = p at hbits
     have hpn : p < E.P.n := hpdef ▸ h.perm_lt _ hq
     have hnl := h.n_lt
     have hnm := h.n_le
@@ -114,18 +114,17 @@ theorem loop_bits {E : Ctx} (h : E.Ok) (w : Nat) (hw : w < E.P.m) (Q : MachineSt
     have hpm : p / 64 < E.P.m := by omega
     refine At.seq (blk_bA d x hx hr10) ?_
     intro d1 hr1 hz1 hm1 hdf1
-    rw [hcl] at hr1
     have hI1 : E.Img (wb s) d1.dmem := by rw [hm1]; exact hI
-    refine At.seq (blk_bB d1 x (0x8000000000000000#64 >>> clzOf x) (E.Q + BitVec.ofNat 64 (256 * w)) (clzOf x) p
-      (by omega) (by rw [hr1]; exact hr10) (by rw [hr1]) (by rw [hr1]) (by rw [hr1]; exact hF.r11) ?lp) ?_
+    refine At.seq (blk_bB d1 (E.Q + BitVec.ofNat 64 (256 * w)) (63 - x.ctz.toNat) p
+      (by omega) (by rw [hr1]) (by rw [hr1]; exact hF.r11) ?lp) ?_
     case lp => rw [addr_perm, h.load_perm hI1 _ hq, hpdef]
     intro d2 hr2 hz2 hm2 hdf2
     refine At.seq (blk_bC d2 p (by rw [hr2])) ?_
     intro d3 hr3 hz3 hm3 hdf3
     have hI3 : E.Img (wb s) d3.dmem := by rw [hm3, hm2]; exact hI1
-    refine At.seq (blk_bD d3 E.B _ (s (p / 64)) (x &&& bitmask (clzOf x)) (p / 64)
+    refine At.seq (blk_bD d3 E.B _ (s (p / 64)) (x &&& (x - 1#64)) (p / 64)
       (by rw [hr3, hr2, hr1]; exact hF.fx.rsi) (by rw [hr3, hr2]) (by rw [hr3])
-      (by rw [hr3, hr2, clear_eq_top hx]) (h.load_set2 hI3 _ hpm)) ?_
+      (by rw [hr3, hr2, hr1]) (h.load_set2 hI3 _ hpm)) ?_
     intro d4 hr4 hz4 hm4 hdf4
     have hI4 : E.Img (wb (addElt s p)) d4.dmem := by
       have := h.store_set2 hI3 (p / 64) hpm (s (p / 64) ||| 0x8000000000000000#64 >>> (p % 64)).toInt
@@ -140,14 +139,20 @@ theorem loop_bits {E : Ctx} (h : E.Ok) (w : Nat) (hw : w < E.P.m) (Q : MachineSt
       refine ⟨hF.fx.of_regs e (by rw [hz4, hz3, hz2, hz1]) (by rw [hdf4, hdf3, hdf2, hdf1]), ?_, ?_⟩
       · rw [hr4, hr3, hr2, hr1]; exact hF.r8
       · rw [hr4, hr3, hr2, hr1]; exact hF.r11
-    by_cases hx' : x &&& bitmask (clzOf x) = 0
+    by_cases hx' : x &&& (x - 1#64) = 0
     · rw [if_pos hx']
-      rw [hx', show bits E.P w f 0 (addElt s p) = some (addElt s p) from bits_zero _ _ _ _] at hbits
+      rw [show (1#64) = 1 from rfl] at hx'
+      rw [hx', show bitsLo E.P w f 0 (addElt s p) = some (addElt s p) from bitsLo_zero _ _ _ _] at hbits
       cases hbits
       exact hK d4 hF4 hI4
     · rw [if_neg hx']
-      exact ih _ _ s'' d4 hx' (IaAsm.bits_step hx hz) (fun j hj hb => hsub j hj (IaAsm.and_sub hb)) hbits hF4
-        (by rw [hr4, hr3, hr2, clear_eq_top hx]) hI4 hK
+      exact ih _ _ s'' d4 hx' (bitsLo_step hx hz)
+        (fun j hj hb => by
+          have hb' : (x &&& (x - 1)).getMsbD j = true := hb
+          rw [getMsbD_clear hx j hj] at hb'
+          simp only [Bool.and_eq_true] at hb'
+          exact hsub j hj hb'.1) hbits hF4
+        (by rw [hr4, hr3, hr2, hr1]) hI4 hK
 
 
 /-- After a word: `.L10` (31), `++w`, `pw += 64`. -/
@@ -188,7 +193,8 @@ theorem loop_words {E : Ctx} (h : E.Ok) (Q : MachineState → Prop) :
       ⟨hF1.fx.of_regs (a := d1.regs.rax) (c := d1.regs.rcx) (e := d1.regs.r8) (f := d1.regs.r9)
         (u := d1.regs.r11) hr2 hz2 hdf2, by rw [hr2]; exact hF1.r8, by rw [hr2]; exact hF1.r11⟩
     unfold words at hr
-    generalize hb : bits E.P w 64 (E.P.set1 w) s = o at hr
+    rw [← bitsLo_eq_bits] at hr
+    generalize hb : bitsLo E.P w 64 (E.P.set1 w) s = o at hr
     rcases o with _ | s1
     · cases hr
     dsimp only at hr
@@ -199,11 +205,11 @@ theorem loop_words {E : Ctx} (h : E.Ok) (Q : MachineState → Prop) :
       exact ih (w + 1) s1 s' d3 (by omega) hr (fr_next hF' hr3 hz3 hdf3) (by rw [hm3]; exact hI') hK
     by_cases hy : E.P.set1 w = 0
     · rw [if_pos hy]
-      rw [hy, show bits E.P w 64 0 s = some s from bits_zero _ _ _ _] at hb
+      rw [hy, show bitsLo E.P w 64 0 s = some s from bitsLo_zero _ _ _ _] at hb
       cases hb
       exact next d2 hF2 hI2
     · rw [if_neg hy]
-      exact loop_bits h w (by omega) Q 64 _ s s1 d2 hy (fun j hj => by omega) (fun _ _ b => b) hb hF2
+      exact loop_bits h w (by omega) Q 64 _ s s1 d2 hy (fun j hj => absurd hj (by omega)) (fun _ _ b => b) hb hF2
         (by rw [hr2]) hI2 next
 
 end NautyVerified.Hybrid.PsAsm
