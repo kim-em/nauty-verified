@@ -26,7 +26,6 @@ isautom_core:
     vmovq %r12, %xmm2
     vmovq %r13, %xmm3
     vmovq %r14, %xmm4
-    movabsq $-9223372036854775808, %r14 /* bit 0 */
     movslq %ecx, %r9                    /* m */
     movslq %r8d, %r8                    /* n */
     movl %edx, %r13d                    /* digraph */
@@ -62,10 +61,9 @@ isautom_core:
     testq %rax, %rax
     je .Lnextw
 .Lbits:                                 /* x != 0 */
-    lzcntq %rax, %rcx                   /* b = 63 - bsr(x) */
-    movq %r14, %rdx
-    shrq %cl, %rdx
-    xorq %rdx, %rax                     /* x ^= bit(b) */
+    tzcntq %rax, %rcx                   /* 63 - b, b the greatest element left */
+    leaq -1(%rax), %r14                 /* x - 1 */
+    xorq $63, %rcx                      /* b */
     movslq (%r11,%rcx,4), %rdx          /* posp = perm[64 w + b] */
     movl %edx, %ecx
     shrq $6, %rdx                       /* SETWD(posp) */
@@ -73,7 +71,7 @@ isautom_core:
     shlq %cl, %rdx                      /* bit SETBT(posp) of pgp[SETWD(posp)] to the sign */
     testq %rdx, %rdx
     jns .Lfalse                         /* !ISELEMENT(pgp, posp) */
-    testq %rax, %rax
+    andq %r14, %rax                     /* x ^= bit(b) */
     jne .Lbits
 .Lnextw:
     incq %rbx                           /* ++w */
