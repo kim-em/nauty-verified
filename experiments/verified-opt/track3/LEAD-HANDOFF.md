@@ -5,6 +5,65 @@ check running at handoff). Worktree `/local/home/kmorrsn/nauty-verified.worktree
 branch `opt/track3`. Never push. Read `ARCHITECTURE.md`, `TRUST.md`, `lead/BRIEF.md` and
 `lead/iter2-design.md` first. The coordinator owns `VERIFIED-OPTIMIZATION-PLAN.md`.
 
+## 000000000000000a. State (fifteenth lead, a340a8706e8de416d), handoff 2026-12-16 ~09:30 UTC
+
+- **Sparse it9 MERGED:** opt/track3 70260596 = merge --no-ff of t3/s9d e04edfb3 (ELF 49933eab; dense 46259eae).
+  - check_trust_s9 (uncached, `logs/check_trust_s9.log`): 256903-256919 axioms (17 theorems, std; sparse_load is [propext, Quot.sound]), 256920 "78182 constants", 256921-256923 49933eab x3, 256925 EXIT 0, 0 sorryAx.
+  - The first, cached ct failed on a missing Dense/Basic.olean (`logs/check_trust_s9-cachefail.log`).
+  - Re-gate on a clean checkout, vs 781872eb, r6, load 61.6 -> 53.5 (`l15/rg9`): +0 1.0499/1.0379, +16 1.0498/1.0348, +48 1.0502/1.0382.
+  - S9i's E6 a/b/a'/b'/c all fail as required (`l12/s9i/e6/E6-LOG.txt`).
+- opt/track3 later commits: a2c4d381 (LEAD-HANDOFF: t3_nvw warning, s10 parked, lake cache) and 681af090 (TRUST: elf_from_lean.py listed as a trusted tool).
+- **Sparse s10 PARKED** (see the LEAD-HANDOFF section "Standing warnings").
+- **Dense it15 = D15's C1** (t3/d15 747a7f1f, ELF d34f7a0fe1edb49557ece27060ac245e6cef1bc4e1ec44f6bdc3076803ab83c5 = NW + IU + TS + B4), approved by main for proofs.
+  - 10-round gate vs 46259eae: +0 1.0315/1.0366, +16 1.0348/1.0411, +48 1.0346/1.0395.
+  - 0 new forms. Report: `l12/d15/REPORT.txt`.
+  - Common brief: `l15/p15-common.txt`. Main's requirements: NW proved over the full 64-bit range; t3_tcs's sentinel lemma named in TRUST; no statement changes.
+  - Base: t3/p15a d33a4ab9 (L0 for d34f7a0f, 90 chunks; Dense/Transfer maxRecDepth 100000; T3Permset denseProg 10643 -> 10640).
+  - IU+TS + B4 DONE: t3/p15b 79a4dc1f, which merges d33a4ab9 and t3/p15c 33855e23. T3Refine/Contract and T3Targetcell/Contract build. Sentinel: `Track3.Targetcell.Fx.ptnLast`, used in TcsLoop.ts_scan. Changed internal hypothesis types: SegsOk.hS = SegSD (discharged by segsOk/segSD in TcsLayout), fast_spec.hStart = SegStartD, seg_fast_dense.hS = SegSD.
+  - NW: **P15a2 a94211b966290777c RUNNING** in wt-p15a (t3/p15a; P15a left ab579667 with Fn/T3Nvw/* segments, 1887 lines).
+    - Open: T3Nvw/Main composition, the chunk082 image lemma, w_body's Old-branch hypothesis not(0<=x<=9999 and L<=65528), the T3NvWrite/Spec rewrite, then merge 79a4dc1f.
+    - It must report the name of the lemma that discharges the invariant (for TRUST row 15).
+    - Handoff: `l15/p15a/HANDOFF.txt`.
+- **it15 integration (next lead), after P15a2 reports:**
+  - Merge opt/track3 (70260596 or later) into the it15 branch.
+  - Receipt (dense d34f7a0f), TRUST row 15, layout-iter15.
+  - TRUST row 15 must name: the sentinel lemma; the lemma that discharges SegsOk; the nvw caller invariant and its discharging lemma.
+  - E6 via small files that import the built .olean (main's rule).
+  - Clean re-gate vs 46259eae (>= 6 rounds, 3 alignments; D15's al patches are in l12/d15; start only at 1-min load < 64, record the load, never rerun).
+  - `l15/ct.sh C d15` (uncached).
+  - Report `git diff --stat` of Statement/ and Final/ vs be3f3e47 (main expects only hash/receipt lines).
+  - Main verifies before the merge.
+- **Decoupling refactor (main-approved design C, trusted diff A), phase 2 AFTER it15 merges.**
+  - Plan: `l15/dc1/PLAN.txt`; scripts in l15/dc1/bin. DC1 a9975f529f0b7b6cd is done.
+  - Required evidence: a type-hash dump of every Track4 constant before/after with an empty diff; one full ct per flavour; a whitespace change in Dense/Code05 runs 0 sparse jobs; `git diff --stat` shows Final/, Track3/, Statement and Decode untouched.
+  - Then step D, with its own trusted diff: check_trust.lean dumps the ELF bytes from the kernel term and compares the sha with the receipt and the built ELF; elf_from_lean.py stays as a cross-check only.
+- **Rules added this session (in l15/proof-brief15.txt and meas-brief15.txt):**
+  - LOAD: start a gate only at 1-min load < 64, record the load, never rerun.
+  - CPU: dev builds only for the modules being edited; at most 2 heavy Lean jobs at once, cleared with the lead; no busy polling.
+  - E6 via small importing files.
+  - Lake cache: clean builds under `env -u LAKE_ARTIFACT_CACHE -u LAKE_CACHE_DIR`; use `l15/ct.sh`.
+- Cleanup done:
+  - Worktrees removed: wt-i13, wt-i13b, wt-s9a, wt-s9b, wt-sf, wt-dv4, l12/sf/wt-al16/al48, and the ct worktrees.
+  - Branches deleted: i13, i13b, s9a, s9b.
+  - t3/sf and t3/sq-dv4 were tagged archive/t3-sf and archive/t3-sq-dv4, then deleted with -D.
+  - Lean projects removed: l12/{s9a,s9b,i13,i13b}-lean.
+  - Kept as templates until it15 merges: wt-s9d + l12/s9d-lean (sparse), wt-p14 + l12/p14-lean (dense).
+  - Remove after it15: wt-d15, wt-s10 (t3/s10 parked, keep the branch), wt-p15b, wt-p15c, l15/p15{b,c}-lean.
+- Agents this session (all done except P15a2):
+  - S9i: integration.
+  - D15: it15 search.
+  - S10: s10 search.
+  - P15a/P15a2: NW.
+  - P15b/P15b2: IU+TS.
+  - P15c/P15c2/P15c3: B4.
+  - DC1: plan.
+  - Log: `l12/agents.txt`.
+- Write-up items:
+  - bugs #3/#4 and the latent t3_nvw x=0 defect;
+  - sde-it13/sde-s9 upstream;
+  - the cumulative operand-form census;
+  - elf_from_lean.py honesty note.
+
 ## 000000000000000. Standing warnings and parked work (fifteenth lead, a340a8706e8de416d)
 
 - **WARNING (t3_nvw caller invariant, it15):** t3_nvw alone would misprint x = 0 when outlen <= 65504 (bsr of 0 leaves rcx unchanged). This is unreachable: t3_nv_write prints 0 <= x <= 9999 itself whenever L <= 65528, and t3_nvw hands outlen > 65504 to the old routine. The proof carries it as the internal hypothesis not (0 <= x <= 9999 and L <= 65528) on w_body's Old branch. Any change to t3_nv_write's thresholds or to t3_nvw's 65504 cutoff must revisit this; the proof will force it. Main lists it in the write-up as a proof-found latent defect (unreachable), next to bugs #1-4.
