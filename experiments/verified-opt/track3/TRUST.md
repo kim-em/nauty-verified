@@ -9,10 +9,17 @@ is authoritative for:
   `Track4/Elf.lean`, the process model `Track4/Proc.lean` and the statement
   `Track4/Statement.lean`.
 
-Trusted tool (track 3, until check_trust takes the ELF bytes from the kernel term): `track4/scripts/elf_from_lean.py`,
-which check_trust uses to reassemble each ELF from the proof sources and compare its sha256 with the receipt and the
-built ELF. It parses the source text of the generated `File.lean`/`Pieces*`/`Code*` files, not the kernel term, so
-its correctness is trusted.
+Trusted tool (track 3): `readElf` in `track4/check_trust.lean` (`--dump-elf FILE`). It reads the bytes of
+`Track4.Dense.denseElf` (`Track4.Sparse.sparseElf`) from the constant's value in the imported environment (the
+`.olean`s the theorem is checked in), checks that the theorem's statement mentions the constant, and writes the
+bytes to FILE; check_trust.sh compares their sha256 with the receipt and the built ELF, and `cmp`s them with it.
+Soundness: `readElf` accepts only `List.cons`/`List.nil` at `UInt8`; `++` through the exact instance
+`instHAppendOfAppend (List UInt8) (List.instAppend UInt8)`, i.e. `List.append`; `let` (read as zeta-substitution;
+long list literals elaborate to these); byte literals `@OfNat.ofNat UInt8 n (UInt8.instOfNat n)` with `n < 256`,
+whose value is `n`; and safe, universe-free definitions of type `List UInt8` under `Track4.Dense` (`Track4.Sparse`),
+unfolded to their kernel-checked values. Each step is definitional, so the bytes read are the constant's value;
+anything else is an error. `track4/scripts/elf_from_lean.py` (a regex reassembly from the generated sources) is no
+longer trusted: check_trust.sh only cross-checks that its sha256 equals the dumped bytes'.
 
 This file records only what differs: the artifact and how it is built.
 
@@ -96,4 +103,6 @@ differential check against objdump passes on the track-3 ELF (`check_decoder.sh`
 3. Track 4's `check_trust.lean`: no axioms under `Track4`; every constant uses only `propext`,
    `Classical.choice` and `Quot.sound` (sparse: `check_trust.lean sparse-final`, rooted at
    `Track4.Track3.Sparse`).
-4. The `denseElf` (`sparseElf`) hash against `receipt.json` and against the built ELF.
+4. The `denseElf` (`sparseElf`) bytes, read from the kernel term by `check_trust.lean --dump-elf`
+   (written to `.lake/verified-opt/track3/ct-dump/{dense,sparse}.bin`): their hash against `receipt.json`,
+   the cross-check against `elf_from_lean.py`'s hash, and the built ELF's hash and bytes (`cmp`).

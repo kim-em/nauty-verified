@@ -8,8 +8,11 @@
 #   3. run track 4's check_trust.lean (axiom closure of every constant, and each end-to-end
 #      theorem's axioms; `sparse-final` for sparse, so every sparse theorem is required);
 #   4. check that the bytes the theorem is about (`Track4.Dense.denseElf`,
-#      `Track4.Sparse.sparseElf`) hash to the ELF hash in track3/receipt.json
-#      (`elf_sha256.dense`, `elf_sha256.sparse`), and to the built ELF if one is given or present.
+#      `Track4.Sparse.sparseElf`), which check_trust.lean reads from the constant's value in the
+#      imported environment (`--dump-elf`), hash to the ELF hash in track3/receipt.json
+#      (`elf_sha256.dense`, `elf_sha256.sparse`); as a cross-check, that elf_from_lean.py's
+#      reassembly from the proof sources has the same hash; and that the built ELF, if one is
+#      given or present, has that hash and the same bytes (`cmp`).
 # Usage: experiments/verified-opt/track3/check_trust.sh [--sparse | --all] [ELF]
 #   no flag: dense only (ELF default .lake/verified-opt/track3/dense);
 #   --sparse: sparse only (ELF default .lake/verified-opt/track3/sparse);
@@ -35,21 +38,28 @@ else
   bash "$t4/kraken/setup.sh"
 fi
 cd "$t4/proof"
+dumpdir=$root/.lake/verified-opt/track3/ct-dump
+mkdir -p "$dumpdir"
 # check KIND MODULE LEANARG ELFNAME FROMLEAN_FLAG ELF
 check() {
   local kind=$1 module=$2 leanarg=$3 elfname=$4 flag=$5 elf=$6
+  local dump=$dumpdir/$kind.bin
+  rm -f "$dump"
   lake build "$module"
-  lake env lean --run "$t4/check_trust.lean" $leanarg
-  local want got built
+  lake env lean --run "$t4/check_trust.lean" $leanarg --dump-elf "$dump"
+  local want got src built
   want=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["elf_sha256"][sys.argv[2]])' "$here/receipt.json" "$kind")
-  got=$(python3 -I "$t4/scripts/elf_from_lean.py" $flag "$t4/proof" | cut -d' ' -f1)
-  echo "$elfname (from the proof sources): $got"
+  got=$(sha256sum "$dump" | cut -d' ' -f1)
+  echo "$elfname (from the kernel term): $got"
   echo "track3/receipt.json elf_sha256.$kind: $want"
   [ "$got" = "$want" ] || { echo "error: the proved $kind bytes are not the receipt's ELF" >&2; exit 1; }
+  src=$(python3 -I "$t4/scripts/elf_from_lean.py" $flag "$t4/proof" | cut -d' ' -f1)
+  echo "$elfname (from the proof sources): $src"
+  [ "$src" = "$got" ] || { echo "error: cross-check: the $kind bytes from the proof sources differ from the kernel term's" >&2; exit 1; }
   if [ -f "$elf" ]; then
     built=$(sha256sum "$elf" | cut -d' ' -f1)
     echo "built ELF $elf:     $built"
-    [ "$built" = "$want" ] || { echo "error: the built $kind ELF differs from the proved bytes" >&2; exit 1; }
+    [ "$built" = "$want" ] && cmp "$elf" "$dump" || { echo "error: the built $kind ELF differs from the proved bytes" >&2; exit 1; }
   fi
   echo "track 3 $kind trust check passed"
 }
