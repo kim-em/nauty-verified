@@ -430,8 +430,8 @@ t3_refine:
 	movq	%r9, %r15
 	negq	%r15			/* -wn */
 	movq	S_STRIDE(%rsp), %rbp	/* window mode: rbp = stride */
-	cmpq	$1, %r9
-	jne	.Lnt_go
+	jmp	t3_we			/* D16-WE: was cmpq $1, %r9; jne .Lnt_go (6 bytes) */
+	nop
 	jmp	.Lrs_w			/* DM-S1: wn == 1 -> mode 2 */
 .Lnt_go:
 	xorl	%r8d, %r8d		/* cell1 = 0 */
@@ -705,7 +705,7 @@ t3_refine:
 	jmp	.Ln_sub
 .Ln_subdone:
 	movq	%r10, %r8		/* cell1 = next */
-	jmp	.Ln_cell
+	jmp	.Lm_r			/* D16-M2 */
 .Ln_scanned:
 	testq	%r8, %r8
 	je	.Ln_single
@@ -1655,8 +1655,8 @@ t3_tcR:
 	jl	.Ltr_P
 	jmp	.Ltc_R_store
 .Ltr_P1s:
-	orq	%r8, %rsi		/* mAB */
-	leaq	-1(%rsi), %r8		/* mAB - 1 */
+	jmp	t3_tp1			/* D16-TP: was orq %r8, %rsi; leaq -1(%rsi), %r8 (7 bytes) */
+	xchg	%ax, %ax
 .Ltr_P1:				/* loop head (bottom-tested) */
 	movslq	(%r11,%rcx,4), %rax
 	imulq	%rbp, %rax
@@ -1813,17 +1813,17 @@ t3_rsel:
 .Lrs_p:
 	cmpq	%rbx, %r15
 	je	.Lrs_same
-	jmp	.Lnt_go			/* different words: mode 1 (then v2 != v1) */
+	jmp	t3_pw			/* D16-PW */			/* different words: mode 1 (then v2 != v1) */
 .Lrs_same:
 	orq	%rbp, %r13		/* bit(v1) | bit(v2) */
 	movq	$2, S_MODE(%rsp)
 	movq	S_STRIDE(%rsp), %rbp
-	jmp	.Lnt_go
+	jmp	t3_m2			/* D16-M2 */
 .Lrs_w:
 	movq	-8(%r13), %r13		/* workset[wlo] */
 	subq	$8, %rbx		/* g + 8 wlo */
 	movq	$2, S_MODE(%rsp)
-	jmp	.Lnt_go
+	jmp	t3_m2			/* D16-M2 */
 .Lrs_loop:				/* DM-M1: the first element sets bmin = bmax = its count */
 	movslq	(%r12,%r8,4), %rdx
 	imulq	%rbp, %rdx
@@ -3114,6 +3114,387 @@ t3_tcs:
 .Ls_done:
 	jmp	.Ltc_S_done
 	.size t3_tcs, .-t3_tcs
+
+	.globl t3_pad18
+	.type t3_pad18,@function
+t3_pad18:
+	.nops (0x40 - ((0x4098c0 + (. - t3_refine)) & 0x3f)) & 0x3f, 11
+	.size t3_pad18, .-t3_pad18
+
+/* t3_m2 (D16-M2): region N's cell walk for S_MODE = 2 (one-word count), registers only.
+   Entered by t3_rsel's .Lrs_same / .Lrs_w `jmp` (they jumped to .Lnt_go: r8 = r11 = 0 here),
+   and at .Lm_re by .Ln_subdone's `jmp .Lm_r` (S_MODE = 2; r8 cell1 = next, r11 prev).
+   Map N's rbx (g + 8 w), r13 (mask), rbp (stride), r12 lab, r14 count are only read.
+   Here rcx = longcode (S_LC), r15d = level, r10 next, r9 cell2, rdi b = the first count, rsi i.
+   Per cell exactly .Ln_cell, .Ln_split, .Lrs_loop/.Lrs_eq and .Ln_counted's bmin == bmax
+   branch (bucket[b] = cell2 + 1 - cell1, longcode = MASH(longcode, b + cell1),
+   count[cell1] = next, count[cell1 + 1] = cell2, prev = cell1), or .Ln_scanned/.Ln_single.
+   At the first count != b: S_LC, S_CELL1, S_NEXT written, r8 = i, r9 cell2, r10 = r11 = b,
+   rax = the count, rsi = ptn, edx = level as .Ln_cell left them; `jmp .Lrs_mm1` (the old loop).
+   At cell1 >= n: S_LC written, `jmp .Ln_done`. Clobbers rax rcx rdx rsi rdi r15 (r15 is not
+   read in mode 2 before .Ln_done reloads it; rcx/rdi are written before read on both exits). */
+	.globl t3_m2
+	.type t3_m2,@function
+t3_m2:
+	xorl	%r8d, %r8d		/* cell1 = 0 */
+	xorl	%r11d, %r11d		/* prev = 0 */
+.Lm_re:
+	movq	S_LC(%rsp), %rcx
+	movl	S_LEV(%rsp), %r15d
+.Lm_cell:				/* loop head: r8 cell1, r11 prev, rcx longcode */
+	cmpq	S_N(%rsp), %r8
+	jge	.Lm_done
+	movslq	(%r14,%r8,4), %r10	/* next = count[cell1] */
+	movq	S_PTN(%rsp), %rax
+	cmpl	%r15d, (%rax,%r8,4)
+	jle	.Lm_scanned
+	movslq	4(%r14,%r8,4), %r9	/* cell2 = count[cell1+1] */
+	movslq	(%r12,%r8,4), %rdx
+	imulq	%rbp, %rdx
+	movq	(%rbx,%rdx), %rax
+	andq	%r13, %rax
+	popcntq	%rax, %rax
+	movl	%eax, (%r14,%r8,4)
+	movq	%rax, %rdi		/* b = bmin = bmax */
+	leaq	1(%r8), %rsi		/* i = cell1 + 1 */
+	cmpq	%r9, %rsi
+	jg	.Lm_same
+.Lm_eq:					/* loop head: every count so far = b */
+	movslq	(%r12,%rsi,4), %rdx
+	imulq	%rbp, %rdx
+	movq	(%rbx,%rdx), %rax
+	andq	%r13, %rax
+	popcntq	%rax, %rax
+	movl	%eax, (%r14,%rsi,4)
+	cmpq	%rax, %rdi
+	jne	.Lm_diff
+	incq	%rsi
+	cmpq	%r9, %rsi
+	jle	.Lm_eq
+.Lm_same:				/* no split */
+	movq	S_BUCKET(%rsp), %rax
+	leaq	1(%r9), %rdx
+	subq	%r8, %rdx
+	movl	%edx, (%rax,%rdi,4)	/* bucket[b] = cell2 + 1 - cell1 */
+	leaq	(%rdi,%r8), %rdx
+	xorq	$MASHX, %rcx
+	addq	%rdx, %rcx
+	andl	$32767, %ecx		/* longcode = MASH(longcode, b + cell1) */
+	movl	%r10d, (%r14,%r8,4)	/* count[cell1] = next */
+	movl	%r9d, 4(%r14,%r8,4)	/* count[cell1+1] = cell2 */
+	movq	%r8, %r11		/* prev = cell1 */
+	movq	%r10, %r8		/* cell1 = next */
+	jmp	.Lm_cell
+.Lm_scanned:
+	testq	%r8, %r8
+	je	.Lm_single
+	movl	%r10d, (%r14,%r11,4)	/* count[prev] = next */
+.Lm_single:
+	movq	%r10, %r8
+	jmp	.Lm_cell
+.Lm_diff:				/* rsi i, rax = count[i] != b */
+	movq	%rcx, S_LC(%rsp)
+	movq	%r8, S_CELL1(%rsp)
+	movq	%r10, S_NEXT(%rsp)
+	movq	%rsi, %r8
+	movq	%rdi, %r10
+	movq	%rdi, %r11
+	movq	S_PTN(%rsp), %rsi
+	movl	S_LEV(%rsp), %edx
+	jmp	.Lrs_mm1
+.Lm_done:
+	movq	%rcx, S_LC(%rsp)
+	jmp	.Ln_done
+	/* .Lm_r: .Ln_subdone's continuation (r8 = next, r11 = prev): mode 2 -> .Lm_re, else .Ln_cell */
+.Lm_r:
+	cmpq	$2, S_MODE(%rsp)
+	je	.Lm_re
+	cmpq	$3, S_MODE(%rsp)
+	je	.Lm_we
+	cmpq	$1, S_MODE(%rsp)
+	je	.Lm_pw
+	jmp	.Ln_cell
+.Lm_pw:
+	jmp	.Lpw_re
+.Lm_we:
+	jmp	.Lwe_re
+	.size t3_m2, .-t3_m2
+
+	.globl t3_pad19
+	.type t3_pad19,@function
+t3_pad19:
+	.nops (0x40 - ((0x4098c0 + (. - t3_refine)) & 0x3f)) & 0x3f, 11
+	.size t3_pad19, .-t3_pad19
+
+/* t3_we (D16-WE): window mode with zero interior words (track 2's Fast mode). Entered by
+   .Lnt_window's `jmp` (it replaced `cmpq $1, %r9; jne .Lnt_go`) with the window registers set
+   (rbx = g + 8 (wlo + wn), r13 = workset + 8 (wlo + wn), r15 = -wn, rbp = stride, r9 = wn).
+   wn == 1: `jmp .Lrs_w` as before. wn == 2, or some workset[wlo + k] != 0 with 0 < k < wn - 1:
+   `jmp .Lnt_go` as before (S_MODE = 0). Else (wn >= 3, interior zero) S_MODE = 3 and the cell
+   walk below: per cell as .Ln_cell/.Ln_split/.Lrc_w kernels, .Ln_counted (no split), with
+   count = popcount(row[wlo] & ws[wlo]) + popcount(row[wlo+wn-1] & ws[wlo+wn-1]), which is the
+   window popcount because the interior words are zero. At the first count != b: S_CELL1,
+   S_NEXT written, r8 = i, r9 cell2, r10 = r11 = b, rax = the count; `jmp .Lrc_wmm1` (the old
+   cmov loop with the same two-word count, then `jmp .Ln_counted` as .Lrc_wmm does). At cell1 >= n `jmp .Ln_done`. .Lwe_re: re-entry from
+   t3_m2r (S_MODE = 3, r8 = next, r11 = prev). Clobbers rax rcx rdx rsi rdi (as the old window
+   kernels do: rsi/rdi/rcx are written before read on every exit path). */
+	.globl t3_we
+	.type t3_we,@function
+t3_we:
+	cmpq	$1, %r9
+	je	.Lwe_one
+	cmpq	$2, %r9
+	je	.Lwe_old
+	leaq	1(%r15), %rcx		/* k = -wn + 1: the first interior word */
+.Lwe_ck:				/* loop head: rcx in [-wn+1, -1] */
+	cmpq	$-1, %rcx
+	je	.Lwe_go
+	movq	(%r13,%rcx,8), %rax
+	testq	%rax, %rax
+	jne	.Lwe_old
+	incq	%rcx
+	jmp	.Lwe_ck
+.Lwe_one:
+	jmp	.Lrs_w
+.Lwe_old:
+	jmp	.Lnt_go
+.Lwe_go:
+	movq	$3, S_MODE(%rsp)
+	xorl	%r8d, %r8d		/* cell1 = 0 */
+	xorl	%r11d, %r11d		/* prev = 0 */
+.Lwe_re:
+	movq	S_LC(%rsp), %rdi		/* longcode in rdi (WE2) */
+.Lwe_cell:				/* loop head: r8 cell1, r11 prev */
+	cmpq	S_N(%rsp), %r8
+	jge	.Lwe_done
+	movslq	(%r14,%r8,4), %r10	/* next = count[cell1] */
+	movq	S_PTN(%rsp), %rsi
+	movl	S_LEV(%rsp), %edx
+	cmpl	%edx, (%rsi,%r8,4)
+	jle	.Lwe_scanned
+	movslq	4(%r14,%r8,4), %r9	/* cell2 = count[cell1+1] */
+	movslq	(%r12,%r8,4), %rdx
+	imulq	%rbp, %rdx
+	addq	%rbx, %rdx
+	movq	(%rdx,%r15,8), %rax
+	andq	(%r13,%r15,8), %rax
+	popcntq	%rax, %rax
+	movq	-8(%rdx), %rcx
+	andq	-8(%r13), %rcx
+	popcntq	%rcx, %rcx
+	addq	%rcx, %rax
+	movl	%eax, (%r14,%r8,4)	/* b = count[cell1] */
+	leaq	1(%r8), %rsi		/* i */
+	cmpq	%r9, %rsi
+	jg	.Lwe_same
+.Lwe_eq:				/* loop head: every count so far = b */
+	movslq	(%r12,%rsi,4), %rdx
+	imulq	%rbp, %rdx
+	addq	%rbx, %rdx
+	movq	(%rdx,%r15,8), %rax
+	andq	(%r13,%r15,8), %rax
+	popcntq	%rax, %rax
+	movq	-8(%rdx), %rcx
+	andq	-8(%r13), %rcx
+	popcntq	%rcx, %rcx
+	addq	%rcx, %rax
+	movl	%eax, (%r14,%rsi,4)
+	cmpl	%eax, (%r14,%r8,4)
+	jne	.Lwe_diff
+	incq	%rsi
+	cmpq	%r9, %rsi
+	jle	.Lwe_eq
+.Lwe_same:				/* no split: .Ln_counted's bmin == bmax branch */
+	movslq	(%r14,%r8,4), %rcx	/* b */
+	movq	S_BUCKET(%rsp), %rax
+	leaq	1(%r9), %rdx
+	subq	%r8, %rdx
+	movl	%edx, (%rax,%rcx,4)	/* bucket[b] = cell2 + 1 - cell1 */
+	addq	%r8, %rcx
+	xorq	$MASHX, %rdi
+	addq	%rcx, %rdi
+	andl	$32767, %edi		/* longcode = MASH(longcode, b + cell1) */
+	movl	%r10d, (%r14,%r8,4)	/* count[cell1] = next */
+	movl	%r9d, 4(%r14,%r8,4)	/* count[cell1+1] = cell2 */
+	movq	%r8, %r11		/* prev = cell1 */
+	movq	%r10, %r8		/* cell1 = next */
+	jmp	.Lwe_cell
+.Lwe_scanned:
+	testq	%r8, %r8
+	je	.Lwe_single
+	movl	%r10d, (%r14,%r11,4)	/* count[prev] = next */
+.Lwe_single:
+	movq	%r10, %r8
+	jmp	.Lwe_cell
+.Lwe_diff:				/* rsi i, rax = count[i] != b */
+	movq	%rdi, S_LC(%rsp)
+	movslq	(%r14,%r8,4), %rdi	/* b */
+	movq	%r8, S_CELL1(%rsp)
+	movq	%r10, S_NEXT(%rsp)
+	movq	%rsi, %r8
+	movq	%rdi, %r10
+	movq	%rdi, %r11
+.Lwe_mm1:				/* rax = count[r8]: bmin/bmax by cmov (.Lrc_wmm1 with the two-word count) */
+	cmpq	%rax, %r10
+	cmovg	%rax, %r10
+	cmpq	%rax, %r11
+	cmovl	%rax, %r11
+	incq	%r8
+	cmpq	%r9, %r8
+	jg	.Lwe_mmd
+	movslq	(%r12,%r8,4), %rdx
+	imulq	%rbp, %rdx
+	addq	%rbx, %rdx
+	movq	(%rdx,%r15,8), %rax
+	andq	(%r13,%r15,8), %rax
+	popcntq	%rax, %rax
+	movq	-8(%rdx), %rcx
+	andq	-8(%r13), %rcx
+	popcntq	%rcx, %rcx
+	addq	%rcx, %rax
+	movl	%eax, (%r14,%r8,4)
+	jmp	.Lwe_mm1
+.Lwe_mmd:
+	jmp	.Ln_counted
+.Lwe_done:
+	movq	%rdi, S_LC(%rsp)
+	jmp	.Ln_done
+	.size t3_we, .-t3_we
+
+	.globl t3_pad20
+	.type t3_pad20,@function
+t3_pad20:
+	.nops (0x40 - ((0x4098c0 + (. - t3_refine)) & 0x3f)) & 0x3f, 11
+	.size t3_pad20, .-t3_pad20
+
+/* t3_pw (D16-PW): region N's cell walk for S_MODE = 1 (pair mode, two bit tests). Entered by
+   .Lrs_p's `jmp` (different words; it jumped to .Lnt_go) and at .Lpw_re from t3_m2r (S_MODE = 1;
+   r8 = next, r11 = prev). Map N pair registers rbx, r13, r15, rbp, r12, r14 only read; rdi =
+   longcode (S_LC; the stride is read from S_STRIDE; PW2). Per cell as .Ln_cell, .Ln_split, .Lrc_p/.Lrc_peq and
+   .Ln_counted's bmin == bmax branch; b = count[cell1] is read back from memory. At the first
+   count != b: S_CELL1, S_NEXT written, r8 = i, r9 cell2, r10 = r11 = b, rax = the count,
+   rdi = stride; `jmp .Lrc_pmm1`. At cell1 >= n `jmp .Ln_done`. Clobbers rax rcx rdx rsi rdi
+   (the old pair loop clobbers rax rcx rdx; rsi is written before read on both exits). */
+	.globl t3_pw
+	.type t3_pw,@function
+t3_pw:
+	xorl	%r8d, %r8d		/* cell1 = 0 */
+	xorl	%r11d, %r11d		/* prev = 0 */
+.Lpw_re:
+	movq	S_LC(%rsp), %rdi		/* longcode in rdi (PW2) */
+.Lpw_cell:				/* loop head: r8 cell1, r11 prev */
+	cmpq	S_N(%rsp), %r8
+	jge	.Lpw_done
+	movslq	(%r14,%r8,4), %r10	/* next = count[cell1] */
+	movq	S_PTN(%rsp), %rsi
+	movl	S_LEV(%rsp), %edx
+	cmpl	%edx, (%rsi,%r8,4)
+	jle	.Lpw_scanned
+	movslq	4(%r14,%r8,4), %r9	/* cell2 = count[cell1+1] */
+	movslq	(%r12,%r8,4), %rdx
+	imulq	S_STRIDE(%rsp), %rdx
+	xorl	%eax, %eax
+	xorl	%ecx, %ecx
+	testq	%r13, (%rbx,%rdx)
+	setne	%al
+	testq	%rbp, (%r15,%rdx)
+	setne	%cl
+	addq	%rcx, %rax
+	movl	%eax, (%r14,%r8,4)	/* count[cell1] = b */
+	leaq	1(%r8), %rsi		/* i */
+	cmpq	%r9, %rsi
+	jg	.Lpw_same
+.Lpw_eq:				/* loop head: every count so far = b = count[cell1] */
+	movslq	(%r12,%rsi,4), %rdx
+	imulq	S_STRIDE(%rsp), %rdx
+	xorl	%eax, %eax
+	xorl	%ecx, %ecx
+	testq	%r13, (%rbx,%rdx)
+	setne	%al
+	testq	%rbp, (%r15,%rdx)
+	setne	%cl
+	addq	%rcx, %rax
+	movl	%eax, (%r14,%rsi,4)
+	cmpl	%eax, (%r14,%r8,4)
+	jne	.Lpw_diff
+	incq	%rsi
+	cmpq	%r9, %rsi
+	jle	.Lpw_eq
+.Lpw_same:				/* no split */
+	movslq	(%r14,%r8,4), %rcx	/* b */
+	movq	S_BUCKET(%rsp), %rax
+	leaq	1(%r9), %rdx
+	subq	%r8, %rdx
+	movl	%edx, (%rax,%rcx,4)	/* bucket[b] = cell2 + 1 - cell1 */
+	addq	%r8, %rcx
+	xorq	$MASHX, %rdi
+	addq	%rcx, %rdi
+	andl	$32767, %edi		/* longcode = MASH(longcode, b + cell1) */
+	movl	%r10d, (%r14,%r8,4)	/* count[cell1] = next */
+	movl	%r9d, 4(%r14,%r8,4)	/* count[cell1+1] = cell2 */
+	movq	%r8, %r11		/* prev = cell1 */
+	movq	%r10, %r8		/* cell1 = next */
+	jmp	.Lpw_cell
+.Lpw_scanned:
+	testq	%r8, %r8
+	je	.Lpw_single
+	movl	%r10d, (%r14,%r11,4)	/* count[prev] = next */
+.Lpw_single:
+	movq	%r10, %r8
+	jmp	.Lpw_cell
+.Lpw_diff:				/* rsi i, rax = count[i] != b */
+	movslq	(%r14,%r8,4), %rcx	/* b */
+	movq	%rdi, S_LC(%rsp)
+	movq	S_STRIDE(%rsp), %rdi	/* .Lrc_pmm's stride */
+	movq	%r8, S_CELL1(%rsp)
+	movq	%r10, S_NEXT(%rsp)
+	movq	%rsi, %r8
+	movq	%rcx, %r10
+	movq	%rcx, %r11
+	jmp	.Lrc_pmm1
+.Lpw_done:
+	movq	%rdi, S_LC(%rsp)
+	jmp	.Ln_done
+	.size t3_pw, .-t3_pw
+
+	.globl t3_pad21
+	.type t3_pad21,@function
+t3_pad21:
+	.nops (0x40 - ((0x4098c0 + (. - t3_refine)) & 0x3f)) & 0x3f, 11
+	.size t3_pad21, .-t3_pad21
+
+/* t3_tp1 (D16-TP): t3_tcR's P1 loop (a and b in one word), branchy. Entered by .Ltr_P1s's `jmp`
+   (it replaced `orq %r8, %rsi; leaq -1(%rsi), %r8`) with .Ltr_P1s's map: rsi maskA, r8 maskB,
+   rdi ga, r11 cached rows (T_WPC), rbp m, rcx v1 = 0, rbx v2 (>= 1), rdx c2, r15 bucket.
+   Same loop as .Ltr_P1 (bottom-tested, v1 < v2): t = gp[wa] & mAB; d = (t - 1 <u mAB - 1);
+   if d: ++bucket[v1], ++c2 (the old sbb/sub adds d = 0 or 1 to both). Leaves by
+   `jmp .Ltc_R_store` with the same rdx, bucket, rbx, r15 and rcx = v2 as the old loop; rax and
+   r10 differ (the old loop left rax = -d, r10 = t - 1): both are dead at .Ltc_R_store
+   (it writes them before reading; checked in the listing). Ordered compares: t - 1 vs
+   mAB - 1 (bit masks, unsigned), v1 vs v2 (indices, signed as the old). */
+	.globl t3_tp1
+	.type t3_tp1,@function
+t3_tp1:
+	orq	%r8, %rsi		/* mAB */
+	leaq	-1(%rsi), %r8		/* mAB - 1 */
+.Ltp_l:					/* loop head (bottom-tested) */
+	movslq	(%r11,%rcx,4), %rax
+	imulq	%rbp, %rax
+	movq	(%rdi,%rax,8), %r10
+	andq	%rsi, %r10		/* t */
+	decq	%r10
+	cmpq	%r8, %r10
+	jb	.Ltp_hit		/* d = 1 */
+.Ltp_n:
+	incq	%rcx
+	cmpq	%rbx, %rcx
+	jl	.Ltp_l
+	jmp	.Ltc_R_store
+.Ltp_hit:
+	addl	$1, (%r15,%rcx,4)	/* bucket[v1] += 1 */
+	incq	%rdx			/* c2 += 1 */
+	jmp	.Ltp_n
+	.size t3_tp1, .-t3_tp1
 
 	/* filler up to the end of track 4's code segment; its own symbol makes it its own chunk
 	   in gen_dense.py, so that t3_refine's chunk holds only t3_refine */
