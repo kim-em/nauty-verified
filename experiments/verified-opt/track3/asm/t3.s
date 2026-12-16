@@ -1475,7 +1475,7 @@ t3_nv_write:
 	movq	%rsi, 0x420160(%r8)	/* outbuf[L .. L+8) */
 	ret
 .Lw_old:
-	jmp	0x4013c0
+	jmp	t3_nvw			/* D15-NW: was the old nv_write 0x4013c0 */
 	.size t3_nv_write, .-t3_nv_write
 
 
@@ -2711,6 +2711,157 @@ t3_iaex:
 	popq	%rbx
 	ret
 	.size t3_iaex, .-t3_iaex
+
+	.globl t3_pad15
+	.type t3_pad15,@function
+t3_pad15:
+	.nops (0x40 - ((0x4098c0 + (. - t3_refine)) & 0x3f)) & 0x3f, 11
+	.size t3_pad15, .-t3_pad15
+
+/* t3_nvw (D15-NW): NvWrite's contract for every x (t3_nv_write's fallback; it is entered by
+   t3_nv_write's `jmp` with rdi = x). If outlen > 65504 (maybe a flush): the old nv_write
+   0x4013c0 before anything is written. Else p = outbuf + outlen; if x < 0, '-' at p, ++p,
+   u = -x (u = 2^63 for x = -2^63), else u = x. u = q2 10^16 + r2 10^8 + r1 with q1 = u / 10^8,
+   q2 = q1 / 10^8 (mulq by 0xabcc77118461cefd, shr 90: exact for every u < 2^64), r1, r2 < 10^8.
+   The leading chunk (the first nonzero of q2, r2, r1; u != 0 here) is converted to 8 digit
+   bytes y (SWAR, as t3_nv_write's 4 digits), its z leading zero bytes counted from the
+   lowest set bit of y (bsr(y & -y) & 56 = 8 z), y + '0'*8 shifted down by 8 z stored as one
+   qword at p, p += 8 - z; each later chunk as 8 digits at p, p += 8; '\n' at p;
+   outlen = p + 1 - outbuf. At most 26 bytes from outbuf + outlen, inside the 65536-byte buffer;
+   bytes after the new outlen are scratch, as in t3_nv_write. No stack, no calls; clobbers
+   rax rcx rdx rsi rdi r8 r9 r10 r11 (caller-saved). */
+	.globl t3_nvw
+	.type t3_nvw,@function
+t3_nvw:
+	movq	0x420140, %r8		/* L = outlen */
+	cmpq	$65504, %r8
+	ja	.Lnw_old
+	leaq	0x420160(%r8), %r9	/* p */
+	movq	%rdi, %r10		/* u */
+	testq	%rdi, %rdi
+	jns	.Lnw_pos
+	movb	$45, (%r9)		/* '-' */
+	incq	%r9
+	negq	%r10
+.Lnw_pos:
+	movabsq	$0xabcc77118461cefd, %r11
+	movq	%r10, %rax
+	mulq	%r11
+	shrq	$26, %rdx		/* q1 = u / 10^8 */
+	imulq	$100000000, %rdx, %rcx
+	subq	%rcx, %r10		/* r1 = u - 10^8 q1 */
+	testq	%rdx, %rdx
+	je	.Lnw_1			/* u < 10^8: r1 leads */
+	movq	%rdx, %rsi
+	movq	%rdx, %rax
+	mulq	%r11
+	shrq	$26, %rdx		/* q2 = q1 / 10^8 */
+	imulq	$100000000, %rdx, %rcx
+	subq	%rcx, %rsi		/* r2 = q1 - 10^8 q2 */
+	testq	%rdx, %rdx
+	je	.Lnw_2			/* q2 = 0: r2 leads */
+	movq	%rdx, %rdi		/* lead = q2; then r2 (rsi), r1 (r10) */
+	movl	$2, %r8d		/* chunks after the lead */
+	jmp	.Lnw_lead
+.Lnw_2:
+	movq	%rsi, %rdi		/* lead = r2; then r1 (r10) */
+	movl	$1, %r8d
+	jmp	.Lnw_lead
+.Lnw_1:
+	movq	%r10, %rdi		/* lead = r1 */
+	xorl	%r8d, %r8d
+.Lnw_lead:
+	imulq	$109951163, %rdi, %rax
+	shrq	$40, %rax		/* hi = x / 10^4 (x < 10^8) */
+	imulq	$10000, %rax, %rdx
+	subq	%rdx, %rdi		/* lo = x - 10^4 hi */
+	shlq	$32, %rdi
+	orq	%rax, %rdi		/* v = hi | lo << 32: two 32-bit lanes < 10^4 */
+	imulq	$10486, %rdi, %rax
+	shrq	$20, %rax
+	movabsq	$0x0000007f0000007f, %rdx
+	andq	%rdx, %rax		/* h = v / 100 per lane */
+	shlq	$16, %rdi
+	imulq	$-6553599, %rax, %rax	/* h (1 - 100 * 2^16) */
+	addq	%rax, %rdi		/* four 16-bit lanes < 100 */
+	imulq	$103, %rdi, %rax
+	shrq	$10, %rax
+	movabsq	$0x000f000f000f000f, %rdx
+	andq	%rdx, %rax		/* t = lane / 10 */
+	shlq	$8, %rdi
+	imulq	$-2559, %rax, %rax	/* t (1 - 10 * 2^8) */
+	addq	%rax, %rdi		/* eight digit bytes, the most significant in the low byte */
+	movq	%rdi, %rax
+	negq	%rax
+	andq	%rdi, %rax		/* lowest set bit of y (y != 0) */
+	bsrq	%rax, %rcx
+	andl	$56, %ecx		/* 8 z */
+	movabsq	$0x3030303030303030, %r11
+	addq	%r11, %rdi
+	shrq	%cl, %rdi
+	movq	%rdi, (%r9)
+	shrl	$3, %ecx
+	subq	%rcx, %r9
+	addq	$8, %r9			/* p += 8 - z */
+	testq	%r8, %r8
+	je	.Lnw_nl
+	cmpq	$1, %r8
+	je	.Lnw_c1
+	imulq	$109951163, %rsi, %rax
+	shrq	$40, %rax		/* hi = x / 10^4 (x < 10^8) */
+	imulq	$10000, %rax, %rdx
+	subq	%rdx, %rsi		/* lo = x - 10^4 hi */
+	shlq	$32, %rsi
+	orq	%rax, %rsi		/* v = hi | lo << 32: two 32-bit lanes < 10^4 */
+	imulq	$10486, %rsi, %rax
+	shrq	$20, %rax
+	movabsq	$0x0000007f0000007f, %rdx
+	andq	%rdx, %rax		/* h = v / 100 per lane */
+	shlq	$16, %rsi
+	imulq	$-6553599, %rax, %rax	/* h (1 - 100 * 2^16) */
+	addq	%rax, %rsi		/* four 16-bit lanes < 100 */
+	imulq	$103, %rsi, %rax
+	shrq	$10, %rax
+	movabsq	$0x000f000f000f000f, %rdx
+	andq	%rdx, %rax		/* t = lane / 10 */
+	shlq	$8, %rsi
+	imulq	$-2559, %rax, %rax	/* t (1 - 10 * 2^8) */
+	addq	%rax, %rsi		/* eight digit bytes, the most significant in the low byte */
+	addq	%r11, %rsi
+	movq	%rsi, (%r9)		/* r2 */
+	addq	$8, %r9
+.Lnw_c1:
+	imulq	$109951163, %r10, %rax
+	shrq	$40, %rax		/* hi = x / 10^4 (x < 10^8) */
+	imulq	$10000, %rax, %rdx
+	subq	%rdx, %r10		/* lo = x - 10^4 hi */
+	shlq	$32, %r10
+	orq	%rax, %r10		/* v = hi | lo << 32: two 32-bit lanes < 10^4 */
+	imulq	$10486, %r10, %rax
+	shrq	$20, %rax
+	movabsq	$0x0000007f0000007f, %rdx
+	andq	%rdx, %rax		/* h = v / 100 per lane */
+	shlq	$16, %r10
+	imulq	$-6553599, %rax, %rax	/* h (1 - 100 * 2^16) */
+	addq	%rax, %r10		/* four 16-bit lanes < 100 */
+	imulq	$103, %r10, %rax
+	shrq	$10, %rax
+	movabsq	$0x000f000f000f000f, %rdx
+	andq	%rdx, %rax		/* t = lane / 10 */
+	shlq	$8, %r10
+	imulq	$-2559, %rax, %rax	/* t (1 - 10 * 2^8) */
+	addq	%rax, %r10		/* eight digit bytes, the most significant in the low byte */
+	addq	%r11, %r10
+	movq	%r10, (%r9)		/* r1 */
+	addq	$8, %r9
+.Lnw_nl:
+	movb	$10, (%r9)		/* '\n' */
+	leaq	-0x42015f(%r9), %rax	/* p + 1 - outbuf */
+	movq	%rax, 0x420140
+	ret
+.Lnw_old:
+	jmp	0x4013c0
+	.size t3_nvw, .-t3_nvw
 
 	/* filler up to the end of track 4's code segment; its own symbol makes it its own chunk
 	   in gen_dense.py, so that t3_refine's chunk holds only t3_refine */
