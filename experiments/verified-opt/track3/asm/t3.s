@@ -2400,8 +2400,7 @@ t3_rb2:
 	leaq	1(%r10), %rax
 	cmpq	%rax, %r11
 	je	.Lb2_go
-	movq	%r10, %rax
-	jmp	.Ln_zero
+	jmp	t3_rb4			/* DQ-B4 */
 .Lb2_go:
 	xorl	%eax, %eax		/* sum */
 	movq	%r8, %rcx
@@ -2912,6 +2911,149 @@ t3_ini:
 .Li_done:
 	jmp	.Linit_done
 	.size t3_ini, .-t3_ini
+
+	.globl t3_pad13
+	.type t3_pad13,@function
+t3_pad13:
+	.nops (0x40 - ((0x4098c0 + (. - t3_refine)) & 0x3f)) & 0x3f, 11
+	.size t3_pad13, .-t3_pad13
+
+/* t3_rb4 (DQ-B4): from t3_rb2 when bmax != bmin + 1 (r8 cell1, r9 cell2, r10 bmin < r11 bmax, rdi
+   bucket, count[cell1..cell2] in [bmin, bmax]). If bmax - bmin <= 3 and n <= 65535: every bucket
+   value (a count, or a position <= n) fits 16 bits. Tally: rsi = sum of 1 << 16 (count[i] - bmin);
+   bucket[bmin + k] = lane k (what the zero and tally loops leave). A copy of the group loop (bmin
+   kept in r11's high half; the head compares the low halves). Place: rsi = lanes bucket[bmin..bmax];
+   for each i: workperm[lane c] = lab[i], lane c += 1 (c = count[i] - bmin), in the C's order; then
+   bucket[bmin + k] = lane k. Then .Ln_placed with rsi = workperm. Else back to .Ln_zero.
+   Clobbers rax rcx rdx rdi r8 r10 r11 rsi (as t3_rb2). */
+	.globl t3_rb4
+	.type t3_rb4,@function
+t3_rb4:
+	movq	%r11, %rax
+	subq	%r10, %rax
+	cmpq	$3, %rax
+	jg	.Lb4_old
+	cmpq	$65535, S_N(%rsp)
+	jg	.Lb4_old
+	xorl	%esi, %esi
+	movq	%r8, %rdx
+.Lb4_tally:
+	movslq	(%r14,%rdx,4), %rcx
+	subq	%r10, %rcx
+	shlq	$4, %rcx		/* 16 (count[i] - bmin) */
+	movl	$1, %eax
+	shlq	%cl, %rax
+	addq	%rax, %rsi
+	incq	%rdx
+	cmpq	%r9, %rdx
+	jle	.Lb4_tally
+	movq	%r10, %rax
+.Lb4_bk:				/* bucket[bmin + k] = lane k of rsi, k = 0 .. bmax - bmin */
+	movl	%esi, %ecx
+	andl	$0xffff, %ecx
+	movl	%ecx, (%rdi,%rax,4)
+	shrq	$16, %rsi
+	incq	%rax
+	cmpq	%r11, %rax
+	jle	.Lb4_bk
+	movq	%r10, %rax
+	shlq	$32, %rax
+	orq	%rax, %r11		/* r11 = bmax | bmin << 32 */
+.Lb4_groups:
+	movq	$-1, S_MAXCELL(%rsp)	/* maxcell = -1 */
+.Lb4_grp:				/* loop head: i, c1 */
+	cmpl	%r11d, %r10d		/* i > bmax (low half of r11) */
+	jg	.Lb4_grouped
+	movl	(%rdi,%r10,4), %eax	/* bucket[i] */
+	testl	%eax, %eax
+	je	.Lb4_gnext
+	movl	%r8d, (%rdi,%r10,4)	/* c2 = c1 + bucket[i]; bucket[i] = c1 */
+	leaq	(%r10,%r8), %rcx
+	movq	S_LC(%rsp), %rdx
+	xorq	$MASHX, %rdx
+	addq	%rcx, %rdx
+	andl	$32767, %edx
+	movq	%rdx, S_LC(%rsp)	/* longcode = MASH(longcode, i + c1) */
+	cmpq	S_MAXCELL(%rsp), %rax
+	jle	.Lb4_g1
+	movq	%rax, S_MAXCELL(%rsp)	/* maxcell = c2 - c1 */
+	movq	%r8, S_MAXPOS(%rsp)	/* maxpos = c1 */
+.Lb4_g1:
+	cmpq	S_CELL1(%rsp), %r8
+	je	.Lb4_g2
+	movq	A_ACT(%rsp), %rsi
+	movq	%r8, %rdx
+	shrq	$6, %rdx
+	leaq	(%rsi,%rdx,8), %rsi
+	movq	%r8, %rcx
+	movabsq	$MIN, %rdx
+	shrq	%cl, %rdx
+	orq	%rdx, (%rsi)		/* ADDELEMENT(active, c1) */
+	cmpq	$1, %rax
+	jne	.Lb4_g3
+	movq	%r8, S_HINT(%rsp)	/* if (c2 - c1 == 1) hint = c1 */
+.Lb4_g3:
+	movq	S_PNC(%rsp), %rsi
+	incl	(%rsi)			/* ++*numcells */
+.Lb4_g2:
+	leaq	(%r8,%rax), %rdx	/* c2 */
+	cmpq	%r9, %rdx
+	jg	.Lb4_g4
+	movq	S_PTN(%rsp), %rsi
+	movl	S_LEV(%rsp), %ecx
+	movl	%ecx, -4(%rsi,%rdx,4)	/* if (c2 <= cell2) ptn[c2-1] = level */
+.Lb4_g4:
+	movq	%rdx, %r8		/* c1 = c2 */
+.Lb4_gnext:
+	incq	%r10
+	jmp	.Lb4_grp
+.Lb4_grouped:
+	movq	%r11, %r10
+	shrq	$32, %r10		/* bmin */
+	movl	%r11d, %r11d		/* bmax */
+	xorl	%esi, %esi
+	movq	%r11, %rax
+.Lb4_pk:				/* rsi = lanes bucket[bmin..bmax] */
+	shlq	$16, %rsi
+	movl	(%rdi,%rax,4), %ecx
+	orq	%rcx, %rsi
+	decq	%rax
+	cmpq	%r10, %rax
+	jge	.Lb4_pk
+	movq	S_CELL1(%rsp), %rdx	/* i */
+	movq	S_WP(%rsp), %r8
+.Lb4_place:
+	movslq	(%r14,%rdx,4), %rcx
+	subq	%r10, %rcx
+	shlq	$4, %rcx
+	movq	%rsi, %rax
+	shrq	%cl, %rax
+	andl	$0xffff, %eax		/* bucket[count[i]] */
+	movl	$1, %edi
+	shlq	%cl, %rdi
+	addq	%rdi, %rsi		/* bucket[count[i]]++ */
+	movl	(%r12,%rdx,4), %edi
+	movl	%edi, (%r8,%rax,4)	/* workperm[...] = lab[i] */
+	incq	%rdx
+	cmpq	%r9, %rdx
+	jle	.Lb4_place
+	movq	S_BUCKET(%rsp), %rdi
+	movq	%r10, %rax
+.Lb4_wb:				/* bucket[bmin + k] = lane k of rsi, k = 0 .. bmax - bmin */
+	movl	%esi, %ecx
+	andl	$0xffff, %ecx
+	movl	%ecx, (%rdi,%rax,4)
+	shrq	$16, %rsi
+	incq	%rax
+	cmpq	%r11, %rax
+	jle	.Lb4_wb
+	movq	%r8, %rsi		/* workperm */
+	jmp	.Ln_placed
+.Lb4_old:
+	movq	%r10, %rax
+	jmp	.Ln_zero
+	.size t3_rb4, .-t3_rb4
+
 
 	/* filler up to the end of track 4's code segment; its own symbol makes it its own chunk
 	   in gen_dense.py, so that t3_refine's chunk holds only t3_refine */
