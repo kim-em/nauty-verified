@@ -49,6 +49,27 @@ theorem tp_add32 (x : Int) (dd : Nat) (h0 : 0 ≤ x) (h1 : x < 1073741824) (hd :
     Track3.Refine.toInt_ofNat32 (by omega)]
   omega
 
+theorem tp_pairRow_stop (P : Par) (wp : Nat → Int) (nnt a b v2 : Nat) :
+    ∀ (k v1 : Nat) (bk : Nat → Int) (c2 : Int), ¬ v1 < v2 →
+      pairRow P wp nnt a b v2 k v1 bk c2 = (bk, c2)
+  | 0, _, _, _, _ => rfl
+  | k + 1, v1, bk, c2, h => by simp only [pairRow, if_neg h]
+
+theorem tp_kbPd_eq (P : TP) (r a b : Nat) :
+    ((kbPd P r a b : Nat) : Int) = if adj P.par r a != adj P.par r b then 1 else 0 := by
+  unfold kbPd; split <;> rfl
+
+/-- The cached first vertices `workperm[nnt + v]` (`v < nnt`) are vertices (`kb_rinv_wp2`). -/
+theorem tp_rinv_wp2 {P : TP} {nnt v2 : Nat} {s : St} (hF : Fx P) (hI : RInv P nnt v2 s) :
+    ∀ v < nnt, 0 ≤ s.workperm (nnt + v) ∧ s.workperm (nnt + v) < P.n := by
+  intro v hv
+  have h1 := hI.wpS v hv
+  rw [hI.wpC v hv]
+  have hlt : (s.workperm v).toNat < P.n := by
+    have : s.workperm v < (P.n : Int) := by omega
+    exact (Int.toNat_lt h1.1).mpr this
+  exact hF.lab _ hlt
+
 section
 variable [WellFormedLayout t3tp1Prog]
 
@@ -203,6 +224,150 @@ theorem tp_hit (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : Machin
         BitVec.ofInt_add]
       rfl, hm.rsi, hm.rdi, hm.r8, hm.r11, hm.rbp, hm.rbx, hm.r15⟩⟩
 
+set_option maxHeartbeats 1000000 in
+/-- `.Ltp_n`: `incq %rcx; cmpq %rbx, %rcx; jl .Ltp_l; jmp .Ltc_R_store`. -/
+theorem tp_next (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
+    (nnt a b v2 v1 : Nat) (c2 : Int)
+    (ha : At t P s fr d) (hm : MapP1 P nnt a b v2 v1 c2 d)
+    (hv1 : v1 < v2) (hv2 : v2 < nnt) (hnn : 2 * nnt ≤ P.n) (hnl : P.n < 1073741824) :
+    Eventually (step1 t3tp1Prog.toExecutable)
+      (fun q => (v1 + 1 < v2 ∧ q.pc = pA pL ∧ At t P s fr q.data ∧
+          MapP1 P nnt a b v2 (v1 + 1) c2 q.data) ∨
+        (v2 = v1 + 1 ∧ q.pc = pXT ∧ At t P s fr q.data ∧
+          MapR P v2 q.data ∧ q.data.regs.rdx.toBitVec = BitVec.ofInt 64 c2))
+      ⟨d, pA pN⟩ := by
+  sym =>
+  kstep 2
+  tactic =>
+  rename_i vcx _ vc st
+  have hvcx : vcx = BitVec.ofNat 64 (v1 + 1) := by
+    simp only [vcx, Nat.shiftRight_zero, Track4.Fn.ofNat_toNat_bv, hm.rcx]; exact rb_succ v1
+  clear_value vcx; subst hvcx
+  have hl : (st.sf != st.of) = decide (v1 + 1 < v2) := by
+    have := Track3.Refine.cond_l64 (BitVec.ofNat 64 (v1 + 1)) (BitVec.ofNat 64 v2)
+    rw [toInt_ofNat64 (by omega), toInt_ofNat64 (by omega)] at this
+    rw [show decide (v1 + 1 < v2) = decide (((v1 + 1 : Nat) : Int) < ((v2 : Nat) : Int)) from
+      decide_eq_decide.mpr Int.ofNat_lt.symm, ← this]
+    simp (config := {zetaDelta := true}) only [st, vc, Nat.shiftRight_zero, Track4.Fn.ofNat_toNat_bv,
+      hm.rbx, toInt_ofNat64 (show v1 + 1 < 2^63 by omega), toInt_ofNat64 (show v2 < 2^63 by omega)]
+  clear_value st vc
+  sym =>
+  kstep 1
+  tactic =>
+  by_cases hc : v1 + 1 < v2
+  · simp only [hl, decide_eq_true hc, ↓reduceIte]
+    exact .done _ (Or.inl ⟨hc, rfl, ha.kbCongr rfl rfl rfl rfl,
+      ⟨rfl, hm.rdx, hm.rsi, hm.rdi, hm.r8, hm.r11, hm.rbp, hm.rbx, hm.r15⟩⟩)
+  · simp only [hl, decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
+    sym =>
+    kstep 1
+    tactic =>
+    exact .done _ (Or.inr ⟨by omega, rfl, ha.kbCongr rfl rfl rfl rfl, ⟨hm.rbx, hm.r15⟩, hm.rdx⟩)
+
+/-- One pass of the loop: `.Ltp_l` to `.Ltp_n` (through `.Ltp_hit` when the bits differ), then
+the loop test. -/
+theorem tp_iter (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
+    (nnt a b v2 v1 : Nat) (c2 : Int)
+    (hF : Fx P) (ha : At t P s fr d) (hm : MapP1 P nnt a b v2 v1 c2 d) (hab : a / 64 = b / 64)
+    (hv1 : v1 < v2) (hv2 : v2 < nnt) (hnn : 2 * nnt ≤ P.n) (han : a < P.n) (hbn : b < P.n)
+    (hw : 0 ≤ s.workperm (nnt + v1) ∧ s.workperm (nnt + v1) < P.n)
+    (hbk : 0 ≤ s.bucket v1 ∧ s.bucket v1 ≤ v2) :
+    Eventually (step1 t3tp1Prog.toExecutable)
+      (fun q => (v1 + 1 < v2 ∧ q.pc = pA pL ∧
+          At t P { s with bucket := (upd s.bucket v1
+            (s.bucket v1 + kbPd P (s.workperm (nnt + v1)).toNat a b)) } fr q.data ∧
+          MapP1 P nnt a b v2 (v1 + 1) (c2 + kbPd P (s.workperm (nnt + v1)).toNat a b) q.data) ∨
+        (v2 = v1 + 1 ∧ q.pc = pXT ∧
+          At t P { s with bucket := (upd s.bucket v1
+            (s.bucket v1 + kbPd P (s.workperm (nnt + v1)).toNat a b)) } fr q.data ∧
+          MapR P v2 q.data ∧ q.data.regs.rdx.toBitVec =
+            BitVec.ofInt 64 (c2 + kbPd P (s.workperm (nnt + v1)).toNat a b)))
+      ⟨d, pA pL⟩ := by
+  have hnl := hF.nlt
+  refine eventually_trans _ _ _ _
+    (tp_body1 t P s fr d nnt a b v2 v1 c2 hF ha hm hab hv1 hv2 hnn han hbn hw) ?_
+  rintro ⟨qd, qpc⟩ ⟨hA, hM, ⟨hd, hpc⟩ | ⟨hd, hpc⟩⟩
+  · simp only at hpc
+    subst hpc
+    rw [hd]
+    refine eventually_trans _ _ _ _ (tp_hit t P s fr qd nnt a b v2 v1 c2 hF hA hM hv1 hv2 hnn hbk) ?_
+    rintro ⟨qd2, qpc2⟩ ⟨hpc2, hA2, hM2⟩
+    simp only at hpc2
+    subst hpc2
+    exact tp_next t P _ fr qd2 nnt a b v2 v1 _ hA2 hM2 hv1 hv2 hnn hnl
+  · simp only at hpc
+    subst hpc
+    rw [hd]
+    have e : upd s.bucket v1 (s.bucket v1) = s.bucket := by
+      funext v; simp only [upd]; split <;> simp_all
+    rw [show ((0 : Nat) : Int) = 0 from rfl]
+    simp only [Int.add_zero]
+    rw [e]
+    exact tp_next t P s fr qd nnt a b v2 v1 c2 hA hM hv1 hv2 hnn hnl
+
+theorem tp_loop (t : MachineData) (P : TP) (fr : SF → Int) (nnt a b v2 : Nat)
+    (hF : Fx P) (hab : a / 64 = b / 64) (hv2 : v2 < nnt) (hnn : 2 * nnt ≤ P.n) (han : a < P.n)
+    (hbn : b < P.n) :
+    ∀ (k v1 : Nat) (s : St) (c2 : Int) (d : MachineData),
+      At t P s fr d → MapP1 P nnt a b v2 v1 c2 d → v1 < v2 → v2 - v1 ≤ k →
+      (∀ v, v1 ≤ v → v < v2 → 0 ≤ s.bucket v ∧ s.bucket v ≤ v2) →
+      (∀ v < v2, 0 ≤ s.workperm (nnt + v) ∧ s.workperm (nnt + v) < P.n) →
+      Eventually (step1 t3tp1Prog.toExecutable)
+        (fun q => q.pc = pXT ∧
+          At t P { s with bucket := (pairRow P.par s.workperm nnt a b v2 k v1 s.bucket c2).1 } fr q.data ∧
+          MapR P v2 q.data ∧ q.data.regs.rdx.toBitVec =
+            BitVec.ofInt 64 (pairRow P.par s.workperm nnt a b v2 k v1 s.bucket c2).2)
+        ⟨d, pA pL⟩ := by
+  intro k
+  induction k with
+  | zero => intro v1 s c2 d _ _ h1 h2; omega
+  | succ k ih =>
+    intro v1 s c2 d ha hm hv1 hk hbk hw
+    have e : pairRow P.par s.workperm nnt a b v2 (k + 1) v1 s.bucket c2 =
+        pairRow P.par s.workperm nnt a b v2 k (v1 + 1)
+          (upd s.bucket v1 (s.bucket v1 + kbPd P (s.workperm (nnt + v1)).toNat a b))
+          (c2 + kbPd P (s.workperm (nnt + v1)).toNat a b) := by
+      simp only [pairRow, if_pos hv1, tp_kbPd_eq]
+    rw [e]
+    refine eventually_trans _ _ _ _ (tp_iter t P s fr d nnt a b v2 v1 c2 hF ha hm hab hv1 hv2 hnn
+      han hbn (hw v1 hv1) (hbk v1 (Nat.le_refl _) hv1)) ?_
+    rintro ⟨qd, qpc⟩ (⟨hc, hpc, hA, hM⟩ | ⟨hc, hpc, hA, hR, hdx⟩)
+    · simp only at hpc
+      subst hpc
+      exact ih (v1 + 1) _ _ qd hA hM hc (by omega)
+        (fun v h1 h2 => by
+          simp only [upd, if_neg (show v ≠ v1 by omega)]; exact hbk v (by omega) h2)
+        hw
+    · rw [tp_pairRow_stop _ _ _ _ _ _ k (v1 + 1) _ _ (by omega)]
+      exact .done _ ⟨hpc, hA, hR, hdx⟩
+
 end
+
+/-- **TP** (`t3_tp1`, entered from `t3_tcR`'s `.Ltr_P1s` by `jmp t3_tp1` with `.Ltr_P1s`'s map
+`MapP` and `a`, `b` in one word): the two-position row, by `jmp .Ltc_R_store` to `pXT`, with the
+same post as the old `TSegP1`. -/
+def TSegT [WellFormedLayout t3tp1Prog] : Prop :=
+  ∀ (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
+    (k nnt a b v2 v1 : Nat) (c2 : Int) (bk' : Nat → Int) (c2' : Int),
+    Fx P → At t P s fr d → FrNnt P fr nnt → MapP P nnt a b v2 v1 c2 d → RInv P nnt v2 s →
+    a / 64 = b / 64 →
+    v1 < v2 → v2 < nnt → a < P.n → b < P.n → 0 ≤ c2 → c2 ≤ v1 → v2 - v1 ≤ k →
+    pairRow P.par s.workperm nnt a b v2 k v1 s.bucket c2 = (bk', c2') →
+    Eventually (step1 t3tp1Prog.toExecutable)
+      (fun st => st.pc = pXT ∧ At t P { s with bucket := bk' } fr st.data ∧
+        MapR P v2 st.data ∧ st.data.regs.rdx.toBitVec = BitVec.ofInt 64 c2')
+      ⟨d, pA 0⟩
+
+/-- **TP** proved. -/
+theorem tsegT_ok [WellFormedLayout t3tp1Prog] : TSegT := by
+  intro t P s fr d k nnt a b v2 v1 c2 bk' c2' hF ha _ hm hI hab hv1 hv2 han hbn _ _ hk hpr
+  refine eventually_trans _ _ _ _ (tp_setup t P s fr d nnt a b v2 v1 c2 ha hm) ?_
+  rintro ⟨qd, qpc⟩ ⟨hpc, hA, hM⟩
+  simp only at hpc
+  subst hpc
+  have h := tp_loop t P fr nnt a b v2 hF hab hv2 hI.nnt2 han hbn k v1 s c2 qd hA hM hv1 hk
+    (fun v _ h2 => hI.bk v (by omega)) (fun v hv => tp_rinv_wp2 hF hI v (by omega))
+  rw [hpr] at h
+  exact h
 
 end Track3.Targetcell
