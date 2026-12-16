@@ -6,7 +6,8 @@ import NautyVerified.Proofs.BestcellCore.Model
 
 `spec` is the `Footprint.Spec` of `long bestcell_core(struct nv_bc *a)`: the struct fields it
 loads, the six regions it reads (`BestcellCore.encode` lists them) and the computation
-`BestcellCore.onBytes`. Its external semantics is `Footprint.Sem spec`, and the assembly
+`BestcellCore.onBytesZ` (`onBytes` after zeroing `workperm[0..n)` and `bucket[0..n)`, which
+`bestcell_core` does first). Its external semantics is `Footprint.Sem spec`, and the assembly
 replacement is proved against it.
 
 `Cert` is what each call of the C function in the verified Clight run certifies
@@ -44,7 +45,7 @@ def regions (vs : List val) : List Region :=
 def callRun (vs : List val) (ins : List (List byte)) : Option (val × List (List byte)) :=
   match vs[7]?, vs[8]?, vs[9]? with
   | some (val.Vint level), some (val.Vint m), some (val.Vint n) =>
-    (onBytes (intOfZ (Int.signed level)) (intOfZ (Int.signed m)) (intOfZ (Int.signed n))
+    (onBytesZ (intOfZ (Int.signed level)) (intOfZ (Int.signed m)) (intOfZ (Int.signed n))
         (ins.map (·.map byteNat))).map
       fun (r, outs) => (.Vlong (lr r), outs.map (·.map natByte))
   | _, _, _ => none

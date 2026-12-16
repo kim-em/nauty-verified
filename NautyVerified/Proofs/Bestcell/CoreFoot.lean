@@ -10,8 +10,8 @@ import NautyVerified.Proofs.BestcellCore.FunSpec
 
 From the struct `nv_bc_arg` that `bestcell` fills and the arrays it points to, the premises of
 `Footprint.Sem BestcellCore.spec`: the loaded fields (`loadFields_core`), the regions
-(`locate_core`), their bytes (`readAll_core`), the model's run (`run_core`, by
-`BestcellCore.run_final`), and from an exit memory that agrees with the entry memory outside
+(`locate_core`), their bytes (`readAll_core`), the model's run on the entry state with `workperm[0..n)` and `bucket[0..n)`
+zeroed (`run_core`, by `BestcellCore.run_final`), and from an exit memory that agrees with the entry memory outside
 the written regions and holds the model's final arrays, the certificate (`cert_core`, by
 `Footprint.sem_of_agrees`).
 -/
@@ -170,7 +170,8 @@ theorem run_core {n : Nat} {bg : block} {gofs : ptrofs} {bl : block} {lofs : ptr
     {wpi : Nat → Lib.Integers.int} {wsw : Nat → Lib.Integers.int64} {bi : Nat → Lib.Integers.int}
     {ins : List (List byte)} (hnlt : n < 1073741824) (hMlt : M < 33554432) (hlev : level < 2147483648)
     (hins : ins.map (·.map byteNat) = coreIns n M gw lab ptn wpi wsw bi) {r : Int} {sF : St}
-    (hrun : BestcellCore.run (corePar n M level gw lab ptn) (coreSt n M wpi wsw bi) = some (r, sF)) :
+    (hrun : BestcellCore.run (corePar n M level gw lab ptn)
+      (BestcellCore.zeroWB n (coreSt n M wpi wsw bi)) = some (r, sF)) :
     BestcellCore.spec.run (([.Vptr N Ptrofs.zero] : List val) ++
         corePtrs n bg gofs bl lofs bp pofs level M bP bS bB |>.map Hybrid.Footprint.view) ins =
       some (.Vlong (lr r), (BestcellCore.encode (corePar n M level gw lab ptn) sF
@@ -179,10 +180,11 @@ theorem run_core {n : Nat} {bg : block} {gofs : ptrofs} {bl : block} {lofs : ptr
     List.map_cons, List.map_nil, Hybrid.Footprint.view, List.getElem?_cons_succ, List.getElem?_cons_zero]
   rw [hins, signed_ir hlev, signed_ir (show M < 2147483648 by omega),
     signed_ir (show n < 2147483648 by omega)]
-  simp only [BestcellCore.onBytes, coreIns, BestcellCore.decode]
+  simp only [BestcellCore.onBytesZ, coreIns, BestcellCore.decode]
   rw [if_pos ⟨by omega, by omega⟩]
   change Option.map _ (Option.map (fun x : Int × St => (x.1, BestcellCore.encode (corePar n M level gw lab ptn) x.2 _))
-    (BestcellCore.run (corePar n M level gw lab ptn) (coreSt n M wpi wsw bi))) = _
+    (BestcellCore.run (corePar n M level gw lab ptn)
+      (BestcellCore.zeroWB n (coreSt n M wpi wsw bi)))) = _
   rw [hrun]
   rfl
 

@@ -4,7 +4,7 @@ import BcBlocksC
 /-!
 # The pair path of `bestcell_core`
 
-From `blk_round`'s pair exit (instruction 69) for a two-element cell `{a, b}` (`a = lab[i]`,
+From `blk_round`'s pair exit (instruction 95) for a two-element cell `{a, b}` (`a = lab[i]`,
 `b = lab[i + 1]`): the masks, the row loop `.Lpair2` (`loop_p2`) or `.Lpair1` (`loop_p1`),
 which bump `bucket[v1]` for the `v1 < v2` passing the pair test and count them in `r15`, and
 `bucket[v2] += c2` (`blk_pdone`), to the next `v2` head. `pairs_eq` turns this into the model's
@@ -82,7 +82,7 @@ theorem step_p2 (hrsi : r1.rsi.toBitVec = E.g + BitVec.ofNat 64 (8 * (a / 64)))
       d'.regs = loopR r1 (v1 + 1) v2 (cntT (pairT E.P nnt a b st.workperm) 0 (v1 + 1)) x' y' →
       d'.zmms = z → d'.df = df →
       E.Img { st with bucket := addT (pairT E.P nnt a b st.workperm) st.bucket 0 (v1 + 1) } d'.dmem →
-      At (if v1 + 1 = v2 then 109 else 95) d' Q) : At 95 d Q := by
+      At (if v1 + 1 = v2 then 135 else 121) d' Q) : At 121 d Q := by
   have hn := h.n_lt
   have hm := h.m_lt'
   obtain ⟨c0, c1⟩ := hc v1 (by omega)
@@ -126,16 +126,16 @@ theorem step_p2 (hrsi : r1.rsi.toBitVec = E.g + BitVec.ofNat 64 (8 * (a / 64)))
   · rw [hm1, hr14, addr_k0]
     exact hst
 
-/-- `.Lpair2` (95) from `v1`, to `.Lpdone`'s jump (109). -/
+/-- `.Lpair2` (121) from `v1`, to `.Lpdone`'s jump (109). -/
 theorem loop_p2 (hrsi : r1.rsi.toBitVec = E.g + BitVec.ofNat 64 (8 * (a / 64)))
     (hr11 : r1.r11.toBitVec = E.g + BitVec.ofNat 64 (8 * (b / 64)))
     (hrbx : r1.rbx.toBitVec = bit a) (hrbp : r1.rbp.toBitVec = bit b)
     (cont : ∀ (d : MachineData) (x y : UInt64), d.regs = loopR r1 v2 v2 (cntT (pairT E.P nnt a b st.workperm) 0 v2) x y →
       d.zmms = z → d.df = df → E.Img { st with bucket := addT (pairT E.P nnt a b st.workperm) st.bucket 0 v2 } d.dmem →
-      At 109 d Q) :
+      At 135 d Q) :
     ∀ k v1 (d : MachineData) (x y : UInt64), v1 + k + 1 = v2 →
       d.regs = loopR r1 v1 v2 (cntT (pairT E.P nnt a b st.workperm) 0 v1) x y → d.zmms = z → d.df = df →
-      E.Img { st with bucket := addT (pairT E.P nnt a b st.workperm) st.bucket 0 v1 } d.dmem → At 95 d Q := by
+      E.Img { st with bucket := addT (pairT E.P nnt a b st.workperm) st.bucket 0 v1 } d.dmem → At 121 d Q := by
   intro k
   induction k with
   | zero =>
@@ -166,7 +166,7 @@ theorem step_p1 (hrsi : r1.rsi.toBitVec = E.g + BitVec.ofNat 64 (8 * (a / 64)))
       d'.regs = loopR r1 (v1 + 1) v2 (cntT (pairT E.P nnt a b st.workperm) 0 (v1 + 1)) x' y' →
       d'.zmms = z → d'.df = df →
       E.Img { st with bucket := addT (pairT E.P nnt a b st.workperm) st.bucket 0 (v1 + 1) } d'.dmem →
-      At (if v1 + 1 = v2 then 125 else 114) d' Q) : At 114 d Q := by
+      At (if v1 + 1 = v2 then 151 else 140) d' Q) : At 140 d Q := by
   have hn := h.n_lt
   have hm := h.m_lt'
   obtain ⟨c0, c1⟩ := hc v1 (by omega)
@@ -209,15 +209,15 @@ theorem step_p1 (hrsi : r1.rsi.toBitVec = E.g + BitVec.ofNat 64 (8 * (a / 64)))
     exact hst
 
 omit hb in
-/-- `.Lpair1` (114) from `v1`, to `.Lpdone` (125). -/
+/-- `.Lpair1` (140) from `v1`, to `.Lpdone` (151). -/
 theorem loop_p1 (hrsi : r1.rsi.toBitVec = E.g + BitVec.ofNat 64 (8 * (a / 64)))
     (hab : a / 64 = b / 64) (hrbx : r1.rbx.toBitVec = bit a ^^^ bit b)
     (cont : ∀ (d : MachineData) (x y : UInt64), d.regs = loopR r1 v2 v2 (cntT (pairT E.P nnt a b st.workperm) 0 v2) x y →
       d.zmms = z → d.df = df → E.Img { st with bucket := addT (pairT E.P nnt a b st.workperm) st.bucket 0 v2 } d.dmem →
-      At 125 d Q) :
+      At 151 d Q) :
     ∀ k v1 (d : MachineData) (x y : UInt64), v1 + k + 1 = v2 →
       d.regs = loopR r1 v1 v2 (cntT (pairT E.P nnt a b st.workperm) 0 v1) x y → d.zmms = z → d.df = df →
-      E.Img { st with bucket := addT (pairT E.P nnt a b st.workperm) st.bucket 0 v1 } d.dmem → At 114 d Q := by
+      E.Img { st with bucket := addT (pairT E.P nnt a b st.workperm) st.bucket 0 v1 } d.dmem → At 140 d Q := by
   intro k
   induction k with
   | zero =>

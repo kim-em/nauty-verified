@@ -12,6 +12,7 @@ import NautyVerified.Build.DenseAllocation.NvPut
 import NautyVerified.Build.DenseAllocation.NvPutInts
 import NautyVerified.Build.DenseAllocation.NvRead
 import NautyVerified.Build.DenseAllocation.NvReadInts
+import NautyVerified.Build.DenseAllocation.NvReadEdges
 import NautyVerified.Build.DenseAllocation.PermsetCore
 import NautyVerified.Build.DenseAllocation.Refine
 import NautyVerified.Build.DenseAllocation.Refine1

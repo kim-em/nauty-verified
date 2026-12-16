@@ -8,6 +8,8 @@ import NautyVerified.Proofs.Search.Node.Nodes
 import NautyVerified.Spec.SearchInfRun
 import NautyVerified.Proofs.Search.Emit
 import NautyVerified.Proofs.Harness.Main
+import NautyVerified.Proofs.Harness.EdgesConditions
+import NautyVerified.Proofs.BestcellCore.ZeroInv
 import NautyVerified.Proofs.Search.Node.Emitted
 import HexGraphIso.Nauty.Policy.Generated.Root
 
@@ -148,14 +150,14 @@ theorem blocks_pairwise (S : SLoc) (hU : S.bUA = Harness.Block.emitGenerator)
     (h1 : [S.bg, S.bl, S.bp, S.bo, S.bst, S.bc, S.bws, S.bA, S.bF, S.bWP, S.bFL, S.bCL, S.bFC, S.bCC,
       S.bTC].Pairwise (· ≠ ·))
     (h2 : ∀ x ∈ [S.bg, S.bl, S.bp, S.bo, S.bst, S.bc, S.bws, S.bA, S.bF, S.bWP, S.bFL, S.bCL, S.bFC,
-      S.bCC, S.bTC], ∀ g : block, posToNat g < 330 → x ≠ g) :
+      S.bCC, S.bTC], ∀ g : block, posToNat g < 331 → x ≠ g) :
     S.blocks.Pairwise (· ≠ ·) := by
   have hl : S.blocks = [S.bg, S.bl, S.bp, S.bo, S.bst, S.bc, S.bws, S.bA, S.bF, S.bWP, S.bFL, S.bCL,
       S.bFC, S.bCC, S.bTC] ++ (S.blocks.drop 15) := rfl
   have hd : S.blocks.drop 15 = Harness.Block.emitGenerator :: (S.blocks.drop 16) := by
     rw [← hU]; rfl
   have hc : (Harness.Block.emitGenerator :: (S.blocks.drop 16)).Pairwise (· ≠ ·) ∧
-      ∀ g ∈ Harness.Block.emitGenerator :: (S.blocks.drop 16), posToNat g < 330 := by
+      ∀ g ∈ Harness.Block.emitGenerator :: (S.blocks.drop 16), posToNat g < 331 := by
     simp only [SLoc.blocks, List.drop_succ_cons, List.drop_zero]
     decide
   rw [hl, List.pairwise_append, hd]
@@ -239,7 +241,7 @@ def consts : List block :=
 theorem blocks_eq (S : SLoc) : S.blocks = [S.bg, S.bl, S.bp, S.bo, S.bst, S.bc, S.bws, S.bA, S.bF,
     S.bWP, S.bFL, S.bCL, S.bFC, S.bCC, S.bTC, S.bUA] ++ consts := rfl
 
-theorem consts_small : ∀ g ∈ Harness.Block.emitGenerator :: consts, posToNat g < 330 := by decide
+theorem consts_small : ∀ g ∈ Harness.Block.emitGenerator :: consts, posToNat g < 331 := by decide
 
 /-- A block of `S` is one of its fifteen data blocks or a global. -/
 theorem mem_blocks {S : SLoc} (hU : S.bUA = Harness.Block.emitGenerator) {z : block}
@@ -270,7 +272,7 @@ theorem allocDs_globals (M n : Nat) : Alloc.DynD.globals (allocDs M n) = allocG 
 
 set_option hygiene false in
 /-- `¬ (¬ valid z ∨ z ∈ G)` and similar side conditions, for a block `z` that is a
-global (below 330) or one of the blocks of the lists `P0`/`P` (pairwise distinct,
+global (below 331) or one of the blocks of the lists `P0`/`P` (pairwise distinct,
 `hP0`/`hP`, and apart from the globals, `hPg0`/`hPg`). -/
 macro "nb" : tactic => `(tactic| (
   (try dsimp only [S]) <;>
@@ -413,7 +415,7 @@ theorem nauty_satisfies [NautyVerified.Proofs.Refine.RefineCoreOk] {k : Nat} (G 
     · refine hbI x ?_
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx ⊢
       rcases hx with h | h | h | h | h | h <;> simp [h]
-  have hPg0 : ∀ x ∈ [bg, bl, bp, bo, bst, bc, bD, bI], ∀ g : block, posToNat g < 330 → x ≠ g := by
+  have hPg0 : ∀ x ∈ [bg, bl, bp, bo, bst, bc, bD, bI], ∀ g : block, posToNat g < 331 → x ≠ g := by
     intro x hx g hg he
     have hv := valid_init hm0 hg
     rw [← he] at hv
@@ -513,7 +515,7 @@ theorem nauty_satisfies [NautyVerified.Proofs.Refine.RefineCoreOk] {k : Nat} (G 
       obtain ⟨i, hi, rfl⟩ := List.mem_map.1 hy
       exact hfA i (List.mem_range.1 hi) (he ▸ hv13 _ (hvb x hx))
   have hPg : ∀ x ∈ [bg, bl, bp, bo, bst, bc, bD, bI, (cb 0).2, (cb 1).2, (cb 2).2, (cb 3).2,
-      (cb 4).2, (cb 5).2, (cb 6).2, (cb 7).2, (cb 8).2], ∀ g : block, posToNat g < 330 → x ≠ g := by
+      (cb 4).2, (cb 5).2, (cb 6).2, (cb 7).2, (cb 8).2], ∀ g : block, posToNat g < 331 → x ≠ g := by
     intro x hx g hg he
     have hx' : x ∈ [bg, bl, bp, bo, bst, bc, bD, bI] ∨ ∃ i < 9, x = (cb i).2 := by
       have hl : [bg, bl, bp, bo, bst, bc, bD, bI, (cb 0).2, (cb 1).2, (cb 2).2, (cb 3).2, (cb 4).2,
@@ -961,10 +963,10 @@ theorem nauty_satisfies [NautyVerified.Proofs.Refine.RefineCoreOk] {k : Nat} (G 
     ⟨hfix, hsc, hstats, harrs, hdyns, hwork, htab, hdist, SInv.root G hn0 (by omega), hn0,
       by omega, hnM, hM0, show Harness.wordsOf n < 33554432 by omega, rowsOf_symm G⟩
   have hnw11 : ∀ z, ¬ IsWork m11 z := noWork hw1 hw2 hw3 hw4
-  have hvG : ∀ z : block, posToNat z < 330 → Mem.valid_block m11 z := fun z hz =>
+  have hvG : ∀ z : block, posToNat z < 331 → Mem.valid_block m11 z := fun z hz =>
     hv111 _ (hv01 _ (valid_init hm0 hz))
   -- blocks outside `S`
-  have hout : ∀ z : block, posToNat z < 330 → z ∉ consts → z ≠ Harness.Block.emitGenerator →
+  have hout : ∀ z : block, posToNat z < 331 → z ∉ consts → z ≠ Harness.Block.emitGenerator →
       z ∉ S.blocks := by
     intro z hz h1 h2 hm
     rcases mem_blocks rfl hm with h | h
@@ -1039,7 +1041,7 @@ theorem nauty_satisfies [NautyVerified.Proofs.Refine.RefineCoreOk] {k : Nat} (G 
     (hW12 z h).elim (fun h => absurd h (hnw11 z)) id
   have hvm12 : ∀ z ∈ S.blocks, Mem.valid_block m12 z := fun z hz =>
     hF12.2 _ (hS11.valid_all hvU hvT z hz)
-  have hld12 : ∀ z : block, posToNat z < 330 → z ∉ consts → z ≠ Harness.Block.emitGenerator →
+  have hld12 : ∀ z : block, posToNat z < 331 → z ∉ consts → z ≠ Harness.Block.emitGenerator →
       z ≠ Search.Block.tcnode0 → ∀ c o, Mem.load c m12 z o = Mem.load c m11 z o :=
     fun z hz h1 h2 h3 c o => hF12.1.load _ _ _ (hNF z (hout z hz h1 h2) (hvG z hz) h3)
   refine wp_tPost (S := S) (ctx := ⟨rowsOf G⟩) (v := v) hS12 hvm12 rfl (by rw [temps_gss, hv]) hv1

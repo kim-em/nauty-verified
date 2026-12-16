@@ -3,7 +3,7 @@ import BcBlocksB
 /-!
 # Blocks of `bestcell_core`: the pair path
 
-Instructions 72-134: the two members `a = lab[s]`, `b = lab[s + 1]` of a two-element cell, their
+Instructions 98-160: the two members `a = lab[s]`, `b = lab[s + 1]` of a two-element cell, their
 words `SETWD` and masks `NV_BIT` (by `shr %cl`), the row loops `.Lpair2` (different words)
 and `.Lpair1` (one word), and `bucket[v2] += c2` with the step to the next `v2`.
 -/
@@ -44,14 +44,14 @@ theorem beq_sub64' (a b : Nat) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
 
 variable [Kraken.WellFormedLayout bc]
 
-/-- Instructions 72-80: `a = lab[s]`, `b = lab[s + 1]`, their words and word addresses. -/
+/-- Instructions 98-106: `a = lab[s]`, `b = lab[s + 1]`, their words and word addresses. -/
 theorem blk_pairA (s : MachineData) (A LAB G : BitVec 64) (i a b : Nat) (ha : a < 2 ^ 31) (hb : b < 2 ^ 31)
     (hA : s.regs.rdi.toBitVec = A) (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 i)
     (hr13 : s.regs.r13.toBitVec = G)
     (h8 : Mem.loadInt s.dmem (A + 8#64) 8 = some (LAB.toNat : Int))
     (hla : Mem.loadInt s.dmem (LAB + BitVec.ofNat 64 (4 * i)) 4 = some ((BitVec.ofNat 32 a).toNat : Int))
     (hlb : Mem.loadInt s.dmem (LAB + BitVec.ofNat 64 (4 * (i + 1))) 4 = some ((BitVec.ofNat 32 b).toNat : Int)) :
-    At 72 s (Post 81
+    At 98 s (Post 107
       { s.regs with
           rdx := .ofBitVec (BitVec.ofNat 64 (b / 64)), rbx := .ofBitVec (BitVec.ofNat 64 a),
           rbp := .ofBitVec (BitVec.ofNat 64 b), rax := .ofBitVec (BitVec.ofNat 64 (a / 64)),
@@ -88,10 +88,10 @@ theorem blk_pairA (s : MachineData) (A LAB G : BitVec 64) (i a b : Nat) (ha : a 
               kfin
 
 
-/-- Instructions 81-83: `ma = NV_BIT(a)` in `rbx`, by `shr %cl`. -/
+/-- Instructions 107-109: `ma = NV_BIT(a)` in `rbx`, by `shr %cl`. -/
 theorem blk_shrA (s : MachineData) (a : Nat) (ha : a < 2 ^ 31)
     (hrbx : s.regs.rbx.toBitVec = BitVec.ofNat 64 a) :
-    At 81 s (Post 84 { s.regs with rcx := .ofBitVec (BitVec.ofNat 64 a), rbx := .ofBitVec (bit a) }
+    At 107 s (Post 110 { s.regs with rcx := .ofBitVec (BitVec.ofNat 64 a), rbx := .ofBitVec (bit a) }
       s.zmms s.dmem s.df) := by
   unfold At
   sym =>
@@ -122,10 +122,10 @@ theorem blk_shrA (s : MachineData) (a : Nat) (ha : a < 2 ^ 31)
                   knorm [← bit_eq' a]
                   kfin
 
-/-- Instructions 84-86: `mb = NV_BIT(b)` in `rbp`, by `shr %cl`. -/
+/-- Instructions 110-112: `mb = NV_BIT(b)` in `rbp`, by `shr %cl`. -/
 theorem blk_shrB (s : MachineData) (a : Nat) (ha : a < 2 ^ 31)
     (hrbp : s.regs.rbp.toBitVec = BitVec.ofNat 64 a) :
-    At 84 s (Post 87 { s.regs with rcx := .ofBitVec (BitVec.ofNat 64 a), rbp := .ofBitVec (bit a) }
+    At 110 s (Post 113 { s.regs with rcx := .ofBitVec (BitVec.ofNat 64 a), rbp := .ofBitVec (bit a) }
       s.zmms s.dmem s.df) := by
   unfold At
   sym =>
@@ -156,12 +156,12 @@ theorem blk_shrB (s : MachineData) (a : Nat) (ha : a < 2 ^ 31)
                   knorm [← bit_eq' a]
                   kfin
 
-/-- Instructions 87-92: `c2 = 0`, `k = -v2`, `rax = xmm8` (the pair rows' flag); the one-word path if
+/-- Instructions 113-118: `c2 = 0`, `k = -v2`, `rax = xmm8` (the pair rows' flag); the one-word path if
     `SETWD(a) = SETWD(b)`. -/
 theorem blk_pairC (s : MachineData) (v wa wb : Nat) (hwa : wa < 2 ^ 62) (hwb : wb < 2 ^ 62)
     (hr8 : s.regs.r8.toBitVec = BitVec.ofNat 64 v) (hrax : s.regs.rax.toBitVec = BitVec.ofNat 64 wa)
     (hrdx : s.regs.rdx.toBitVec = BitVec.ofNat 64 wb) :
-    At 87 s (Post (if wa = wb then 110 else 93)
+    At 113 s (Post (if wa = wb then 136 else 119)
       { s.regs with
           r15 := .ofBitVec 0, rcx := .ofBitVec (-BitVec.ofNat 64 v),
           rax := .ofBitVec ((BitVec.ofNat 128 s.zmms.zmm8.toNat).setWidth 64) } s.zmms s.dmem s.df) := by
@@ -178,9 +178,9 @@ theorem blk_pairC (s : MachineData) (v wa wb : Nat) (hwa : wa < 2 ^ 62) (hwb : w
         kfin
 
 set_option maxRecDepth 20000 in
-/-- Instructions 93-94: the branch form `.Lq2` if `xmm8 < 0`. -/
+/-- Instructions 119-120: the branch form `.Lq2` if `xmm8 < 0`. -/
 theorem blk_sel2 (s : MachineData) (x : BitVec 64) (hrax : s.regs.rax.toBitVec = x) :
-    At 93 s (Post (if x.msb then 135 else 95) s.regs s.zmms s.dmem s.df) := by
+    At 119 s (Post (if x.msb then 161 else 121) s.regs s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 1
@@ -197,7 +197,7 @@ theorem blk_sel2 (s : MachineData) (x : BitVec 64) (hrax : s.regs.rax.toBitVec =
           · simp only [↓reduceIte, Kraken.Effects.All, Bool.not_false, Bool.not_true, Bool.false_eq_true]
             kfin
 
-/-- Instructions 96-108 (`.Lpair2`): the row `x = workperm[nnt + v1]` (at `r10 + 4k`),
+/-- Instructions 122-134 (`.Lpair2`): the row `x = workperm[nnt + v1]` (at `r10 + 4k`),
     `d = popcount(row[SETWD(a)] & ma) ^ popcount(row[SETWD(b)] & mb)`, `bucket[v1] += d` (at
     `r14 + 4k`), `c2 += d`, `++k`; continue while `k ≠ 0`. -/
 theorem blk_p2 (s : MachineData) (R10 R14 PA PB MA MB K : BitVec 64) (wa wb : BitVec 64) (y : BitVec 32)
@@ -210,7 +210,7 @@ theorem blk_p2 (s : MachineData) (R10 R14 PA PB MA MB K : BitVec 64) (wa wb : Bi
     (hwb : Mem.loadInt s.dmem (PB + BitVec.ofNat 64 (8 * (r * m))) 8 = some (wb.toNat : Int))
     (hy : Mem.loadInt s.dmem (R14 + K * 4#64) 4 = some (y.toNat : Int)) :
     let d := (wa &&& MA).cpop.setWidth 32 ^^^ (wb &&& MB).cpop.setWidth 32
-    At 95 s (Post (if K + 1 = 0#64 then 109 else 95)
+    At 121 s (Post (if K + 1 = 0#64 then 135 else 121)
       { s.regs with
           rax := .ofBitVec (wb &&& MB).cpop, rcx := .ofBitVec (K + 1), rdx := .ofBitVec (d.setWidth 64),
           r15 := .ofBitVec ((d + s.regs.r15.toBitVec.setWidth 32).setWidth 64) }
@@ -249,17 +249,17 @@ theorem blk_p2 (s : MachineData) (R10 R14 PA PB MA MB K : BitVec 64) (wa wb : Bi
               · simp only [h, beq_eq_false_iff_ne.mpr h, Bool.not_false, ↓reduceIte, Kraken.Effects.All]
                 kfin
 
-/-- Instruction 109: `jmp .Lpdone`. -/
-theorem blk_j109 (s : MachineData) : At 109 s (Post 125 s.regs s.zmms s.dmem s.df) := by
+/-- Instruction 135: `jmp .Lpdone`. -/
+theorem blk_j109 (s : MachineData) : At 135 s (Post 151 s.regs s.zmms s.dmem s.df) := by
   unfold At
   sym =>
     kstep 1
     tactic => kfin
 
 set_option maxRecDepth 20000 in
-/-- Instructions 111-113: `M = ma ^ mb`; the branch form `.Lq1` if `xmm8 < 0`. -/
+/-- Instructions 137-139: `M = ma ^ mb`; the branch form `.Lq1` if `xmm8 < 0`. -/
 theorem blk_p1m (s : MachineData) (x : BitVec 64) (hrax : s.regs.rax.toBitVec = x) :
-    At 110 s (Post (if x.msb then 189 else 114)
+    At 136 s (Post (if x.msb then 215 else 140)
       { s.regs with rbx := .ofBitVec (s.regs.rbx.toBitVec ^^^ s.regs.rbp.toBitVec) }
       s.zmms s.dmem s.df) := by
   unfold At
@@ -278,7 +278,7 @@ theorem blk_p1m (s : MachineData) (x : BitVec 64) (hrax : s.regs.rax.toBitVec = 
           · simp only [↓reduceIte, Kraken.Effects.All, Bool.not_false, Bool.not_true, Bool.false_eq_true]
             kfin
 
-/-- Instructions 115-124 (`.Lpair1`): the row `x = workperm[nnt + v1]`, `d = popcount(row[SETWD(a)] & M) & 1`,
+/-- Instructions 141-150 (`.Lpair1`): the row `x = workperm[nnt + v1]`, `d = popcount(row[SETWD(a)] & M) & 1`,
     `bucket[v1] += d`, `c2 += d`, `++k`; continue while `k ≠ 0`. -/
 theorem blk_p1 (s : MachineData) (R10 R14 PA MM K : BitVec 64) (wa : BitVec 64) (y : BitVec 32)
     (r m : Nat) (hr : r < 2 ^ 31) (hm : m < 2 ^ 31)
@@ -289,7 +289,7 @@ theorem blk_p1 (s : MachineData) (R10 R14 PA MM K : BitVec 64) (wa : BitVec 64) 
     (hwa : Mem.loadInt s.dmem (PA + BitVec.ofNat 64 (8 * (r * m))) 8 = some (wa.toNat : Int))
     (hy : Mem.loadInt s.dmem (R14 + K * 4#64) 4 = some (y.toNat : Int)) :
     let d := (wa &&& MM).cpop.setWidth 32 &&& 1#32
-    At 114 s (Post (if K + 1 = 0#64 then 125 else 114)
+    At 140 s (Post (if K + 1 = 0#64 then 151 else 140)
       { s.regs with
           rax := .ofBitVec (BitVec.ofNat 64 (r * m)), rcx := .ofBitVec (K + 1), rdx := .ofBitVec (d.setWidth 64),
           r15 := .ofBitVec ((d + s.regs.r15.toBitVec.setWidth 32).setWidth 64) }
@@ -326,11 +326,11 @@ theorem blk_p1 (s : MachineData) (R10 R14 PA MM K : BitVec 64) (wa : BitVec 64) 
               · simp only [h, beq_eq_false_iff_ne.mpr h, Bool.not_false, ↓reduceIte, Kraken.Effects.All]
                 kfin
 
-/-- Instructions 126-134: `bucket[v2] += c2`, `xmm8 = 8 c2 - v2`, then `++v2`, `r10 += 4`, `r14 += 4`,
+/-- Instructions 152-160: `bucket[v2] += c2`, `xmm8 = 8 c2 - v2`, then `++v2`, `r10 += 4`, `r14 += 4`,
     back to the `v2` test. -/
 theorem blk_pdone (s : MachineData) (R14 : BitVec 64) (y : BitVec 32) (hr14 : s.regs.r14.toBitVec = R14)
     (hy : Mem.loadInt s.dmem R14 4 = some (y.toNat : Int)) :
-    At 125 s (Post 63
+    At 151 s (Post 89
       { s.regs with
           r8 := .ofBitVec (s.regs.r8.toBitVec + 1#64), r10 := .ofBitVec (s.regs.r10.toBitVec + 4#64),
           r14 := .ofBitVec (R14 + 4#64),
@@ -355,9 +355,9 @@ theorem blk_pdone (s : MachineData) (R14 : BitVec 64) (y : BitVec 32) (hr14 : s.
               knorm [hr14]
               kfin
 
-/-- Instructions 131-134: `++v2`, `r10 += 4`, `r14 += 4`, back to the `v2` test. -/
+/-- Instructions 157-160: `++v2`, `r10 += 4`, `r14 += 4`, back to the `v2` test. -/
 theorem blk_next (s : MachineData) :
-    At 130 s (Post 63
+    At 156 s (Post 89
       { s.regs with
           r8 := .ofBitVec (s.regs.r8.toBitVec + 1#64), r10 := .ofBitVec (s.regs.r10.toBitVec + 4#64),
           r14 := .ofBitVec (s.regs.r14.toBitVec + 4#64) }

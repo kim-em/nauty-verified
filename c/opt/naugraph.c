@@ -841,8 +841,6 @@ static int
 bestcell(const graph *g, const int *lab, const int *ptn, int level,
          int tc_level, int m, int n)
 {
-    int i;
-    int *wp,*b;
 
 #if !MAXN 
     DYNALLOC1(int,workperm,workperm_sz,n,"bestcell"); 
@@ -850,13 +848,6 @@ bestcell(const graph *g, const int *lab, const int *ptn, int level,
     DYNALLOC1(int,bucket,bucket_sz,n+2,"bestcell"); 
 #endif
 
-    wp = workperm; b = bucket;
-    for (i = 0; i < n - 3; i += 4)
-    {
-        *(long *)(wp + i) = 0; *(long *)(wp + i + 2) = 0;
-        *(long *)(b + i) = 0; *(long *)(b + i + 2) = 0;
-    }
-    for (; i < n; ++i) { wp[i] = 0; b[i] = 0; }
     nv_bc_arg.g = g; nv_bc_arg.lab = lab; nv_bc_arg.ptn = ptn; nv_bc_arg.workperm = workperm;
     nv_bc_arg.workset = workset; nv_bc_arg.bucket = bucket;
     nv_bc_arg.level = level; nv_bc_arg.m = m; nv_bc_arg.n = n;
@@ -872,12 +863,20 @@ bestcell_core(struct nv_bc *a)
     set *workset;
     int level,m,n;
     int i;
+    int *wp,*b;
     set *gp;
     setword setword1,setword2;
     int v1,v2,nnt,wlo,wn;
 
     g = a->g; lab = a->lab; ptn = a->ptn; workperm = a->workperm; workset = a->workset;
     bucket = a->bucket; level = a->level; m = a->m; n = a->n;
+    wp = workperm; b = bucket;
+    for (i = 0; i < n - 3; i += 4)
+    {
+        *(long *)(wp + i) = 0; *(long *)(wp + i + 2) = 0;
+        *(long *)(b + i) = 0; *(long *)(b + i + 2) = 0;
+    }
+    for (; i < n; ++i) { wp[i] = 0; b[i] = 0; }
 
    /* find non-singleton cells: put starts in workperm[0..nnt-1] */
 

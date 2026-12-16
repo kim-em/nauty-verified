@@ -10,7 +10,7 @@ the order of `BestcellCore.encode`: the graph, `lab`, `ptn`, `workperm`, `workse
 laid out as `CellsMem` views, pairwise apart, apart from the struct's fields and from the
 return-address slot, every execution returns to the pushed address. It returns the model's
 result in `RAX`, preserves `RSP`, the callee-saved registers and DF, and writes the new
-contents of the regions given by `BestcellCore.onBytes`, and nothing else.
+contents of the regions given by `BestcellCore.onBytesZ`, and nothing else.
 
 The struct is `struct nv_bc` (`BestcellCore.fields`): six region pointers at `0, 8, ..., 40`
 and the `int`s `level 48, m 52, n 56`. The regions must avoid the fields (`0..59`).
@@ -44,7 +44,7 @@ def BcNative (exe : Executable) : Prop :=
     (∀ r ∈ R, ∀ a, Inside r.1 r.2.1 a → ¬ Inside sa 60 a) →
     (∀ r ∈ R, ∀ a, Inside r.1 r.2.1 a → 8 ≤ (a - s.data.regs.rsp.toBitVec).toNat) →
     (∀ r ∈ R, r.2.1 < 2 ^ 63) →
-    BestcellCore.onBytes level.toInt m.toInt n.toInt (R.map regionBytes) = some (res, outs) →
+    BestcellCore.onBytesZ level.toInt m.toInt n.toInt (R.map regionBytes) = some (res, outs) →
     Eventually (step1 exe) (fun u =>
       u.pc = ra ∧ u.data.regs.rax.toBitVec = BitVec.ofInt 64 res ∧
       u.data.regs.rsp = s.data.regs.rsp + 8 ∧

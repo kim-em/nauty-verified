@@ -33,10 +33,13 @@ for f in $units; do
   # shellcheck disable=SC2086
   export_unit "$f" "$src" $NAUTY_FLAGS $NAUTY_ALLOC_FLAG
 done
-for f in dense_main sparse_main; do
-  # shellcheck disable=SC2086
-  export_unit "$f" "$here/c/harness/$f.c" $NAUTY_FLAGS $NAUTY_ALLOC_FLAG
-done
+# The dense program's main unit is the generated c/opt/dense_main.c
+# (c_source.dense_main_read_edges of c/harness/dense_main.c, checked by c_guard);
+# the sparse program's is c/harness/sparse_main.c.
+# shellcheck disable=SC2086
+export_unit dense_main "$here/c/opt/dense_main.c" $NAUTY_FLAGS $NAUTY_ALLOC_FLAG
+# shellcheck disable=SC2086
+export_unit sparse_main "$here/c/harness/sparse_main.c" $NAUTY_FLAGS $NAUTY_ALLOC_FLAG
 export_unit zalloc "$here/c/harness/zalloc.c"
 # c/opt/nv_io.c is nv_io.c with nv_put_ints calling nv_put_core (c_source.nv_io_put_core).
 nv_io_src="$here/c/harness/nv_io.c"

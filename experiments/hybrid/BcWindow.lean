@@ -37,7 +37,7 @@ theorem vR_self (T : Nat → Bool) (r : Reg64s) (v2 : Nat) (hc : r.r11.toBitVec 
 
 variable [Kraken.WellFormedLayout bc]
 
-/-- `.Lwdone` (413): `bucket[v2] += c2`, the restores of `rdi`, `r9`, `r13`, then `.Lnext` to the
+/-- `.Lwdone` (439): `bucket[v2] += c2`, the restores of `rdi`, `r9`, `r13`, then `.Lnext` to the
     next head. -/
 theorem wdone {E : Ctx} (h : E.Ok) (nnt v2 : Nat) (st : St) (T : Nat → Bool) (d : MachineData)
     (Q : MachineState → Prop) (hv2 : v2 < nnt) (hnnt : 2 * nnt ≤ E.P.n)
@@ -52,7 +52,7 @@ theorem wdone {E : Ctx} (h : E.Ok) (nnt v2 : Nat) (st : St) (T : Nat → Bool) (
     (z6 : d.zmms.zmm6 = vx E.A) (z7 : d.zmms.zmm7 = vx (BitVec.ofNat 64 nnt)) (hdf : d.df = E.s0.df)
     (himg : E.Img { st with bucket := addT T st.bucket 0 v2 } d.dmem)
     (cont : ∀ d' : MachineData, Row E nnt (v2 + 1) d' →
-      E.Img { st with bucket := rowB T st.bucket 0 v2 v2 } d'.dmem → At 63 d' Q) : At 413 d Q := by
+      E.Img { st with bucket := rowB T st.bucket 0 v2 v2 } d'.dmem → At 89 d' Q) : At 439 d Q := by
   have hn := h.n_lt
   have hy := h.load_bk himg v2 (by omega)
   dsimp only at hy
@@ -76,7 +76,7 @@ theorem wdone {E : Ctx} (h : E.Ok) (nnt v2 : Nat) (st : St) (T : Nat → Bool) (
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add]; congr 2
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add]; congr 2
 
-/-- `.Lw1end` (403): `xmm9 = 8 c2 - v2`, then `.Lwdone`. -/
+/-- `.Lw1end` (429): `xmm9 = 8 c2 - v2`, then `.Lwdone`. -/
 theorem w1done {E : Ctx} (h : E.Ok) (nnt v2 : Nat) (st : St) (T : Nat → Bool) (d : MachineData)
     (Q : MachineState → Prop) (hv2 : v2 < nnt) (hnnt : 2 * nnt ≤ E.P.n)
     (hr8 : d.regs.r8.toBitVec = BitVec.ofNat 64 v2)
@@ -90,7 +90,7 @@ theorem w1done {E : Ctx} (h : E.Ok) (nnt v2 : Nat) (st : St) (T : Nat → Bool) 
     (z6 : d.zmms.zmm6 = vx E.A) (z7 : d.zmms.zmm7 = vx (BitVec.ofNat 64 nnt)) (hdf : d.df = E.s0.df)
     (himg : E.Img { st with bucket := addT T st.bucket 0 v2 } d.dmem)
     (cont : ∀ d' : MachineData, Row E nnt (v2 + 1) d' →
-      E.Img { st with bucket := rowB T st.bucket 0 v2 v2 } d'.dmem → At 63 d' Q) : At 403 d Q := by
+      E.Img { st with bucket := rowB T st.bucket 0 v2 v2 } d'.dmem → At 89 d' Q) : At 429 d Q := by
   refine At.seq (blk_w1end d) ?_
   intro d1 hr1 hz1 hm1 hdf1
   exact wdone h nnt v2 st T d1 Q hv2 hnnt (by rw [hr1]; exact hr8) (by rw [hr1]; exact hr10)
@@ -237,7 +237,7 @@ theorem win_path (E : Ctx) : WinPath E := by
           (BitVec.ofNat 32 (cntT (winT E.P nnt wlo (wlo + 1) c1.workset c1.workperm) 0 v2)).setWidth 64 →
         dd.zmms = d9.zmms → dd.df = d9.df →
         E.Img { c1 with bucket := addT (winT E.P nnt wlo (wlo + 1) c1.workset c1.workperm) c1.bucket 0 v2 }
-          dd.dmem → At 403 dd Q := by
+          dd.dmem → At 429 dd Q := by
       intro dd e8 e10 e12 e14 esp e15 ez edf himg'
       exact w1done h nnt v2 c1 _ dd Q hv2 hnnt (by rw [e8]; exact q8) (by rw [e10]; exact q10)
         (by rw [e12]; exact q12) (by rw [e14]; exact q14) (by rw [esp]; exact qsp) e15

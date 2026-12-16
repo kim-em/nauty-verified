@@ -57,7 +57,7 @@ def emitFnOf (op idPut idPutInts idFlush : ident) : function where
   fn_body := emitBodyOf op idPut idPutInts idFlush
 
 kernel_rfl emit_fn_eq : dense.fn.«dense_main:emit_generator» =
-  emitFnOf (idOf 66243) dense.id.nv_put dense.id.nv_put_ints dense.id.nv_flush
+  emitFnOf (idOf 66244) dense.id.nv_put dense.id.nv_put_ints dense.id.nv_flush
 
 kernel_rfl funct_emitGenerator : Genv.find_funct_ptr ge.genv_genv Harness.Block.emitGenerator =
   some (.Internal dense.fn.«dense_main:emit_generator»)
@@ -185,7 +185,7 @@ end
 
 /-- The dense program's callback. -/
 theorem automCb_emit : AutomCb Statement.xi Harness.Block.emitGenerator :=
-  automCb_emitAt putDense rfl rfl (op := idOf 66243) (by decide)
+  automCb_emitAt putDense rfl rfl (op := idOf 66244) (by decide)
     (by rw [funct_emitGenerator, emit_fn_eq]; rfl)
 
 end NautyVerified.Proofs.Search

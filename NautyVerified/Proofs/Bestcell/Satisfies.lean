@@ -3,18 +3,16 @@ import NautyVerified.Proofs.Bestcell.CoreSat
 import NautyVerified.Proofs.Set.Global
 import NautyVerified.Proofs.Alloc.Dyn3W
 import NautyVerified.Proofs.Alloc.WordsFoot
-import NautyVerified.Proofs.Bestcell.ZeroLong
 
 /-!
 # `bestcell` meets its specification
 
-After its three `DYNALLOC1`s, `bestcell` zeroes `workperm[0..n)` and `bucket[0..n)`
-(`wp_zeroLoop`, ZeroLong.lean, by 8-byte stores), stores `bestcell_core`'s arguments into
-`nv_bc_arg` (`wp_bcArgs`), clears
-`workset` and calls `bestcell_core(&nv_bc_arg)` (`wp_coreCall`, the one use of `coreSpec`,
-which `bestcellCore_satisfies` proves for the C function). The zeroing and the clearing leave
-the regions `bestcell_core` writes holding `int`s and plain bytes, as `CorePre` asks, so that
-the call is certified (`BestcellCore.Cert`).
+After its three `DYNALLOC1`s, `bestcell` stores `bestcell_core`'s arguments into
+`nv_bc_arg` (`wp_bcArgs`), clears `workset` and calls `bestcell_core(&nv_bc_arg)`
+(`wp_coreCall`, the one use of `coreSpec`, which `bestcellCore_satisfies` proves for the C
+function; `bestcell_core` itself zeroes `workperm[0..n)` and `bucket[0..n)`). The
+allocations leave `workperm` and `bucket` holding `int`s, and the clearing leaves `workset`
+holding plain bytes, as `CorePre` asks, so that the call is certified (`BestcellCore.Cert`).
 -/
 
 namespace NautyVerified.Proofs.Bestcell
@@ -349,38 +347,27 @@ theorem bestcell_satisfies {n : Nat} (bg : block) (gofs : ptrofs)
     have hPS' := hPS hcP0 hcS0
     have hPB' := hPB hcP0 hcB0
     have hSB' := hSB hcS0 hcB0
-    refine wp_zeroLoop en hcP (by omega) hDP.capLt hDB.capLt (hDP.ptr hcP0) (hDB.ptr hcB0) hw hb
-      (fun i => ⟨_, rfl⟩) (fun i => ⟨_, rfl⟩) hPB' ?_
-    intro lez mz wvz bvz hwz hwz0 hwzi hbz hbz0 hbzi huz kPz kBz hoz
+    -- `bestcell_core` zeroes `workperm[0..n)` and `bucket[0..n)` itself
+    have huz : Unch m1 m1 (fun z => z = bP' ∨ z = bB') := Unch.refl _ _
+    have kPz : Keep m1 m1 bP' := Keep.refl _ _
+    have kBz : Keep m1 m1 bB' := Keep.refl _ _
     have ndz : ∀ z, z ≠ bP' → z ≠ bB' → ¬ (z = bP' ∨ z = bB') :=
       fun z h1 h2 h => by rcases h with h | h <;> contradiction
-    have egz : PTree.get id.g lez = some (.Vptr bg gofs) := by
-      rw [hoz _ (by decide) (by decide) (by decide)]; exact eg
-    have elz : PTree.get id.lab lez = some (.Vptr bl lofs) := by
-      rw [hoz _ (by decide) (by decide) (by decide)]; exact el
-    have epz : PTree.get id.ptn lez = some (.Vptr bp pofs) := by
-      rw [hoz _ (by decide) (by decide) (by decide)]; exact ep
-    have elvz : PTree.get id.level lez = some (.Vint (ir level)) := by
-      rw [hoz _ (by decide) (by decide) (by decide)]; exact elv
-    have emz : PTree.get id.m lez = some (.Vint (ir M)) := by
-      rw [hoz _ (by decide) (by decide) (by decide)]; exact em
-    have enz : PTree.get id.n lez = some (.Vint (ir n)) := by
-      rw [hoz _ (by decide) (by decide) (by decide)]; exact en
-    have pPz : Mem.load .Mint64 mz WP (zOfInt 0) = some (.Vptr bP' Ptrofs.zero) := by
+    have pPz : Mem.load .Mint64 m1 WP (zOfInt 0) = some (.Vptr bP' Ptrofs.zero) := by
       rw [huz.load _ _ _ (ndz _ gP.1.symm gB.1.symm)]; exact hDP.ptr hcP0
-    have pSz : Mem.load .Mint64 mz WS (zOfInt 0) = some (.Vptr bS' Ptrofs.zero) := by
+    have pSz : Mem.load .Mint64 m1 WS (zOfInt 0) = some (.Vptr bS' Ptrofs.zero) := by
       rw [huz.load _ _ _ (ndz _ gP.2.2.1.symm gB.2.2.1.symm)]; exact hDS.ptr hcS0
-    have pBz : Mem.load .Mint64 mz BK (zOfInt 0) = some (.Vptr bB' Ptrofs.zero) := by
+    have pBz : Mem.load .Mint64 m1 BK (zOfInt 0) = some (.Vptr bB' Ptrofs.zero) := by
       rw [huz.load _ _ _ (ndz _ gP.2.2.2.2.1.symm gB.2.2.2.2.1.symm)]; exact hDB.ptr hcB0
-    have hCz : CellsOk mz := hC1.unch huz (ndz _ nN.1 nN.2.2)
+    have hCz : CellsOk m1 := hC1.unch huz (ndz _ nN.1 nN.2.2)
     -- the stores into `nv_bc_arg`
-    refine wp_bcArgs egz elz epz elvz emz enz pPz pSz pBz hCz ?_
+    refine wp_bcArgs eg el ep elv em en pPz pSz pBz hCz ?_
     intro m2 hf2 hc2 hu2 hk2
     -- `EMPTYSET(workset,m);`
     wp_step
     refine Set.wp_emptySetG (ofs := Ptrofs.zero) (by decide) rfl find_naugraphWorkset
       (by rw [hu2.load _ _ _ (by decide)]; exact pSz) gS.2.2.1.symm
-      ((hws.unch huz (ndz _ hPS'.symm hSB')).unch hu2 (Ne.symm nN.2.1)) hM1 (by omega) emz ?_
+      ((hws.unch huz (ndz _ hPS'.symm hSB')).unch hu2 (Ne.symm nN.2.1)) hM1 (by omega) em ?_
     intro le3 m3 hws3 hu3 hout3 hk3 hpl3 _
     simp only [seqPost, Post.after, E0_append]
     have hu13 : Unch m1 m3 (fun z => z = N ∨ z = bS' ∨ z = bP' ∨ z = bB') :=
@@ -397,11 +384,11 @@ theorem bestcell_satisfies {n : Nat} (bg : block) (gofs : ptrofs)
         parr := parr1.unch hu13 (nd3 bp (.inr (.inr rfl)))
         lsmall := hpre.lsmall, psize := hpre.psize, psmall := hpre.psmall, plast := hpre.plast
         levlt := hpre.levlt
-        wpA := ⟨fun _ => ir 0, (((hwz.shrink hcP).congr hwz0).unch hu2 nN.1.symm).unch hu3 hPS'⟩
+        wpA := ⟨wv, ((hw.shrink hcP).unch hu2 nN.1.symm).unch hu3 hPS'⟩
         wsA := ⟨_, hws3⟩
         wsP := hpl3
-        bkA := ⟨bvz, fun _ => ir 0, ((hbz.shrink hcB).unch hu2 nN.2.2.symm).unch hu3 hSB'.symm,
-          hbz0⟩
+        bkA := ⟨fun i => .Vint (bv i), bv, ((hb.shrink hcB).unch hu2 nN.2.2.symm).unch hu3 hSB'.symm,
+          fun _ _ => rfl⟩
         dGL := hpre.dGL, dGP := hpre.dGP, dLP := hpre.dLP
         nN := by
           rintro z (rfl | rfl | rfl | rfl | rfl | rfl)
@@ -425,9 +412,9 @@ theorem bestcell_satisfies {n : Nat} (bg : block) (gofs : ptrofs)
     intro m4 ⟨hmod4, hag4⟩
     -- the work arrays still hold `int`s and `long`s up to their capacities
     have iP3 : Alloc.IntsOk m3 capP' bP' :=
-      ((Alloc.IntsOk.of_vals hwz fun i _ => hwzi i).unch hu2 nN.1.symm).unch hu3 hPS'
+      ((show Alloc.IntsOk m1 capP' bP' from ⟨wv, hw⟩).unch hu2 nN.1.symm).unch hu3 hPS'
     have iB3 : Alloc.IntsOk m3 capB' bB' :=
-      ((Alloc.IntsOk.of_vals hbz fun i _ => hbzi i).unch hu2 nN.2.2.symm).unch hu3 hSB'.symm
+      ((show Alloc.IntsOk m1 capB' bB' from ⟨bv, hb⟩).unch hu2 nN.2.2.symm).unch hu3 hSB'.symm
     have iS3 : Alloc.LongsOk m3 capS' bS' :=
       ((iS1.unch huz (ndz _ hPS'.symm hSB')).unch hu2 (Ne.symm nN.2.1)).after 0 M
         (w := longs fun _ => lr 0) (by simpa using hws3) (fun i _ => ⟨_, rfl⟩)

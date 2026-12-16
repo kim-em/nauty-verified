@@ -47,21 +47,21 @@ def winR (r1 : Reg64s) (v1 v2 c : Nat) (x y u w : UInt64) : Reg64s :=
 
 variable [Kraken.WellFormedLayout bc]
 
-/-- `.Lword` (352): `cnt = popcount(workset[wlo .. wn) & row[wlo .. wn))`. -/
+/-- `.Lword` (378): `cnt = popcount(workset[wlo .. wn) & row[wlo .. wn))`. -/
 theorem loop_word {E : Ctx} (h : E.Ok) (st : St) (r1 : Reg64s) (z : RegZmms) (df : Bool) (Q : MachineState → Prop)
     (r wlo wn : Nat) (hr : r < E.P.n) (hwn : wn ≤ E.P.m)
     (hrsi : r1.rsi.toBitVec = E.ws + BitVec.ofNat 64 (8 * wn))
     (hrax : r1.rax.toBitVec = E.g + BitVec.ofNat 64 (8 * (r * E.P.m + wn)))
     (cont : ∀ (d : MachineData) (x y : UInt64),
       d.regs = { r1 with rdi := x, rdx := .ofBitVec (BitVec.ofNat 64 (wcnt st.workset (row E.P r) wlo wn)), r9 := y } →
-      d.zmms = z → d.df = df → E.Img st d.dmem → At 359 d Q) :
+      d.zmms = z → d.df = df → E.Img st d.dmem → At 385 d Q) :
     ∀ k w (d : MachineData) (x : UInt64), wlo ≤ w → w + k + 1 = wn →
       d.regs =
         { r1 with
             rdi := x,
             rdx := .ofBitVec (BitVec.ofNat 64 (csum (fun t => (st.workset t &&& row E.P r t).cpop.toNat) wlo (w - wlo))),
             r9 := .ofBitVec (BitVec.ofNat 64 w - BitVec.ofNat 64 wn) } →
-      d.zmms = z → d.df = df → E.Img st d.dmem → At 352 d Q := by
+      d.zmms = z → d.df = df → E.Img st d.dmem → At 378 d Q := by
   have hm := h.m_lt'
   intro k
   induction k with
@@ -136,7 +136,7 @@ theorem step_wv1 (v1 : Nat) (hv1 : v1 < v2) (d : MachineData) (x y u w : UInt64)
       d'.regs = winR r1 (v1 + 1) v2 (cntT (winT E.P nnt wlo wn st.workset st.workperm) 0 (v1 + 1)) x' y' u' w' →
       d'.zmms = z → d'.df = df →
       E.Img { st with bucket := addT (winT E.P nnt wlo wn st.workset st.workperm) st.bucket 0 (v1 + 1) } d'.dmem →
-      At (if v1 + 1 = v2 then 368 else 346) d' Q) : At 346 d Q := by
+      At (if v1 + 1 = v2 then 394 else 372) d' Q) : At 372 d Q := by
   have hn := h.n_lt
   have hm := h.m_lt'
   obtain ⟨c0, c1⟩ := hc v1 (by omega)
@@ -195,18 +195,18 @@ theorem step_wv1 (v1 : Nat) (hv1 : v1 < v2) (d : MachineData) (x y u w : UInt64)
   · rw [hm3, hr14, addr_k0]
     exact hst
 
-/-- `.Lwv1` (346) from `v1`, to `.Lwdone`'s jump (368). -/
+/-- `.Lwv1` (372) from `v1`, to `.Lwdone`'s jump (368). -/
 theorem loop_wv1
     (cont : ∀ (d : MachineData) (x y u w : UInt64),
       d.regs = winR r1 v2 v2 (cntT (winT E.P nnt wlo wn st.workset st.workperm) 0 v2) x y u w →
       d.zmms = z → d.df = df →
       E.Img { st with bucket := addT (winT E.P nnt wlo wn st.workset st.workperm) st.bucket 0 v2 } d.dmem →
-      At 368 d Q) :
+      At 394 d Q) :
     ∀ k v1 (d : MachineData) (x y u w : UInt64), v1 + k + 1 = v2 →
       d.regs = winR r1 v1 v2 (cntT (winT E.P nnt wlo wn st.workset st.workperm) 0 v1) x y u w →
       d.zmms = z → d.df = df →
       E.Img { st with bucket := addT (winT E.P nnt wlo wn st.workset st.workperm) st.bucket 0 v1 } d.dmem →
-      At 346 d Q := by
+      At 372 d Q := by
   intro k
   induction k with
   | zero =>
@@ -251,7 +251,7 @@ theorem step_w1v1 (v1 : Nat) (hv1 : v1 < v2) (d : MachineData) (x y : UInt64)
       d'.zmms = z → d'.df = df →
       E.Img { st with bucket := addT (winT E.P nnt wlo (wlo + 1) st.workset st.workperm) st.bucket 0 (v1 + 1) }
         d'.dmem →
-      At (if v1 + 1 = v2 then 389 else 375) d' Q) : At 375 d Q := by
+      At (if v1 + 1 = v2 then 415 else 401) d' Q) : At 401 d Q := by
   have hn := h.n_lt
   have hm := h.m_lt'
   obtain ⟨c0, c1⟩ := hc v1 (by omega)
@@ -297,18 +297,18 @@ theorem step_w1v1 (v1 : Nat) (hv1 : v1 < v2) (d : MachineData) (x y : UInt64)
   · rw [hm1, hr14, addr_k0]
     exact hst
 
-/-- `.Lw1v1` (375) from `v1`, to `jmp .Lw1end` (389). -/
+/-- `.Lw1v1` (401) from `v1`, to `jmp .Lw1end` (389). -/
 theorem loop_w1v1
     (cont : ∀ (d : MachineData) (x y : UInt64),
       d.regs = loopR r1 v2 v2 (cntT (winT E.P nnt wlo (wlo + 1) st.workset st.workperm) 0 v2) x y →
       d.zmms = z → d.df = df →
       E.Img { st with bucket := addT (winT E.P nnt wlo (wlo + 1) st.workset st.workperm) st.bucket 0 v2 } d.dmem →
-      At 389 d Q) :
+      At 415 d Q) :
     ∀ k v1 (d : MachineData) (x y : UInt64), v1 + k + 1 = v2 →
       d.regs = loopR r1 v1 v2 (cntT (winT E.P nnt wlo (wlo + 1) st.workset st.workperm) 0 v1) x y →
       d.zmms = z → d.df = df →
       E.Img { st with bucket := addT (winT E.P nnt wlo (wlo + 1) st.workset st.workperm) st.bucket 0 v1 } d.dmem →
-      At 375 d Q := by
+      At 401 d Q := by
   intro k
   induction k with
   | zero =>
@@ -380,7 +380,7 @@ theorem step_x1 (v1 : Nat) (hv1 : v1 < v2) (d : MachineData) (x y : UInt64)
       d'.zmms = z → d'.df = df →
       E.Img { st with bucket := addT (winT E.P nnt wlo (wlo + 1) st.workset st.workperm) st.bucket 0 (v1 + 1) }
         d'.dmem →
-      At (if v1 + 1 = v2 then 403 else 392) d' Q) : At 392 d Q := by
+      At (if v1 + 1 = v2 then 429 else 418) d' Q) : At 418 d Q := by
   have hn := h.n_lt
   have hm := h.m_lt'
   obtain ⟨c0, c1⟩ := hc v1 (by omega)
@@ -405,7 +405,7 @@ theorem step_x1 (v1 : Nat) (hv1 : v1 < v2) (d : MachineData) (x y : UInt64)
   have himg1 : E.Img { st with bucket := addT T st.bucket 0 v1 } d1.dmem := by rw [hm1]; exact himg
   have tail : ∀ (d2 : MachineData), d2.regs = loopR r1 (v1 - 0) v2 (cntT T 0 (v1 + 1))
       (.ofBitVec ((E.P.g (r * E.P.m + wlo) &&& st.workset wlo) - 1)) y → d2.zmms = z → d2.df = df →
-      E.Img { st with bucket := addT T st.bucket 0 (v1 + 1) } d2.dmem → At 400 d2 Q := by
+      E.Img { st with bucket := addT T st.bucket 0 (v1 + 1) } d2.dmem → At 426 d2 Q := by
     intro d2 hd2 hz2 hdf2 himg2
     rw [Nat.sub_zero] at hd2
     refine At.seq (blk_x1n d2 (BitVec.ofNat 64 v1 - BitVec.ofNat 64 v2) (by rw [hd2]; rfl)) ?_
@@ -417,27 +417,27 @@ theorem step_x1 (v1 : Nat) (hv1 : v1 < v2) (d : MachineData) (x y : UInt64)
   · have hn' : ¬ ((E.P.g (r * E.P.m + wlo) &&& st.workset wlo) - 1).toNat < (st.workset wlo - 1#64).toNat := by
       rw [hxt]; intro hh; exact absurd (hT1.mpr hh) (by rw [hTv]; decide)
     rw [if_neg hn']
-    exact skip_step v2 st r1 Q v1 hTv (cntT T 0 v1) 0 d1 _ y 400 himg1 hd1
+    exact skip_step v2 st r1 Q v1 hTv (cntT T 0 v1) 0 d1 _ y 426 himg1 hd1
       (fun e1 e2 => tail d1 e1 (by rw [hz1, hz]) (by rw [hdf1, hdf]) e2) rfl
   · have hp' : ((E.P.g (r * E.P.m + wlo) &&& st.workset wlo) - 1).toNat < (st.workset wlo - 1#64).toNat :=
       hxt.mpr (hT1.mp hTv)
     rw [if_pos hp']
     exact bump_step h nnt v2 st r1 z df Q hnnt hv2n hr14 v1 0 (Nat.zero_le _) hv1 hTv
-      (fun R K => R + K * 4#64) (fun R K => by simp) 409 400 (fun s R14 K y => blk_x1h s R14 K y) d1 _ y hd1
+      (fun R K => R + K * 4#64) (fun R K => by simp) 435 426 (fun s R14 K y => blk_x1h s R14 K y) d1 _ y hd1
       (by rw [hz1, hz]) (by rw [hdf1, hdf]) himg1 tail
 
-/-- `.Lx1v1` (392) from `v1`, to `.Lw1end` (403). -/
+/-- `.Lx1v1` (418) from `v1`, to `.Lw1end` (429). -/
 theorem loop_x1
     (cont : ∀ (d : MachineData) (x y : UInt64),
       d.regs = loopR r1 v2 v2 (cntT (winT E.P nnt wlo (wlo + 1) st.workset st.workperm) 0 v2) x y →
       d.zmms = z → d.df = df →
       E.Img { st with bucket := addT (winT E.P nnt wlo (wlo + 1) st.workset st.workperm) st.bucket 0 v2 } d.dmem →
-      At 403 d Q) :
+      At 429 d Q) :
     ∀ k v1 (d : MachineData) (x y : UInt64), v1 + k + 1 = v2 →
       d.regs = loopR r1 v1 v2 (cntT (winT E.P nnt wlo (wlo + 1) st.workset st.workperm) 0 v1) x y →
       d.zmms = z → d.df = df →
       E.Img { st with bucket := addT (winT E.P nnt wlo (wlo + 1) st.workset st.workperm) st.bucket 0 v1 } d.dmem →
-      At 392 d Q := by
+      At 418 d Q := by
   intro k
   induction k with
   | zero =>

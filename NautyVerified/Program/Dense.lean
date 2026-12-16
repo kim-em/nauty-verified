@@ -18,21 +18,21 @@ abbrev ge : genv := globalenv dense.locals
 
 namespace Block
 def nextelement : Common.Values.block := PArith.BinPos.Pos.of_nat 13
-def leftbit : Common.Values.block := PArith.BinPos.Pos.of_nat 298
+def leftbit : Common.Values.block := PArith.BinPos.Pos.of_nat 300
 /-- naugraph.c's static `refine_trivial`, `refine`'s outlined trivial-splitter pass. -/
-def refineTrivial : Common.Values.block := PArith.BinPos.Pos.of_nat 40
+def refineTrivial : Common.Values.block := PArith.BinPos.Pos.of_nat 254
 /-- nautil.c's static `bit[64]`. -/
 def nautilBit : Common.Values.block := PArith.BinPos.Pos.of_nat 227
 /-- naugraph.c's `refine_cells`, `refine`'s outlined nontrivial-splitter cell loop. -/
-def refineCells : Common.Values.block := PArith.BinPos.Pos.of_nat 304
+def refineCells : Common.Values.block := PArith.BinPos.Pos.of_nat 86
 /-- naugraph.c's `bestcell_core`, `bestcell`'s outlined cell scan. -/
-def bestcellCore : Common.Values.block := PArith.BinPos.Pos.of_nat 322
+def bestcellCore : Common.Values.block := PArith.BinPos.Pos.of_nat 55
 /-- naugraph.c's `isautom_core`, `isautom`'s body. -/
-def isautomCore : Common.Values.block := PArith.BinPos.Pos.of_nat 17
+def isautomCore : Common.Values.block := PArith.BinPos.Pos.of_nat 235
 /-- naugraph.c's `refine_core`, `refine`'s body after its allocations. -/
-def refineCore : Common.Values.block := PArith.BinPos.Pos.of_nat 216
+def refineCore : Common.Values.block := PArith.BinPos.Pos.of_nat 181
 /-- naugraph.c's `permset_core`, `testcanlab`'s and `updatecan`'s `permset`. -/
-def permsetCore : Common.Values.block := PArith.BinPos.Pos.of_nat 198
+def permsetCore : Common.Values.block := PArith.BinPos.Pos.of_nat 154
 end Block
 
 kernel_rfl find_nextelement :

@@ -244,9 +244,9 @@ theorem wp_readRet {f : function} {Q : Post} {le : temp_env} {m : mem} (hret : f
   show match Mem.free_list m [] with | some m' => _ | none => False
   exact hQ
 
-theorem PL.fast {q : ident} (hQ : QOk q) {le le' : temp_env} {p l : Nat} (h : PL le p l) (hf : FastFrame q le le') : PL le' p l :=
-  ⟨by rw [hf _ (by qd) (by qd) (by qd) (by qd) (by qd)]; exact h.1,
-   by rw [hf _ (by qd) (by qd) (by qd) (by qd) (by qd)]; exact h.2⟩
+theorem PL.fast {q : ident} {tb : Nat} (hQ : QOk q tb) {le le' : temp_env} {p l : Nat} (h : PL le p l) (hf : FastFrame q tb le le') : PL le' p l :=
+  ⟨by rw [hf _ (by qd) (by qd) (by qd) (by qd) hQ.pt]; exact h.1,
+   by rw [hf _ (by qd) (by qd) (by qd) (by qd) hQ.lt]; exact h.2⟩
 
 /-- `return (long)((len << 48) | ((pos + i + 1) << 32) | (v & 0xffffffff))` at `i = j`. -/
 theorem wp_readFastRet {f : function} {Q : Post} {le : temp_env} {m : mem} (hret : f.fn_return = tlong)
@@ -271,7 +271,7 @@ theorem wp_readFastRet {f : function} {Q : Post} {le : temp_env} {m : mem} (hret
 over the shim's identifiers (`InEnv`) and the locals `st` and `u`: the fast path
 (`wp_fastP`), taking the number (`consumes_fast`) or falling through to the original
 parse from the entry cursor. -/
-theorem read_satisfies (E : InEnv ge sr ib) {f : function} {st u q fl : ident} (hQ : QOk q)
+theorem read_satisfies (E : InEnv ge sr ib) {f : function} {st u q fl : ident} (hQ : QOk q 703)
     (hbody : f.fn_body = readBody st u q sr fl ib) (hparams : f.fn_params = [(st, tlong)])
     (hvars : f.fn_vars = []) (hret : f.fn_return = tlong)
     (hdis : CompCert4Lean.Lib.Coqlib.list_disjoint [st] (var_names f.fn_temps))
@@ -417,7 +417,7 @@ theorem filled_succ (xs : List Int) (vals : Nat → Common.Values.val) {jj : Nat
     · simp [hi, h2, show ¬ i < jj + 1 by omega]
 
 /-- `nv_read_ints`'s loop, over the numbers `xs` into the array at `a`. -/
-theorem wp_intsLoop (E : InEnv ge sr ib) {q : ident} (hQ : QOk q) {f : function} {Q : Post} {le : temp_env} {m : mem}
+theorem wp_intsLoop (E : InEnv ge sr ib) {q : ident} (hQ : QOk q 703) {f : function} {Q : Post} {le : temp_env} {m : mem}
     {fl : ident} {σ0 : InState} {t0 : trace} {pos len : Nat} {rem rem' : List Nat} (xs : List Int)
     (hxs : ConsumesL xs rem rem') (hlen : xs.length < 2 ^ 62)
     (hA : At ib σ0 t0 pos len rem) (hPL : PL le pos len)
@@ -512,7 +512,7 @@ theorem wp_intsLoop (E : InEnv ge sr ib) {q : ident} (hQ : QOk q) {f : function}
         refine wp_parse E (t0 := t0 ++ t ++ pk ib p r 0 k) ((hA'.pk (a := 0) (by omega) hkl).congr (by treq))
           (hPL'.fast hQ hfr) hc1 ?_
         intro tr le3 p3 l3 hA3 hPL3 hv3 hfr3
-        have hfr23 : ∀ y, y ∉ parseTemps → y ≠ R.v → y ≠ R.d → y ≠ R.i → y ≠ q → (∀ k ≤ 10, y ≠ R.tq k) →
+        have hfr23 : ∀ y, y ∉ parseTemps → y ≠ R.v → y ≠ R.d → y ≠ R.i → y ≠ q → (∀ k ≤ 10, y ≠ R.tq 703 k) →
             PTree.get y le3 = PTree.get y le' := fun y h1 h2 h3 h4 h5 h6 => by
           rw [hfr3 y h1, hfr y h2 h3 h4 h5 h6]
         have ha3 : PTree.get R.a le3 = some (.Vptr bo ofs) := by
@@ -556,7 +556,7 @@ theorem wp_intsLoop (E : InEnv ge sr ib) {q : ident} (hQ : QOk q) {f : function}
 
 /-- `nv_read_ints` meets `readIntsSpecB`, in a program where its Clight is
 `readIntsBody` over the shim's identifiers (`InEnv`) and the locals `st` and `u`. -/
-theorem readInts_satisfies (E : InEnv ge sr ib) {f : function} {st u q fl : ident} (hQ : QOk q)
+theorem readInts_satisfies (E : InEnv ge sr ib) {f : function} {st u q fl : ident} (hQ : QOk q 703)
     (hbody : f.fn_body = readIntsBody st u q sr fl ib)
     (hparams : f.fn_params = [(st, tlong), (R.a, tptr tint), (R.n, tlong)])
     (hvars : f.fn_vars = []) (hret : f.fn_return = tlong)

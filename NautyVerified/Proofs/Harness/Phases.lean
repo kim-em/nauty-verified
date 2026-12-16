@@ -116,7 +116,9 @@ theorem wp_phases {n k : Nat} (G : Colored n k) (gens : List (Array Nat))
     rw [PTree.gso _ _ (by decide)]; rfl
   have heg : PTree.get dense.id.g (envOf bst) = none := by
     rw [PTree.gso _ _ (by decide)]; rfl
-  refine wp_tInput (colours G) (colours_length G) hcs es hne hn0 hN hMN hNM hMw her heri heb heg hcol hg
+  have hef : PTree.get dense.id.«dense_main:nv_read_edges» (envOf bst) = none := by
+    rw [PTree.gso _ _ (by decide)]; rfl
+  refine wp_tInput (colours G) (colours_length G) hcs es hne hn0 hN hMN hNM hMw her heri heb heg hef hcol hg
     hn hm hcz hgz hbit (hne₀ ng hvb) (hne₀ ncol hvb) d15 hst hlo hR hC fun t1 le1 m1 hr1 hca1 hga1 hu1 hg1 hmx1 ho1 => ?_
   have hle1 : ∀ x, InputTemp x → PTree.get x le1 = PTree.get x le := ho1
   have hu1' : ∀ {z}, z ≠ bcol → z ≠ bg → ¬ (z = bcol ∨ z = bg) := fun h1 h2 h => h.elim h1 h2
@@ -125,7 +127,7 @@ theorem wp_phases {n k : Nat} (G : Colored n k) (gens : List (Array Nat))
     (by rw [hle1 _ (by decide)]; exact hn) hmx1 hca1 (hlz.unch hu1 (hu1' (Ne.symm d12) d25))
     (hpz.unch hu1 (hu1' (Ne.symm d13) d35)) d12.symm d13.symm d23
     fun le2 m2 hla2 hpa2 hu2 hg2 ho2 => ?_
-  have hle2 : ∀ x, InputTemp x → x ≠ dense.id.c → x ≠ dense.id.j → x ≠ dense.id.pos → x ≠ idOf 716 →
+  have hle2 : ∀ x, InputTemp x → x ≠ dense.id.c → x ≠ dense.id.j → x ≠ dense.id.pos → x ≠ idOf 715 →
       PTree.get x le2 = PTree.get x le := fun x hx h1 h2 h3 h4 => by
     rw [ho2 x h1 h2 h3 hx.1 h4, hle1 x hx]
   have hu01 : Unch m₀ m1 (fun z => ¬ Mem.valid_block m₀ z) :=
@@ -154,7 +156,7 @@ theorem wp_phases {n k : Nat} (G : Colored n k) (gens : List (Array Nat))
       Mem.valid_block m3 b := fun hN h => valid_of_access (h.writable 0 hN)
   have hMN0 : 0 < wordsOf n * n := Nat.mul_pos (by simp only [wordsOf, Statement.setwordsNeeded]; omega) hn0
   have hz0 : intOfZ (Ptrofs.unsigned Ptrofs.zero) = 0 := rfl
-  have hl3 : ∀ x, InputTemp x → x ≠ dense.id.c → x ≠ dense.id.j → x ≠ dense.id.pos → x ≠ idOf 716 →
+  have hl3 : ∀ x, InputTemp x → x ≠ dense.id.c → x ≠ dense.id.j → x ≠ dense.id.pos → x ≠ idOf 715 →
       PTree.get x le2 = PTree.get x le := hle2
   refine wp_tCall G gens hdn hfacts hN hMN
     (by rw [hl3 _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hn)

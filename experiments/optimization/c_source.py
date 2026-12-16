@@ -3437,8 +3437,6 @@ BC_FN_NEW_HEAD = """static int
 bestcell(const graph *g, const int *lab, const int *ptn, int level,
          int tc_level, int m, int n)
 {
-    int i;
-    int *wp,*b;
 
 #if !MAXN 
     DYNALLOC1(int,workperm,workperm_sz,n,"bestcell"); 
@@ -3446,13 +3444,6 @@ bestcell(const graph *g, const int *lab, const int *ptn, int level,
     DYNALLOC1(int,bucket,bucket_sz,n+2,"bestcell"); 
 #endif
 
-    wp = workperm; b = bucket;
-    for (i = 0; i < n - 3; i += 4)
-    {
-        *(long *)(wp + i) = 0; *(long *)(wp + i + 2) = 0;
-        *(long *)(b + i) = 0; *(long *)(b + i + 2) = 0;
-    }
-    for (; i < n; ++i) { wp[i] = 0; b[i] = 0; }
     nv_bc_arg.g = g; nv_bc_arg.lab = lab; nv_bc_arg.ptn = ptn; nv_bc_arg.workperm = workperm;
     nv_bc_arg.workset = workset; nv_bc_arg.bucket = bucket;
     nv_bc_arg.level = level; nv_bc_arg.m = m; nv_bc_arg.n = n;
@@ -3468,12 +3459,20 @@ bestcell_core(struct nv_bc *a)
     set *workset;
     int level,m,n;
     int i;
+    int *wp,*b;
     set *gp;
     setword setword1,setword2;
     int v1,v2,nnt,wlo,wn;
 
     g = a->g; lab = a->lab; ptn = a->ptn; workperm = a->workperm; workset = a->workset;
     bucket = a->bucket; level = a->level; m = a->m; n = a->n;
+    wp = workperm; b = bucket;
+    for (i = 0; i < n - 3; i += 4)
+    {
+        *(long *)(wp + i) = 0; *(long *)(wp + i + 2) = 0;
+        *(long *)(b + i) = 0; *(long *)(b + i + 2) = 0;
+    }
+    for (; i < n; ++i) { wp[i] = 0; b[i] = 0; }
 
 """
 
@@ -3482,12 +3481,14 @@ def cells_list_bc(original):
     """cellschexit with bestcell's body outlined into bestcell_core, which takes
     `struct nv_bc *` (the interface of asm/bestcell_core.S) through the static nv_bc_arg, the
     third member of the union nv_arg (whose block and 112 bytes are unchanged). bestcell keeps
-    its three DYNALLOC1s, zeroes workperm[0..n) and bucket[0..n) (four ints of each per pass
-    by two 8-byte stores through `long *`, whose bytes CompCert encodes as plain zeros, then
-    one int of each), stores the fields, clears
-    workset (EMPTYSET), so that every region bestcell_core reads holds plain bytes whatever
-    the arrays held (a store-back `workset[i] = workset[i]` would need every word defined,
-    which no dense invariant records), and returns bestcell_core's result. bestcell_core loads the fields into locals, runs bestcell's former
+    its three DYNALLOC1s, stores the fields, clears workset (EMPTYSET) and returns
+    bestcell_core's result. workperm and bucket hold ints up to their capacities
+    (Alloc.IntsOk, DenseRep.DenseInts), so every region bestcell_core reads holds plain bytes
+    (a store-back `workset[i] = workset[i]` would need every word defined, which is why
+    workset is still cleared here). bestcell_core loads the fields into locals, first zeroes
+    workperm[0..n) and bucket[0..n) (check39 BZ, moved from bestcell: four ints of each per
+    pass by two 8-byte stores through `long *`, whose bytes CompCert encodes as plain zeros,
+    then one int of each; bucket[n], bucket[n+1] are not touched), runs bestcell's former
     body and sets bits by shifts (NV_ADD) instead of the bit table. cells_list_ia builds on
     it."""
     text = cells_list_chexit(original)
@@ -4048,3 +4049,91 @@ def nv_io_fast_read(original):
 
 NV_IO_CANDIDATES["fastread"] = nv_io_fast_read
 nv_io_candidate_source = nv_io_fast_read
+
+
+# Track 2, check39 (CE3): dense_main's edge loop as one call of nv_read_edges, a static function
+# of c/opt/dense_main.c. For each of the ne edges it reads the two endpoints, each by the check36
+# fast path (NV_IO_FAST_COMMENT, the same ladder text as nv_read's) or, when the fast path does
+# not apply, by a call of nv_read on the cursor (pos, len) with the number bits 0 (nv_read reads
+# only bits 32..63), and then makes the same ADDONEEDGE(g, a, b, m) as the original loop. It
+# makes exactly the nv_sysread calls of the original (only through nv_read), never stores to
+# nv_inbuf, and every byte it loads itself is a volatile byte load in [pos, len) of the current
+# chunk. The cursor it returns has the original's pos and len (bits 32..63); its bits 0..31,
+# which main never reads after the loop, are 0. Sparse is untouched (sparse_main.c keeps
+# nv_read_ints).
+DENSE_MAIN_EDGES_COMMENT = """/* nv_read_edges(st, g, m, ne): the edge loop of main, for (i = 0; i < ne; ++i)
+   { a = nv_read; b = nv_read; ADDONEEDGE(g, a, b, m); }, with each number read by nv_read's
+   fast path (see c/opt/nv_io.c) inline and otherwise by nv_read itself, called on the cursor
+   (pos, len). The fast path loads only nv_inbuf[pos .. pos + 11) inside [pos, len), by volatile
+   byte loads, never calls nv_sysread and never stores to nv_inbuf; so the nv_sysread calls are
+   exactly the original's. Returns the cursor (pos, len) with bits 0..31 zero. */
+"""
+
+
+def _edges_number(var):
+    """One endpoint: the fast path (ladder of nv_io_fast_read), else nv_read on the cursor."""
+    return ("    i = 0;\n"
+            + _nv_fast_head(4)
+            + "      }\n"
+            + "    }\n"
+            + "    if (i > 0) {\n"
+            + f"      {var} = (int)v;\n"
+            + "      pos = pos + i + 1;\n"
+            + "    } else {\n"
+            + "      st = nv_read((long)(((unsigned long)len << 48) | ((unsigned long)pos << 32)));\n"
+            + f"      {var} = (int)st;\n"
+            + "      u = (unsigned long)st;\n"
+            + "      pos = (long)((u >> 32) & 65535UL);\n"
+            + "      len = (long)(u >> 48);\n"
+            + "    }\n")
+
+
+DENSE_MAIN_EDGES_FN = (DENSE_MAIN_EDGES_COMMENT
+    + "static long nv_read_edges(long st, graph *g, int m, int ne) {\n"
+    + "  unsigned long u, v;\n"
+    + "  long pos, len, i;\n"
+    + "  int d, j, a, b;\n"
+    + "  volatile unsigned char *q;\n"
+    + "  u = (unsigned long)st;\n"
+    + "  pos = (long)((u >> 32) & 65535UL);\n"
+    + "  len = (long)(u >> 48);\n"
+    + "  for (j = 0; j < ne; ++j) {\n"
+    + _edges_number("a")
+    + _edges_number("b")
+    + "    ADDONEEDGE(g, a, b, m);\n"
+    + "  }\n"
+    + "  return (long)(((unsigned long)len << 48) | ((unsigned long)pos << 32));\n"
+    + "}\n\n")
+
+DENSE_MAIN_OLD_INCLUDES = """#include "nauty.h"
+#include "nv_io.h"
+"""
+DENSE_MAIN_NEW_INCLUDES = """#include "nauty.h"
+#include "nv_io.h"
+#include "nv_sys.h"
+"""
+DENSE_MAIN_OLD_MAIN = "int main(void) {\n"
+DENSE_MAIN_OLD_LOOP = """  for (i = 0; i < ne; ++i) {
+    int a, b;
+    st = nv_read(st);
+    a = (int)st;
+    st = nv_read(st);
+    b = (int)st;
+    ADDONEEDGE(g, a, b, m);
+  }
+"""
+DENSE_MAIN_NEW_LOOP = "  st = nv_read_edges(st, g, m, ne);\n"
+
+
+def dense_main_read_edges(original):
+    """c/harness/dense_main.c with main's edge loop replaced by nv_read_edges (see
+    DENSE_MAIN_EDGES_COMMENT), defined just before main. This is c/opt/dense_main.c for
+    check39."""
+    text = _text(original)
+    text = replace_once(text, DENSE_MAIN_OLD_INCLUDES, DENSE_MAIN_NEW_INCLUDES)
+    text = replace_once(text, DENSE_MAIN_OLD_MAIN, DENSE_MAIN_EDGES_FN + DENSE_MAIN_OLD_MAIN)
+    return replace_once(text, DENSE_MAIN_OLD_LOOP, DENSE_MAIN_NEW_LOOP)
+
+
+DENSE_MAIN_CANDIDATES = {"stock": _text, "edges": dense_main_read_edges}
+dense_main_candidate_source = dense_main_read_edges

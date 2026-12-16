@@ -18,8 +18,8 @@ open NautyVerified NautyVerified.Logic NautyVerified.Program NautyVerified.Sourc
 open Hex.GraphIso.Nauty
 
 namespace Block
-def refine : Common.Values.block := PArith.BinPos.Pos.of_nat 305
-def refine1 : Common.Values.block := PArith.BinPos.Pos.of_nat 41
+def refine : Common.Values.block := PArith.BinPos.Pos.of_nat 307
+def refine1 : Common.Values.block := PArith.BinPos.Pos.of_nat 40
 end Block
 
 kernel_rfl find_refine : Genv.find_symbol ge.genv_genv dense.id.refine = some Block.refine

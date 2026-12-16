@@ -185,7 +185,7 @@ theorem bc_native_of_ctx [Kraken.WellFormedLayout bc] (h : CtxSpec) : BcNative b
     | [r0, r1, r2, r3, r4, r5], _ => exact ⟨r0, r1, r2, r3, r4, r5, rfl⟩
   simp only [List.map_cons, List.map_nil, lengths, List.cons.injEq] at hlens
   obtain ⟨e0, e1, e2, e3, e4, e5, -⟩ := hlens
-  unfold onBytes at hon
+  unfold onBytesZ at hon
   split at hon
   rotate_left
   · cases hon
