@@ -168,19 +168,15 @@ theorem nw_at {Q : MachineState → Prop} {st : MachineState} {pc : Int64} (hpc 
 
 /-! ## The segment -/
 
-/-- After the mode setup (`ntw_mode`, iteration 12): the pair setup's `jmp .Lrs_p`, the window
-mode at `.Ln_cell`, or the one-word window's `jmp .Lrs_w` (`seg_ntWD` goes on in `t3_rsel`). -/
+/-- After the mode setup (`ntw_mode`, iteration 16): the pair setup's `jmp .Lrs_p` (`seg_ntWD`
+goes on in `t3_rsel`), or the window mode's `jmp t3_we` (`tA 306 + 8212`). -/
 def NtWMid [WellFormedLayout t3Prog] (t : MachineData) (P : TP) (s : St) (split1 split2 : Nat)
     (st : MachineState) : Prop :=
   SpOk P (ntSp P s split1 split2) ∧ ∃ fr,
     (split2 = split1 + 1 ∧ st.pc = tA 296 + 3777 ∧
       PairJ t P (ntS P s split1 split2) fr (ntSp P s split1 split2).v1 (ntSp P s split1 split2).v2 st.data) ∨
-    (split2 ≠ split1 + 1 ∧ (ntSp P s split1 split2).wn ≠ 1 ∧ st.pc = tA 311 ∧
-      NtWB t P (ntS P s split1 split2) fr st.data ∧
-      ModeRegs P (ntSp P s split1 split2) (ntS P s split1 split2).ws fr st.data ∧
-      st.data.regs.r8.toBitVec = 0#64 ∧ st.data.regs.r11.toBitVec = 0#64) ∨
-    (split2 ≠ split1 + 1 ∧ (ntSp P s split1 split2).wn = 1 ∧ st.pc = tA 308 + 3761 ∧
-      WinJ t P (ntS P s split1 split2) fr (ntSp P s split1 split2).wlo st.data)
+    (split2 ≠ split1 + 1 ∧ st.pc = tA 306 + 8212 ∧
+      WeJ t P (ntS P s split1 split2) fr (ntSp P s split1 split2).wlo (ntSp P s split1 split2).wn st.data)
 
 /-- **`.Lnt` to the mode setup's end** (`SegNtW`'s hypotheses; `NtWMid`). -/
 theorem seg_ntW_pre (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineData)
@@ -237,10 +233,9 @@ theorem seg_ntW_pre (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : M
   intro st h
   refine ⟨⟨hv1, hv2, ?_, fun _ => ?_⟩, ?_⟩
   rotate_left 2
-  · rcases h with h | h | h
+  · rcases h with h | h
     · exact ⟨_, Or.inl h⟩
-    · exact ⟨_, Or.inr (Or.inl h)⟩
-    · exact ⟨_, Or.inr (Or.inr h)⟩
+    · exact ⟨_, Or.inr h⟩
   · show wsLo _ P.M 0 + (wsHi _ P.M P.M - wsLo _ P.M 0) ≤ P.M
     omega
   · show 0 < wsHi _ P.M P.M - wsLo _ P.M 0

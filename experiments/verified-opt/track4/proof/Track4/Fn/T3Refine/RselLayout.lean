@@ -49,22 +49,16 @@ theorem jmp_rsp : @tA L54 296 + 3777 = @sA L72 0 := by
 theorem jmp_rsw : @tA L54 308 + 3761 = @sA L72 8 := by
   rw [a54, a72]; letI := chunk054_layout; letI := chunk072_layout; decide +kernel
 
-theorem jmp_rsl : @tA L54 350 + 3630 = @sA L72 12 := by
+theorem jmp_rsl : @tA L54 349 + 3630 = @sA L72 12 := by
   rw [a54, a72]; letI := chunk054_layout; letI := chunk072_layout; decide +kernel
 
-theorem jmp_go0 : @sA L72 3 + -3736 = @tA L54 308 := by
+-- it16: t3_rsel's `.Lrs_p`/`.Lrs_same`/`.Lrs_w` exits (old jmp_go0/1/2 to `.Lnt_go`) now jump to
+-- t3_pw/t3_m2/t3_m2 (chunks 094/090); their edges are re-proved with those routines.
+
+theorem jmp_cnt1 : @sA L72 37 + -3512 = @tA L54 404 := by
   rw [a54, a72]; letI := chunk054_layout; letI := chunk072_layout; decide +kernel
 
-theorem jmp_go1 : @sA L72 8 + -3761 = @tA L54 308 := by
-  rw [a54, a72]; letI := chunk054_layout; letI := chunk072_layout; decide +kernel
-
-theorem jmp_go2 : @sA L72 12 + -3786 = @tA L54 308 := by
-  rw [a54, a72]; letI := chunk054_layout; letI := chunk072_layout; decide +kernel
-
-theorem jmp_cnt1 : @sA L72 37 + -3512 = @tA L54 405 := by
-  rw [a54, a72]; letI := chunk054_layout; letI := chunk072_layout; decide +kernel
-
-theorem jmp_cnt2 : @sA L72 53 + -3563 = @tA L54 405 := by
+theorem jmp_cnt2 : @sA L72 53 + -3563 = @tA L54 404 := by
   rw [a54, a72]; letI := chunk054_layout; letI := chunk072_layout; decide +kernel
 
 end Track3.Refine

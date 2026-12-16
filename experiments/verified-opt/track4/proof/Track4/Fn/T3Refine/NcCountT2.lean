@@ -26,11 +26,12 @@ set_option maxRecDepth 100000 in
 /-- **`.Ln_split`** (iteration 12): the `S_MODE` dispatch `cmpq $1; jb .Ln_welem; ja .Ln_s2`:
 modes 0 and 1 to their loop heads, mode 2 by `.Ln_s2`'s `jmp .Lrs_loop` to `t3_rsel`. -/
 theorem t7_split (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int) (d : MachineData)
-    (cell1 : Nat) (nx : Int) (ha : At t P s fr d) (hN : MapN P sp s.ws fr d) (hc1 : cell1 < 2147483648) (hnx : I32 nx)
+    (cell1 : Nat) (nx : Int) (ha : At t P s fr d) (hN : MapN P sp s.ws fr d) (hm3 : fr .mode ≠ 3)
+    (hc1 : cell1 < 2147483648) (hnx : I32 nx)
     (h8 : d.regs.r8.toBitVec = BitVec.ofNat 64 cell1) (h10 : d.regs.r10.toBitVec = BitVec.ofInt 64 nx) :
     Eventually (step1 t3Prog.toExecutable) (fun st =>
-      ((ncMode sp ≠ 2 ∧ st.pc = (if sp.pair then tA 329 + 4019 else tA 352 + 4107)) ∨
-        (ncMode sp = 2 ∧ st.pc = tA 350 + 3630)) ∧
+      ((ncMode sp ≠ 2 ∧ st.pc = (if sp.pair then tA 328 + 4019 else tA 351 + 4107)) ∨
+        (ncMode sp = 2 ∧ st.pc = tA 349 + 3630)) ∧
       At t P s (ncFr fr cell1 nx) st.data ∧
       (ncMode sp = 1 → st.data.regs.rdi.toBitVec = BitVec.ofNat 64 (8 * P.M)) ∧
       st.data.regs.r10.toBitVec = BitVec.ofInt 64 2147483647 ∧
@@ -74,7 +75,7 @@ theorem t7_split (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int
   kstep 0
   tactic =>
   rename_i w st
-  have hmo := hN.mode.mode_eq
+  have hmo : fr .mode = (ncMode sp : Int) := hN.mode.mode_eq.resolve_right fun h => hm3 h.1
   have hfx := (ha.fix.set .cell1 rfl (cell1 : Int)).set .next rfl nx
   have hcz : st.cf = decide (ncMode sp = 0) ∧ st.zf = decide (ncMode sp = 1) := by
     rcases ncMode_cases sp with h0 | h0 | h0 <;>

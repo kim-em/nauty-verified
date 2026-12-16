@@ -4,7 +4,7 @@ import Track4.Fn.T3Targetcell.TcRSegs
 # `TSegPs`: `t3_tcR`'s same-word test after the pair setup
 
 `cmpq %rdi, %r9; je .Ltr_P1s` (`ga = gb` iff `a / 64 = b / 64`), and on the same word
-`.Ltr_P1s`: `orq %r8, %rsi` (`mAB`), `leaq -1(%rsi), %r8`.
+`.Ltr_P1s`: `jmp t3_tp1` (iteration 16; `t3_tp1` computes `mAB`), to `rXT` with `MapP`.
 -/
 
 namespace Track3.Targetcell
@@ -46,18 +46,10 @@ theorem tsegPs_ok : TSegPs := by
   by_cases he : a / 64 = b / 64
   · simp only [hz, decide_eq_true he, ↓reduceIte]
     sym =>
-    kstep 2
+    kstep 1
     tactic =>
-    refine .done _ (Or.inr ⟨he, rfl, ha.kbCongr rfl rfl rfl rfl,
-      ⟨hm.rcx, hm.rdx, ?_, hm.rdi, ?_, hm.r11, hm.rbp, hm.rbx, hm.r15⟩⟩)
-    · simp (config := {zetaDelta := true}) only [Track4.Fn.ofNat_toNat_bv, hm.rsi, hm.r8,
-        Nat.shiftRight_zero, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-    · simp (config := {zetaDelta := true}) only [Track4.Fn.ofNat_toNat_bv, hm.rsi, hm.r8,
-        Nat.shiftRight_zero, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-      simp only [BitVec.ofInt_toInt]
-      have e : ∀ y : BitVec 64, y + BitVec.ofInt 64 0 + BitVec.ofInt 64 (-1) = y - 1#64 := by
-        intro y; bv_omega
-      exact e _
+    exact .done _ (Or.inr ⟨he, rfl, ha.kbCongr rfl rfl rfl rfl,
+      ⟨hm.rcx, hm.rdx, hm.rsi, hm.rdi, hm.r8, hm.r9, hm.r11, hm.rbp, hm.rbx, hm.r15⟩⟩)
   · simp only [hz, decide_eq_false he, Bool.false_eq_true, ↓reduceIte]
     exact .done _ (Or.inl ⟨he, rfl, ha.kbCongr rfl rfl rfl rfl,
       ⟨hm.rcx, hm.rdx, hm.rsi, hm.rdi, hm.r8, hm.r9, hm.r11, hm.rbp, hm.rbx, hm.r15⟩⟩)
