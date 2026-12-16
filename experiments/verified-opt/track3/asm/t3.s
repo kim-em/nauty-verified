@@ -705,7 +705,7 @@ t3_refine:
 	jmp	.Ln_sub
 .Ln_subdone:
 	movq	%r10, %r8		/* cell1 = next */
-	jmp	t3_m2r			/* D16-M2 */
+	jmp	.Lm_r			/* D16-M2 */
 .Ln_scanned:
 	testq	%r8, %r8
 	je	.Ln_single
@@ -3123,7 +3123,7 @@ t3_pad18:
 
 /* t3_m2 (D16-M2): region N's cell walk for S_MODE = 2 (one-word count), registers only.
    Entered by t3_rsel's .Lrs_same / .Lrs_w `jmp` (they jumped to .Lnt_go: r8 = r11 = 0 here),
-   and at .Lm_re by .Ln_subdone's `jmp t3_m2r` (S_MODE = 2; r8 cell1 = next, r11 prev).
+   and at .Lm_re by .Ln_subdone's `jmp .Lm_r` (S_MODE = 2; r8 cell1 = next, r11 prev).
    Map N's rbx (g + 8 w), r13 (mask), rbp (stride), r12 lab, r14 count are only read.
    Here rcx = longcode (S_LC), r15d = level, r10 next, r9 cell2, rdi b = the first count, rsi i.
    Per cell exactly .Ln_cell, .Ln_split, .Lrs_loop/.Lrs_eq and .Ln_counted's bmin == bmax
@@ -3205,8 +3205,8 @@ t3_m2:
 .Lm_done:
 	movq	%rcx, S_LC(%rsp)
 	jmp	.Ln_done
-	/* t3_m2r: .Ln_subdone's continuation (r8 = next, r11 = prev): mode 2 -> .Lm_re, else .Ln_cell */
-t3_m2r:
+	/* .Lm_r: .Ln_subdone's continuation (r8 = next, r11 = prev): mode 2 -> .Lm_re, else .Ln_cell */
+.Lm_r:
 	cmpq	$2, S_MODE(%rsp)
 	je	.Lm_re
 	cmpq	$3, S_MODE(%rsp)
