@@ -1,4 +1,4 @@
-# Supplementary exact-form instruction tests (track 2, check35 and check37)
+# Supplementary exact-form instruction tests (track 2, check35, check37 and check40)
 
 These tests exercise operand forms used by the track 2 asm routines that Kraken's pinned asm test
 suite (`Kraken/X64/Test/asm` at `7e805ea8254e3a1e30fcb95de92c1ad9e71dbd21`) does not test in that exact form.
@@ -42,3 +42,15 @@ that commit with `lake build krakenrunner_x64 att2intel` (`leanprover/lean4:nigh
 `813dc945d8bb40cd99a99290f2d1114c2161e0733955ad05f75fef41b0bcd2bc`). The clause-identity argument above is
 therefore no longer needed: the tests check the pinned semantics directly. The `3ed6ee76` runs (`run.log`,
 `run-f37.log`) are kept.
+
+`t40_vmovdqu_ymm_store.S` (check40) tests the one new encoding class of check40's `refine_core` and
+`bestcell_core`, the VEX.256 store `vmovdqu %ymm0,(b,i,1)` (`c5 fe 7f 04 0f/0e/0a/16/10`, the five production
+instances), after the production `vmovq r64,%xmm0` (`c4 e1 f9 6e c0`, `c4 c1 f9 6e c3`). Before each `vmovq`,
+ymm0 is loaded with four distinct nonzero qwords, so a store of stale upper bits would show. The region is read
+back: bytes 16..31 of every block are zero (OR of them is 0), bytes 8..15 too, the low qwords are the sources
+(0 for the production value and nonzero values that make the placement visible), and every neighbouring byte
+is unchanged (AND of them is all ones); a final `cmpq` defines every flag. It also stores a full ymm with the
+VEX3 form `(%rsi,%r8,8)`, which no routine uses. It was run on `asm_tests.py` from `3ed6ee76` (`run-t40-3ed6.log`,
+sha256 `b7e63fb7221cea9bd66546c179433d8199b9388cf6050c30fe3b3ef64ef2f864`) and on the runner built from the
+pinned tree as above (`run-t40-pin.log`, sha256 `8ade1b7ccf1315940f1d8a4740e9e735014b80842671eea50f1af8536f8eb90b`),
+natively and under Intel SDE 10.13.1: 1/1 PASS on both, with native, SDE and Kraken agreeing on every value.

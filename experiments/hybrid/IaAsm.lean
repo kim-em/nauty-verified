@@ -17,11 +17,11 @@ set_option linter.deprecated false
 
 variable [Kraken.WellFormedLayout ia]
 
-/-- Instructions 71-77 from a state with the fixed registers and the result in `rax`. -/
+/-- Instructions 70-75 from a state with the fixed registers and the result in `rax`. -/
 theorem finish {E : Ctx} (ra : _root_.Int64)
     (hret : Mem.loadInt E.s0.dmem E.s0.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : Int))
     (r : Int) (i : Nat) (d : MachineData) (hF : Fr E i d) (hrax : d.regs.rax.toBitVec = BitVec.ofInt 64 r) :
-    At 71 d (Final E ra r) := by
+    At 69 d (Final E ra r) := by
   unfold At
   have hz := hF.zmm
   refine eventually_weaken _ _ _ _ ?_ (blk_ret d _ _ _ _ _ ra (by rw [hz]; rfl) (by rw [hz]; rfl) (by rw [hz]; rfl)
@@ -42,7 +42,7 @@ theorem ctx_spec : CtxSpec := by
   refine At.seq (blk_entry E.s0 E.P.m E.P.n (by omega) (by omega) h.n_pos hcx hr8) ?_
   intro d0 hr0 hz0 hm0 hdf0
   have hF0 : Fr E 0 d0 := by
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [hr0]; exact hdi
     · rw [hr0]; exact hsi
     · rw [hr0]
@@ -50,7 +50,6 @@ theorem ctx_spec : CtxSpec := by
     · rw [hr0]; rfl
     · rw [hr0]; exact congrArg (BitVec.setWidth 64) hdx
     · rw [hr0]; show _ + _ = _; rw [hdi, Nat.zero_add, Nat.mul_one]
-    · rw [hr0]
     · rw [hr0]
     · rw [hr0]
     · rw [hz0]; rfl

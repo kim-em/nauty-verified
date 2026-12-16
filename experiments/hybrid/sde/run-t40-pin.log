@@ -1,0 +1,6 @@
+# asm_tests.py on Kraken built at track 2's pinned tree 7e805ea8254e3a1e30fcb95de92c1ad9e71dbd21 (git-archive copy .lake/t2-cl/S39/kt, no patches, S39's build); SDE 10.13.1 external (sde64 -gnr); native x86_64; test O39/sde/t40_vmovdqu_ymm_store.S sha256 665a1b239d0aa9b1b8b900e5a29bae3db9c60a3a82288e99b11938c18e78d7a1; 2026-12-15
+t40_vmovdqu_ymm_store.S                           [[92mPASS[0m] (native, SDE)
+
+[1m============================================================[0m
+Result: 1/1 passed
+[1m============================================================[0m

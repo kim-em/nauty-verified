@@ -38,14 +38,14 @@ bestcell_core:
     xorl %r11d, %r11d
     vmovq %r11, %xmm0                   /* xmm0 = 0 */
     movq %rcx, %r10
-    andq $-4, %r10
-    shlq $2, %r10                       /* bytes of the 4-int blocks */
+    andq $-8, %r10
+    shlq $2, %r10                       /* bytes of the 8-int blocks */
     xorl %edx, %edx
     jmp .Lbzt
 .Lbz:
-    vmovdqu %xmm0, (%rsi,%rdx)
-    vmovdqu %xmm0, (%rax,%rdx)
-    addq $16, %rdx
+    vmovdqu %ymm0, (%rsi,%rdx)
+    vmovdqu %ymm0, (%rax,%rdx)
+    addq $32, %rdx
 .Lbzt:
     cmpq %r10, %rdx
     jb .Lbz

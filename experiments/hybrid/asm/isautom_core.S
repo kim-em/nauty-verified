@@ -5,17 +5,17 @@
        rdi g, rsi perm, edx digraph, ecx m, r8d n; returns 1 (TRUE) or 0 (FALSE) in rax.
 
    It reads g[0 .. m*n) and perm[0 .. n) and writes no memory. No stack memory: the
-   callee-saved registers it uses (rbx, rbp, r12, r13, r14) live in xmm0-xmm4; r14 holds
-   the constant 1 << 63 (bit(0) in nauty's order).
+   callee-saved registers it uses (rbx, rbp, r12, r13, r14) live in xmm0-xmm4; r14 is the bit
+   loop's scratch (x - 1).
 
    The loops are the C's. Rows i in [0, n): pgp = g + m * perm[i]; the row's words from
    w0 = SETWD(i) (digraph: 0) to m - 1, the first masked by BITMASK(SETBT(i)) = 0x7fff.. >> (i & 63)
    (digraph: unmasked). The word loop counts k = w - m from w0 - m up to 0 against
    pgend = g + m * (i + 1), so the word is pgend[k]; pw = perm + 64 w advances by 64 ints per
-   word. In a word x, the C's 6-step leading-bit search b (the least element) is
-   b = lzcnt(x) (x != 0, so b < 64; requires LZCNT/ABM), x ^= (1 << 63) >> b: the same b, in the
-   same order (least element first) as the C, so the same perm and pgp loads and the same early
-   exit. ISELEMENT(pgp, p) for p = perm[64 w + b]: the sign bit of pgp[p >> 6] << (p & 63) (the shift
+   word. In a word x the elements are visited greatest first (the C visits them least first):
+   63 - b = tzcnt(x) (x != 0, so b < 64; requires BMI1), b = tzcnt(x) ^ 63, x &= x - 1. Every
+   element is tested either way and the routine writes no memory, so the result is the C's
+   (IaBits.bitsG_eq_bits); only which failing element triggers the early exit can differ. ISELEMENT(pgp, p) for p = perm[64 w + b]: the sign bit of pgp[p >> 6] << (p & 63) (the shift
    by %cl, then a separate test). */
 .text
 .globl isautom_core
@@ -26,7 +26,6 @@ isautom_core:
     vmovq %r12, %xmm2
     vmovq %r13, %xmm3
     vmovq %r14, %xmm4
-    movabsq $-9223372036854775808, %r14 /* bit 0 */
     movslq %ecx, %r9                    /* m */
     movslq %r8d, %r8                    /* n */
     movl %edx, %r13d                    /* digraph */
@@ -62,10 +61,9 @@ isautom_core:
     testq %rax, %rax
     je .Lnextw
 .Lbits:                                 /* x != 0 */
-    lzcntq %rax, %rcx                   /* b = 63 - bsr(x) */
-    movq %r14, %rdx
-    shrq %cl, %rdx
-    xorq %rdx, %rax                     /* x ^= bit(b) */
+    tzcntq %rax, %rcx                   /* 63 - b, b the greatest element left */
+    leaq -1(%rax), %r14                 /* x - 1 */
+    xorq $63, %rcx                      /* b */
     movslq (%r11,%rcx,4), %rdx          /* posp = perm[64 w + b] */
     movl %edx, %ecx
     shrq $6, %rdx                       /* SETWD(posp) */
@@ -73,7 +71,7 @@ isautom_core:
     shlq %cl, %rdx                      /* bit SETBT(posp) of pgp[SETWD(posp)] to the sign */
     testq %rdx, %rdx
     jns .Lfalse                         /* !ISELEMENT(pgp, posp) */
-    testq %rax, %rax
+    andq %r14, %rax                     /* x ^= bit(b) */
     jne .Lbits
 .Lnextw:
     incq %rbx                           /* ++w */

@@ -60,14 +60,14 @@ refine_core:
     /* count[0 .. n), workperm[0 .. n) = 0: words k < n >> 1, then the last int if n is odd */
     vmovq %rax, %xmm0                   /* xmm0 = 0 (VEX: the whole register) */
     movq %r15, %r8
-    andq $-4, %r8
-    shlq $2, %r8                        /* bytes of the 4-int (16-byte) blocks */
+    andq $-8, %r8
+    shlq $2, %r8                        /* bytes of the 8-int (32-byte) blocks */
     xorl %ecx, %ecx
     jmp .Ly1t
 .Ly1:
-    vmovdqu %xmm0, (%rdi,%rcx)
-    vmovdqu %xmm0, (%rsi,%rcx)
-    addq $16, %rcx
+    vmovdqu %ymm0, (%rdi,%rcx)
+    vmovdqu %ymm0, (%rsi,%rcx)
+    addq $32, %rcx
 .Ly1t:
     cmpq %r8, %rcx
     jl .Ly1
@@ -89,13 +89,13 @@ refine_core:
 .Lz2s:
     /* bucket[0 .. 2n+2) = 0: n + 1 words */
     leaq 1(%r15), %r8
-    andq $-2, %r8
-    shlq $3, %r8                        /* bytes of the 2-word (16-byte) blocks */
+    andq $-4, %r8
+    shlq $3, %r8                        /* bytes of the 4-word (32-byte) blocks */
     xorl %ecx, %ecx
     jmp .Ly2t
 .Ly2:
-    vmovdqu %xmm0, (%rdx,%rcx)
-    addq $16, %rcx
+    vmovdqu %ymm0, (%rdx,%rcx)
+    addq $32, %rcx
 .Ly2t:
     cmpq %r8, %rcx
     jl .Ly2
