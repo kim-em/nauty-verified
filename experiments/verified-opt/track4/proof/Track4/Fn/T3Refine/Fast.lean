@@ -1,12 +1,13 @@
 import Track4.Fn.T3Refine.ContractLoop
 import Track4.Fn.T3Refine.Exit
 import Track4.Fn.T3Refine.InitEBound
+import Track4.Fn.T3Refine.IniDense
 
 /-!
 # `t3_refine`'s fast path (Tier C)
 
 `fast_spec`: `FastContract` at the first `push` (`0x4098f8`): from `RefineContract`'s
-precondition with `GuardMem`, the memory is the body's (`en_mem`), `SegStartE` runs the prologue
+precondition with `GuardMem`, the memory is the body's (`en_mem`), `SegStartD` (D15-IU: in the dense program, through `t3_ini`) runs the prologue
 and the list build (`buildE`), the main loop (`t3_loop`) follows the CT3 model's `loopE` (which
 succeeds, by `run_refineE`, from the invariant `invE_init`), `SegFinish` stores the code and
 returns, and the final memory is `RefineContract`'s post (`ex_mem`). The segments are hypotheses
@@ -33,7 +34,7 @@ theorem t3_kpush : dA3 kPush = Int64.ofInt 0x4098f8 :=
 /-! ## The fast path -/
 
 section
-variable (hStart : ∀ [WellFormedLayout t3Prog], SegStartE)
+variable (hStart : SegStartD)
   (hSplit : ∀ [WellFormedLayout t3Prog], SegSplit2E)
   (hTriv : SegTrivD) (hNt : SegNtD)
   (hFin : ∀ [WellFormedLayout t3Prog], SegFinish)
@@ -91,8 +92,7 @@ theorem fast_spec (d : Nat) (hd : 192 ≤ d) {n : Nat} (ctx : Ctx n) (g : BitVec
     have := hP.ptnLast; show (ptn[n - 1]! : Int) ≤ (level : Int); omega
   have hnc1 : s.numcells < 2147483648 := by
     have := hP.ncle; show (numcells : Int) < _; omega
-  have hmain := xfer3 (fun A st => st.pc = A kMain ∧ AtT t P (initSE P s) st.data) kPush
-    (by decide) t fun {_} => hStart t P s fr t hx (Agree.refl t) rfl hdf hrdi hrsi hrdx hrcx hr8
+  have hmain := hStart t P s fr t hx (Agree.refl t) rfl hdf hrdi hrsi hrdx hrcx hr8
       hr9 hbody' hptn hlast (Int.natCast_nonneg _) hnc1
   rw [t3_kpush] at hmain
   refine lift (img := denseImage) (Q := fun st => st.pc = ra ∧ _) ?_

@@ -1,7 +1,7 @@
 import Track4.Fn.T3Refine.NcLoopSplit
 
 /-!
-# DN-B2: the split branch from `.Ln_placed` (t3Prog 501) to `.Ln_cell`
+# DN-B2: the split branch from `.Ln_placed` (t3Prog 500) to `.Ln_cell`
 
 `t3_rb2` ends with `jmp .Ln_placed`; from there the split branch is the old one. `b2_tail` is the
 second half of `nc_cell_split` (NcLoopSplit.lean) from `nc_placed` on, with the facts that the
@@ -24,7 +24,7 @@ abbrev b2Regs : List Reg64 := [.rax, .rcx, .rdx, .rsi, .rdi, .r8, .r10, .r11]
 variable [WellFormedLayout t3Prog]
 
 set_option maxHeartbeats 4000000 in
-/-- **From `.Ln_placed` (501) to `.Ln_cell`**, the end of a split cell. -/
+/-- **From `.Ln_placed` (500) to `.Ln_cell`**, the end of a split cell. -/
 theorem b2_tail (t : MachineData) (P : TP) (sp : Spl) (s : St) (fr : SF → Int)
     (d : MachineData) (cell1 cell2 : Nat) (nx : Int) (C B : Nat → Int) (bmin bmax : Nat)
     (S0 : St) (fr0 : SF → Int) (fr3 : SF → Int) (d5 : MachineData)

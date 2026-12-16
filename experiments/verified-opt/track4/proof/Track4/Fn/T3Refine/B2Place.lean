@@ -1,12 +1,12 @@
-import Track4.Fn.T3Refine.B2Layout
+import Track4.Fn.T3Refine.B2Base
 import Track4.Fn.T3Refine.B2Pure
 import Track4.Fn.T3Refine.NcPlace
 
 /-!
 # DN-B2 (`t3_rb2`, chunk078 = `t3rb2Prog`): the two-position placement
 
-Directive indices of `t3rb2Prog`: 70 `.Lb2_grouped`, 76 `.Lb2_place` (loop head, bottom-tested),
-89 after the loop (`bucket[bmin] = pa; bucket[bmax] = pb; jmp .Ln_placed`).
+Directive indices of `t3rb2Prog`: 71 `.Lb2_grouped`, 77 `.Lb2_place` (loop head, bottom-tested),
+90 after the loop (`bucket[bmin] = pa; bucket[bmax] = pb; jmp .Ln_placed`).
 
 Registers in the loop: `r10 = i`, `r8 = bmin`, `rdi = pa`, `r11 = pb`, `rsi = workperm`.
 `b2_place_loop` runs `place2` (B2Pure.lean) with the memory's bucket unchanged; the bounds of
@@ -56,7 +56,7 @@ def pl2S (s : St) (i p : Nat) : St := { s with workperm := upd s.workperm p (s.l
 
 set_option maxHeartbeats 4000000 in
 /-- **One round of `.Lb2_place`** (76): `workperm[c = bmin ? pa++ : pb++] = lab[i]`, `++i`,
-back to 76 or on to 89. -/
+back to 77 or on to 90. -/
 theorem b2_place_step (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (i cell2 bmin e c pa pb : Nat)
     (Q : MachineState → Prop)
     (hm : d.dmem =⋆ Body P s fr) (hnlt : P.n < 1073741824) (hi : i ≤ cell2) (hc2 : cell2 < P.n)
@@ -73,9 +73,9 @@ theorem b2_place_step (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (i c
       d'.regs.r10.toBitVec = BitVec.ofNat 64 (i + 1) →
       d'.regs.rdi.toBitVec = BitVec.ofNat 64 (pa + 1 - e) →
       d'.regs.r11.toBitVec = BitVec.ofNat 64 (pb + e) →
-      (i + 1 ≤ cell2 → Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 76⟩) ∧
-      (cell2 < i + 1 → Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 89⟩)) :
-    Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d, bA 76⟩ := by
+      (i + 1 ≤ cell2 → Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 77⟩) ∧
+      (cell2 < i + 1 → Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 90⟩)) :
+    Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d, bA 77⟩ := by
   have hk' := Wrap.mk hk
   clear hk
   have hin : i < P.n := by omega

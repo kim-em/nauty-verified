@@ -1,7 +1,7 @@
 import Track4.Fn.T3Refine.B2Sum
 
 /-!
-# DN-B2 (`t3_rb2`): the placement's setup (70 to 76) and end (89 to `.Ln_placed`)
+# DN-B2 (`t3_rb2`): the placement's setup (71 to 77) and end (90 to `.Ln_placed`)
 -/
 
 namespace Track3.Refine.Nc
@@ -33,7 +33,7 @@ theorem b2_addr4 (p : BitVec 64) (b : Nat) :
 variable [WellFormedLayout t3rb2Prog]
 
 set_option maxHeartbeats 4000000 in
-/-- **`.Lb2_grouped`** (70) to `.Lb2_place` (76): `r10 = cell1`, `rsi = workperm`, `r8 = bmin`,
+/-- **`.Lb2_grouped`** (71) to `.Lb2_place` (77): `r10 = cell1`, `rsi = workperm`, `r8 = bmin`,
 `r11 = pb = bucket[bmin+1]`, `rdi = pa = bucket[bmin]`. -/
 theorem b2_grouped (P : TP) (S : St) (fr : SF → Int) (d : MachineData) (cell1 bmin pa pb : Nat)
     (Q : MachineState → Prop)
@@ -47,8 +47,8 @@ theorem b2_grouped (P : TP) (S : St) (fr : SF → Int) (d : MachineData) (cell1 
       RegK [.r8, .r10, .r11, .rsi, .rdi] d d' → d'.regs.r10.toBitVec = BitVec.ofNat 64 cell1 →
       d'.regs.rsi.toBitVec = P.pW → d'.regs.r8.toBitVec = BitVec.ofNat 64 bmin →
       d'.regs.r11.toBitVec = BitVec.ofNat 64 pb → d'.regs.rdi.toBitVec = BitVec.ofNat 64 pa →
-      Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 76⟩) :
-    Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d, bA 70⟩ := by
+      Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 77⟩) :
+    Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d, bA 71⟩ := by
   have hk' := Wrap.mk hk
   clear hk
   sym =>
@@ -114,10 +114,10 @@ theorem b2_pend (P : TP) (S : St) (fr : SF → Int) (d : MachineData) (bmin pa p
     (hpa2 : pa < 2147483648) (hpb2 : pb < 2147483648)
     (h8 : d.regs.r8.toBitVec = BitVec.ofNat 64 bmin)
     (hdi : d.regs.rdi.toBitVec = BitVec.ofNat 64 pa) (h11 : d.regs.r11.toBitVec = BitVec.ofNat 64 pb) :
-    Eventually (step1 t3rb2Prog.toExecutable) (fun st => st.pc = bA 93 + -5280 ∧
+    Eventually (step1 t3rb2Prog.toExecutable) (fun st => st.pc = bA 94 + -5280 ∧
       (st.data.dmem =⋆ Body P { S with bucket := upd (upd S.bucket bmin (pa : Int)) (bmin + 1) (pb : Int) } fr) ∧
       st.data.rom = d.rom ∧ st.data.df = d.df ∧ RegK [.rax] d st.data)
-      ⟨d, bA 89⟩ := by
+      ⟨d, bA 90⟩ := by
   sym =>
   kstep 1
   case h_mem => tactic =>

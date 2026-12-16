@@ -1,7 +1,7 @@
 import Track4.Fn.T3Refine.B2Sum
 
 /-!
-# DN-B2 (`t3_rb2`): the two bucket stores (14 to 23)
+# DN-B2 (`t3_rb2`): the two bucket stores (15 to 24)
 
 `size = cell2 + 1 - cell1`, `nb = sum - bmin * size`; `bucket[bmin+1] = nb`, `bucket[bmin] = size - nb`.
 -/
@@ -24,7 +24,7 @@ def b2T (B : Nat → Int) (bmin nb size : Nat) : Nat → Int :=
 variable [WellFormedLayout t3rb2Prog]
 
 set_option maxHeartbeats 4000000 in
-/-- **14 to `.Lb2_groups` (23)**: the two bucket stores. -/
+/-- **15 to `.Lb2_groups` (24)**: the two bucket stores. -/
 theorem b2_tally (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (cell1 cell2 bmin S nb : Nat)
     (hm : d.dmem =⋆ Body P s fr) (hnlt : P.n < 1073741824) (hc12 : cell1 ≤ cell2) (hc2 : cell2 < P.n)
     (hbm : bmin ≤ P.n) (hS : S < 2 ^ 62) (hnb : S = bmin * (cell2 + 1 - cell1) + nb)
@@ -33,10 +33,10 @@ theorem b2_tally (P : TP) (s : St) (fr : SF → Int) (d : MachineData) (cell1 ce
     (h8 : d.regs.r8.toBitVec = BitVec.ofNat 64 cell1) (h9 : d.regs.r9.toBitVec = BitVec.ofNat 64 cell2)
     (h10 : d.regs.r10.toBitVec = BitVec.ofNat 64 bmin)
     (h11 : d.regs.r11.toBitVec = BitVec.ofNat 64 (bmin + 1)) (hdi : d.regs.rdi.toBitVec = P.pB) :
-    Eventually (step1 t3rb2Prog.toExecutable) (fun st => st.pc = bA 23 ∧
+    Eventually (step1 t3rb2Prog.toExecutable) (fun st => st.pc = bA 24 ∧
       (st.data.dmem =⋆ Body P { s with bucket := b2T s.bucket bmin nb (cell2 + 1 - cell1) } fr) ∧
       st.data.rom = d.rom ∧ st.data.df = d.df ∧ RegK [.rax, .rcx, .rdx] d st.data)
-      ⟨d, bA 14⟩ := by
+      ⟨d, bA 15⟩ := by
   -- `movq %r9, %rcx; subq %r8, %rcx; incq %rcx; movq %rcx, %rdx; imulq %r10, %rdx; subq %rdx, %rax`
   have hsz : cell2 + 1 - cell1 = cell2 - cell1 + 1 := by omega
   generalize hsd : cell2 + 1 - cell1 = size at hnb hnbs hsz

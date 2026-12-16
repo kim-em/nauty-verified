@@ -5,7 +5,7 @@ import Track4.Fn.T3Refine.B2Ends
 import Track4.Fn.T3Refine.B2Tail
 
 /-!
-# DN-B2: the run of `t3_rb2` on a cell with `bmax = bmin + 1`, from `.Lb2_go` (5) to its
+# DN-B2: the run of `t3_rb2` on a cell with `bmax = bmin + 1`, from `.Lb2_go` (6) to its
 `jmp .Ln_placed` (`B2Post`)
 
 The sum (`b2_sum_loop`) and the two stores (`b2_tally`) give `members`' bucket `B`
@@ -66,7 +66,7 @@ def B2Post (t : MachineData) (P : TP) (s : St) (fr : SF → Int) (d : MachineDat
 variable [WellFormedLayout t3rb2Prog]
 
 set_option maxHeartbeats 4000000 in
-/-- **`t3_rb2` from `.Lb2_go` (5) to its `jmp .Ln_placed`** on a cell with `bmax = bmin + 1`. -/
+/-- **`t3_rb2` from `.Lb2_go` (6) to its `jmp .Ln_placed`** on a cell with `bmax = bmin + 1`. -/
 theorem b2_run (t : MachineData) (P : TP) (s : St) (fr : SF → Int)
     (d : MachineData) (cell1 cell2 : Nat) (nx : Int) (C B : Nat → Int) (bmin : Nat)
     (hF : Fx P) (ha : At t P { s with count := C } (ncFr fr cell1 nx) d)
@@ -81,7 +81,7 @@ theorem b2_run (t : MachineData) (P : TP) (s : St) (fr : SF → Int)
     (h11 : d.regs.r11.toBitVec = BitVec.ofNat 64 (bmin + 1)) (hdi : d.regs.rdi.toBitVec = P.pB)
     (h12 : d.regs.r12.toBitVec = P.pl) (h14 : d.regs.r14.toBitVec = P.pcnt) :
     Eventually (step1 t3rb2Prog.toExecutable)
-      (B2Post t P s fr d cell1 cell2 nx C B bmin (bA 93 + -5280)) ⟨d, bA 5⟩ := by
+      (B2Post t P s fr d cell1 cell2 nx C B bmin (bA 94 + -5280)) ⟨d, bA 6⟩ := by
   have hn := hF.nlt
   have hnM := hF.nM
   have hcnt2 : ∀ j, cell1 ≤ j → j ≤ cell2 → C j = bmin ∨ C j = bmin + 1 := by

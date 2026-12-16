@@ -1,10 +1,10 @@
 import Track4.Fn.T3Refine.B2Sum
 
 /-!
-# DN-B2 (`t3_rb2`): the placement loop, its setup (70) and its end (89)
+# DN-B2 (`t3_rb2`): the placement loop, its setup (71) and its end (90)
 
-`b2_place_loop`: from 76 at `i`, the two-position loop runs `place2` (B2Pure.lean) and keeps
-`PlaceInv` (NcSplitPure.lean) of the model's state `b2B B bmin pa pb`; `b2_grouped` (70 to 76)
+`b2_place_loop`: from 77 at `i`, the two-position loop runs `place2` (B2Pure.lean) and keeps
+`PlaceInv` (NcSplitPure.lean) of the model's state `b2B B bmin pa pb`; `b2_grouped` (71 to 77)
 loads `pa = bucket[bmin]`, `pb = bucket[bmax]`; `b2_pend` (89 to `.Ln_placed`) stores them back.
 -/
 
@@ -34,7 +34,7 @@ theorem place2_nat (count lab : Nat → Int) (bmin : Nat) : ∀ k i (pa pb : Nat
 variable [WellFormedLayout t3rb2Prog]
 
 set_option maxHeartbeats 4000000 in
-/-- **The two-position placement loop** from 76 at `i` to 89. -/
+/-- **The two-position placement loop** from 77 at `i` to 90. -/
 theorem b2_place_loop (P : TP) (s : St) (fr : SF → Int) (cell1 cell2 bmin : Nat)
     (S0 : Nat → Int) (Q : MachineState → Prop)
     (hnlt : P.n < 1073741824) (hc2 : cell2 < P.n) (hbm : bmin ≤ P.n)
@@ -56,8 +56,8 @@ theorem b2_place_loop (P : TP) (s : St) (fr : SF → Int) (cell1 cell2 bmin : Na
         (d'.dmem =⋆ Body P { s with workperm := W' } fr) →
         PlaceInv P.n s.count cell1 cell2 bmin (bmin + 1) S0 (cell2 + 1) (b2B s.bucket bmin pa' pb') W' →
         d'.regs.rdi.toBitVec = BitVec.ofNat 64 pa' → d'.regs.r11.toBitVec = BitVec.ofNat 64 pb' →
-        Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 89⟩) →
-      Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d, bA 76⟩
+        Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d', bA 90⟩) →
+      Eventually (step1 t3rb2Prog.toExecutable) Q ⟨d, bA 77⟩
   | 0, i, pa, pb, W, d, hk0, hlo, hi, _, _, _, _, _, _, _, _, _, _, _, _, _ => by omega
   | k + 1, i, pa, pb, W, d, hk0, hlo, hi, hpaB, hpbB, hm, hI, h10, h9, h8, hdi, h11, hsi, h12, h14, hk => by
     have hk' := Wrap.mk hk
