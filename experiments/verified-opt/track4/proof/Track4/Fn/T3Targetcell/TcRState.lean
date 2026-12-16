@@ -7,7 +7,8 @@ import Track4.Fn.T3Targetcell.TcRProg
 `t3_tcR` (`t3tcRProg`, chunk070 at `0x40a980`) is the body of `t3_targetcell`'s row `v2` from
 the P/W choice on, out of line. `t3_targetcell` jumps to it from directive 107 (`jmp` rel32
 `+1763`, `tR`), with `MapWc`. It leaves by a rel32 `jmp` to `.Ltc_R_store` (`kRstore`) from P,
-P1, Wv and W1w, or to `.Ltc_W2init` (`kW1x`) from `.Ltr_W2j` (several words, `2k > nw`).
+Wv and W1w, to `t3_tp1` (`rXT`, the P1 loop out of line since iteration 16) from `.Ltr_P1s`, or to
+`.Ltc_W2init` (`kW1x`) from `.Ltr_W2j` (several words, `2k > nw`).
 The exits are the `rX*` addresses below; for the dense image's layouts they are the `tA`
 addresses (`TcRWhole.lean`). Directive indices `r*` of `t3tcRProg`.
 -/
@@ -21,9 +22,7 @@ abbrev rH : Nat := 0          -- entry: `cmpl %r11d, 4(%r13,%rax,4)` (ptn[s+1] >
 abbrev rPs : Nat := 16        -- `cmpq %rdi, %r9` (same word?) after P's setup
 abbrev rP : Nat := 18         -- `.Ltr_P` (head, bottom-tested: rcx v1, rdx c2)
 abbrev rPx : Nat := 33        -- P's `jmp .Ltc_R_store`
-abbrev rP1s : Nat := 34       -- `.Ltr_P1s`
-abbrev rP1 : Nat := 37        -- `.Ltr_P1` (head, bottom-tested)
-abbrev rP1x : Nat := 50       -- P1's `jmp .Ltc_R_store`
+abbrev rP1s : Nat := 34       -- `.Ltr_P1s`: `jmp t3_tp1` (directive 35; 37 .. 50 are dead since it16)
 abbrev rW : Nat := 51         -- `.Ltr_W`
 abbrev rW1 : Nat := 56        -- `.Ltr_W1` (head, do-while: rsi j)
 abbrev rW1x : Nat := 66       -- after W1's `jg`: `cmpq %rdi, %r8`
@@ -48,9 +47,10 @@ variable [WellFormedLayout t3tcRProg]
 /-- The address of directive `k` of `t3tcRProg`. -/
 noncomputable abbrev rA (k : Nat) : Int64 := t3tcRProg.toExecutable.addrOf k
 
-/-- The exits: `jmp .Ltc_R_store` from P, P1, Wv, W1w; `jmp .Ltc_W2init` from `.Ltr_W2j`. -/
+/-- The exits: `jmp .Ltc_R_store` from P, Wv, W1w; `jmp t3_tp1` from `.Ltr_P1s` (`rXT`, iteration
+16); `jmp .Ltc_W2init` from `.Ltr_W2j`. -/
 noncomputable abbrev rXP : Int64 := rA (rPx + 1) + -1562
-noncomputable abbrev rXP1 : Int64 := rA (rP1x + 1) + -1613
+noncomputable abbrev rXT : Int64 := rA (rP1s + 2) + 5684
 noncomputable abbrev rXWv : Int64 := rA (rWvx + 1) + -1866
 noncomputable abbrev rXW2 : Int64 := rA (rW2j + 2) + -2040
 noncomputable abbrev rXW4 : Int64 := rA (rW4x + 1) + -1976

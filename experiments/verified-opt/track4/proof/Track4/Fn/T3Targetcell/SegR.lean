@@ -17,7 +17,8 @@ layouts `L56`, `L70` (`TcRLayout.lean`). `SegRD` is the it10 `SegR` with two cha
 executable is the image's, and the final `workset` is some `ws` (W1w and Wv leave other contents
 than the C's; the contract's workset is an owned block). One row (`rowD`): `.Ltc_R`
 (`segRheadJ_ok`), `jmp t3_tcR`, the P/W choice (`rh_cmp`), then
-* two positions: `TSegPs`, then `TSegP` or `TSegP1`, back by `jmp .Ltc_R_store`;
+* two positions: `TSegPs`, then `TSegP`, or `jmp t3_tp1` and `TSegT` (iteration 16), back by
+  `jmp .Ltc_R_store`;
 * a window: `TSegW1`, `TSegWs`, then `TSegW1w`, or `jmp .Ltc_W2init` and the old W2 .. W4
   (`segW2i_ok`, `segW2_ok`, `segW3_ok`, `segW4_ok`), or `TSegWv`;
 * `.Ltc_R_store` (`segRstore_ok`).
@@ -32,7 +33,7 @@ open Track4.Dense (denseProg)
 
 set_option linter.deprecated false
 
-attribute [local instance] L56 L70
+attribute [local instance] L56 L70 L96
 
 theorem kb_rinv_st {P : TP} {nnt v2 : Nat} {s : St} (hI : RInv P nnt v2 s) (hv : v2 < nnt) :
     (s.workperm v2).toNat + 1 < P.n := by
@@ -126,11 +127,12 @@ theorem rowD (hT : TcROk) (t : MachineData) (P : TP) (s s' : St) (fr : SF → In
       exact eventually_weaken _ _ _ _ fin (rowD_store t P s fr q3 v2 nnt _ hF hI hv hB hA3 hR3 hdx)
     · simp only at hpc
       subst hpc
-      refine eventually_trans _ _ _ _ (lift70 (hT.hP1 t P s fr q2 v2 nnt _ _ v2 0 0 _ _ hF hA2 hN
+      rw [jmp_xT]
+      refine eventually_trans _ _ _ _ (lift96 (hT.hT t P s fr q2 v2 nnt _ _ v2 0 0 _ _ hF hA2 hN
         hM2 hI hw (by omega) hv han hbn (Int.le_refl _) (Int.le_refl _) (by omega) rfl)) ?_
       rintro ⟨q3, pc3⟩ ⟨hpc, hA3, hR3, hdx⟩
       simp only at hpc
-      rw [jmp_xP1] at hpc
+      rw [jmp_xT1] at hpc
       subst hpc
       exact eventually_weaken _ _ _ _ fin (rowD_store t P s fr q3 v2 nnt _ hF hI hv hB hA3 hR3 hdx)
   · -- a window
