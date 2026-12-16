@@ -25,8 +25,8 @@ section Prelude
 /-!
 ## The prelude: `workperm[0..n)` and `bucket[0..n)` zeroed
 
-Instructions 0-26 (check39 BZ, moved from `bestcell`'s C): `xmm0 = 0`, `r10 = 16 (n / 4)` (the
-bytes of the 4-int blocks), then the 16-byte block loop `.Lbz`/`.Lbzt` (11-17: `vmovdqu` at byte
+Instructions 0-26 (check39 BZ, moved from `bestcell`'s C): `xmm0 = 0`, `r10 = 32 (n / 8)` (the
+bytes of the 8-int blocks), then the 32-byte block loop `.Lbz`/`.Lbzt` (11-17: `vmovdqu` at byte
 offset `rdx` of `workperm` and of `bucket`, back while `rdx <u r10`), then `rdx = rdx / 4` and the
 int loop `.Lbz1`/`.Lbz1t` (20-26: `workperm[rdx] = bucket[rdx] = 0`, back while `rdx <u n`).
 `prelude_spec`: from the entry with `E.Img st`, the routine reaches instruction 27 (the old
@@ -59,7 +59,7 @@ theorem pz_mapped_store {m : DataMem} {a : BitVec 64} {n : Nat} (h : (Mem.loadIn
   apply Std.ExtHashMap.mem_union_of_left
   exact (pz_mapped_iff ..).mp h j hj
 
-/-! The 16-byte zeroing stores `vmovdqu %xmm0, (base,index)`: the operand reads and the
+/-! The 32-byte zeroing stores `vmovdqu %ymm0, (base,index)`: the operand reads and the
 store (`pz_storeAvxMapped`, as `RcAsm.storeAvxMapped`), for this module only. -/
 
 attribute [local kstep] AvxRegOrMem.interp MachineData.setAvx
@@ -89,14 +89,14 @@ theorem pz_and_low (n k : Nat) (hk : k ≤ 64) (hn : n < 2 ^ 64) :
       simp [h1, show ¬ i - k < 64 - k by omega, Nat.sub_add_cancel h1, this]
   · simp [h1]
 
-/-- `(n & -4) << 2`: the bytes of the 4-int blocks. -/
+/-- `(n & -8) << 2`: the bytes of the 8-int blocks. -/
 theorem pz_and_shl4 (n : Nat) (hn : n < 2 ^ 62) :
-    (BitVec.ofNat 64 n &&& 18446744073709551612#64) <<< 2 = BitVec.ofNat 64 (16 * (n / 4)) := by
+    (BitVec.ofNat 64 n &&& 18446744073709551608#64) <<< 2 = BitVec.ofNat 64 (32 * (n / 8)) := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_shiftLeft, BitVec.toNat_and, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
     Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega),
-    show 18446744073709551612 % 2 ^ 64 = (2 ^ (64 - 2) - 1) * 2 ^ 2 from rfl,
-    pz_and_low n 2 (by decide) (by omega), Nat.shiftLeft_eq]
+    show 18446744073709551608 % 2 ^ 64 = (2 ^ (64 - 3) - 1) * 2 ^ 3 from rfl,
+    pz_and_low n 3 (by decide) (by omega), Nat.shiftLeft_eq]
   omega
 
 theorem pz_shr2 (k : Nat) (hk : k < 2 ^ 63) : (BitVec.ofNat 64 k).ushiftRight 2 = BitVec.ofNat 64 (k / 4) := by
@@ -123,7 +123,7 @@ theorem pz_cf64 (a b : BitVec 64) :
 theorem pz_toNat (a : Nat) (h : a < 2 ^ 64) : (BitVec.ofNat 64 a).toNat = a := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
 
-theorem pz_succ16 (k : Nat) : BitVec.ofNat 64 k + 16#64 = BitVec.ofNat 64 (k + 16) := by
+theorem pz_succ32 (k : Nat) : BitVec.ofNat 64 k + 32#64 = BitVec.ofNat 64 (k + 32) := by
   rw [BitVec.ofNat_add]
 
 theorem pz_succ1 (k : Nat) : BitVec.ofNat 64 k + 1#64 = BitVec.ofNat 64 (k + 1) := by
@@ -131,11 +131,11 @@ theorem pz_succ1 (k : Nat) : BitVec.ofNat 64 k + 1#64 = BitVec.ofNat 64 (k + 1) 
 
 /-! ## The zeroing's memory -/
 
-/-- 16-byte blocks `k .. k + j` of `W` and of `B` zeroed, in the loop's order. -/
+/-- 32-byte blocks `k .. k + j` of `W` and of `B` zeroed, in the loop's order. -/
 def pzb (W B : BitVec 64) : DataMem → Nat → Nat → DataMem
   | m, _, 0 => m
-  | m, k, j + 1 => pzb W B (Mem.storeInt (Mem.storeInt m (W + BitVec.ofNat 64 (16 * k)) 16 0)
-      (B + BitVec.ofNat 64 (16 * k)) 16 0) (k + 1) j
+  | m, k, j + 1 => pzb W B (Mem.storeInt (Mem.storeInt m (W + BitVec.ofNat 64 (32 * k)) 32 0)
+      (B + BitVec.ofNat 64 (32 * k)) 32 0) (k + 1) j
 
 /-- Ints `k .. k + j` of `W` and of `B` zeroed, in the loop's order. -/
 def pzi (W B : BitVec 64) : DataMem → Nat → Nat → DataMem
@@ -183,9 +183,9 @@ theorem pz_ite_iff {α : Type} {P Q : Prop} [Decidable P] [Decidable Q] (a b : �
   · rw [if_pos (h.mpr hQ), if_pos hQ]
   · rw [if_neg (fun hP => hQ (h.mp hP)), if_neg hQ]
 
-theorem pzb_get (W B : BitVec 64) (x : BitVec 64) : ∀ (j k : Nat) (m : DataMem), 16 * (k + j) ≤ 2 ^ 64 →
-    (pzb W B m k j)[x]? = if (16 * k ≤ (x - W).toNat ∧ (x - W).toNat < 16 * (k + j)) ∨
-      (16 * k ≤ (x - B).toNat ∧ (x - B).toNat < 16 * (k + j)) then some 0 else m[x]?
+theorem pzb_get (W B : BitVec 64) (x : BitVec 64) : ∀ (j k : Nat) (m : DataMem), 32 * (k + j) ≤ 2 ^ 64 →
+    (pzb W B m k j)[x]? = if (32 * k ≤ (x - W).toNat ∧ (x - W).toNat < 32 * (k + j)) ∨
+      (32 * k ≤ (x - B).toNat ∧ (x - B).toNat < 32 * (k + j)) then some 0 else m[x]?
   | 0, k, m, _ => by simp only [pzb]; rw [if_neg (by omega)]
   | j + 1, k, m, h => by
     rw [pzb, pzb_get W B x j (k + 1) _ (by omega), pz_store0_get _ _ _ _ (by omega),
@@ -247,7 +247,7 @@ variable [Kraken.WellFormedLayout bc]
 
 set_option maxRecDepth 20000 in
 /-- Instructions 0-10: `rcx = n`, `rsi = workperm`, `rax = bucket`, `r11 = 0`, `xmm0 = 0`,
-    `r10 = 16 (n / 4)`, `rdx = 0`; on to `.Lbzt`. -/
+    `r10 = 32 (n / 8)`, `rdx = 0`; on to `.Lbzt`. -/
 theorem blk_pre (s : MachineData) (A WP BK : BitVec 64) (n : Nat) (hn : n < 2 ^ 31)
     (hA : s.regs.rdi.toBitVec = A)
     (h56 : Mem.loadInt s.dmem (A + 56#64) 4 = some ((BitVec.ofNat 32 n).toNat : Int))
@@ -256,7 +256,7 @@ theorem blk_pre (s : MachineData) (A WP BK : BitVec 64) (n : Nat) (hn : n < 2 ^ 
     At 0 s (Post 15
       { s.regs with
           rax := .ofBitVec BK, rcx := .ofBitVec (BitVec.ofNat 64 n), rdx := .ofBitVec 0,
-          rsi := .ofBitVec WP, r10 := .ofBitVec (BitVec.ofNat 64 (16 * (n / 4))), r11 := .ofBitVec 0 }
+          rsi := .ofBitVec WP, r10 := .ofBitVec (BitVec.ofNat 64 (32 * (n / 8))), r11 := .ofBitVec 0 }
       { s.zmms with zmm0 := 0#512 } s.dmem s.df) := by
   unfold At
   sym =>
@@ -295,15 +295,15 @@ theorem blk_bzt (s : MachineData) (k h : Nat) (hk : k < 2 ^ 62) (hh : h < 2 ^ 62
         kfin
 
 set_option maxRecDepth 20000 in
-/-- Instructions 11-14 (`.Lbz`): bytes `k .. k + 16` of `workperm` and of `bucket` zeroed, `rdx += 16`. -/
-theorem blk_bz (s : MachineData) (WP BK : BitVec 64) (k : Nat) (hk : k + 16 < 2 ^ 62)
+/-- Instructions 11-14 (`.Lbz`): bytes `k .. k + 32` of `workperm` and of `bucket` zeroed, `rdx += 32`. -/
+theorem blk_bz (s : MachineData) (WP BK : BitVec 64) (k : Nat) (hk : k + 32 < 2 ^ 62)
     (hrsi : s.regs.rsi.toBitVec = WP) (hrax : s.regs.rax.toBitVec = BK)
     (hrdx : s.regs.rdx.toBitVec = BitVec.ofNat 64 k) (hz : s.zmms.zmm0 = 0#512)
-    (hm1 : (Mem.loadInt s.dmem (WP + BitVec.ofNat 64 k) 16).isSome)
-    (hm2 : (Mem.loadInt s.dmem (BK + BitVec.ofNat 64 k) 16).isSome) :
-    At 11 s (Post 15 { s.regs with rdx := .ofBitVec (BitVec.ofNat 64 (k + 16)) } s.zmms
-      (Mem.storeInt (Mem.storeInt s.dmem (WP + BitVec.ofNat 64 k) 16 0)
-        (BK + BitVec.ofNat 64 k) 16 0) s.df) := by
+    (hm1 : (Mem.loadInt s.dmem (WP + BitVec.ofNat 64 k) 32).isSome)
+    (hm2 : (Mem.loadInt s.dmem (BK + BitVec.ofNat 64 k) 32).isSome) :
+    At 11 s (Post 15 { s.regs with rdx := .ofBitVec (BitVec.ofNat 64 (k + 32)) } s.zmms
+      (Mem.storeInt (Mem.storeInt s.dmem (WP + BitVec.ofNat 64 k) 32 0)
+        (BK + BitVec.ofNat 64 k) 32 0) s.df) := by
   unfold At
   sym =>
     kstep 1
@@ -311,7 +311,7 @@ theorem blk_bz (s : MachineData) (WP BK : BitVec 64) (k : Nat) (hk : k + 16 < 2 
     case mapped => tactic => knorm [hrax, hrdx, Nat.one_mul]; exact pz_mapped_store hm2 _ _ _
     kstep 1
     tactic =>
-      knorm [hrsi, hrax, hrdx, hz, Nat.one_mul, pz_succ16]
+      knorm [hrsi, hrax, hrdx, hz, Nat.one_mul, pz_succ32]
       kfin
 
 set_option maxRecDepth 20000 in
@@ -376,29 +376,29 @@ theorem pz_regs_rdx (r : Reg64s) (k : Nat) (h : r.rdx.toBitVec = BitVec.ofNat 64
     { r with rdx := .ofBitVec (BitVec.ofNat 64 k) } = r := by
   cases r; simp only at h ⊢; rw [← h]
 
-/-- The block loop `.Lbz`/`.Lbzt` from `rdx = 16 k` to `r10 = 16 h`, `h = k + j`. -/
-theorem loop_bz (WP BK : BitVec 64) (h : Nat) (hh : 16 * h + 16 < 2 ^ 62) :
+/-- The block loop `.Lbz`/`.Lbzt` from `rdx = 32 k` to `r10 = 32 h`, `h = k + j`. -/
+theorem loop_bz (WP BK : BitVec 64) (h : Nat) (hh : 32 * h + 32 < 2 ^ 62) :
     ∀ (j k : Nat) (s : MachineData), k + j = h →
-    s.regs.rsi.toBitVec = WP → s.regs.rax.toBitVec = BK → s.regs.rdx.toBitVec = BitVec.ofNat 64 (16 * k) →
-    s.regs.r10.toBitVec = BitVec.ofNat 64 (16 * h) → s.zmms.zmm0 = 0#512 →
-    (∀ i, k ≤ i → i < h → (Mem.loadInt s.dmem (WP + BitVec.ofNat 64 (16 * i)) 16).isSome ∧
-      (Mem.loadInt s.dmem (BK + BitVec.ofNat 64 (16 * i)) 16).isSome) →
-    At 15 s (Post 18 { s.regs with rdx := .ofBitVec (BitVec.ofNat 64 (16 * h)) } s.zmms (pzb WP BK s.dmem k j) s.df)
+    s.regs.rsi.toBitVec = WP → s.regs.rax.toBitVec = BK → s.regs.rdx.toBitVec = BitVec.ofNat 64 (32 * k) →
+    s.regs.r10.toBitVec = BitVec.ofNat 64 (32 * h) → s.zmms.zmm0 = 0#512 →
+    (∀ i, k ≤ i → i < h → (Mem.loadInt s.dmem (WP + BitVec.ofNat 64 (32 * i)) 32).isSome ∧
+      (Mem.loadInt s.dmem (BK + BitVec.ofNat 64 (32 * i)) 32).isSome) →
+    At 15 s (Post 18 { s.regs with rdx := .ofBitVec (BitVec.ofNat 64 (32 * h)) } s.zmms (pzb WP BK s.dmem k j) s.df)
   | 0, k, s, hkj, hrsi, hrax, hrdx, hr10, hz0, hm => by
     have e : k = h := by omega
     subst e
-    have := blk_bzt s (16 * k) (16 * k) (by omega) (by omega) hrdx hr10
+    have := blk_bzt s (32 * k) (32 * k) (by omega) (by omega) hrdx hr10
     simp only [Nat.lt_irrefl, ↓reduceIte] at this
     rw [pz_regs_rdx _ _ hrdx]
     exact this
   | j + 1, k, s, hkj, hrsi, hrax, hrdx, hr10, hz0, hm => by
-    have h1 := blk_bzt s (16 * k) (16 * h) (by omega) (by omega) hrdx hr10
+    have h1 := blk_bzt s (32 * k) (32 * h) (by omega) (by omega) hrdx hr10
     rw [if_pos (by omega)] at h1
     refine At.seq h1 fun d hr hz hmem hdf => ?_
-    have h2 := blk_bz d WP BK (16 * k) (by omega) (by rw [hr]; exact hrsi) (by rw [hr]; exact hrax)
+    have h2 := blk_bz d WP BK (32 * k) (by omega) (by rw [hr]; exact hrsi) (by rw [hr]; exact hrax)
       (by rw [hr]; exact hrdx) (by rw [hz]; exact hz0) (by rw [hmem]; exact (hm k (Nat.le_refl _) (by omega)).1)
       (by rw [hmem]; exact (hm k (Nat.le_refl _) (by omega)).2)
-    rw [show 16 * k + 16 = 16 * (k + 1) by omega] at h2
+    rw [show 32 * k + 32 = 32 * (k + 1) by omega] at h2
     refine At.seq h2 fun e er ez emem edf => ?_
     have h3 := loop_bz WP BK h hh j (k + 1) e (by omega) (by rw [er, hr]; exact hrsi)
       (by rw [er, hr]; exact hrax) (by rw [er]) (by rw [er, hr]; exact hr10) (by rw [ez, hz]; exact hz0)
@@ -460,7 +460,7 @@ theorem prelude_spec {E : Ctx} (h : E.Ok) {st : St} (s : MachineData) {Q : Machi
       d.regs = { s.regs with
           rax := .ofBitVec E.bk, rcx := .ofBitVec (BitVec.ofNat 64 E.P.n),
           rdx := .ofBitVec (BitVec.ofNat 64 E.P.n), rsi := .ofBitVec E.wp,
-          r10 := .ofBitVec (BitVec.ofNat 64 (16 * (E.P.n / 4))), r11 := .ofBitVec 0 } →
+          r10 := .ofBitVec (BitVec.ofNat 64 (32 * (E.P.n / 8))), r11 := .ofBitVec 0 } →
       d.zmms = { s.zmms with zmm0 := 0#512 } → d.df = s.df → E.Img (zeroWB E.P.n st) d.dmem → At 27 d Q) :
     At 0 s Q := by
   have hn := h.n_lt
@@ -472,14 +472,14 @@ theorem prelude_spec {E : Ctx} (h : E.Ok) {st : St} (s : MachineData) {Q : Machi
     rw [h.load_struct himg 40 8 (by omega)]; exact h.p_bk
   refine At.seq (blk_pre s E.A E.wp E.bk E.P.n hn hA h56 h24 h40) fun d1 hr1 hz1 hm1 hdf1 => ?_
   rw [← hm1] at himg
-  have hb1 := loop_bz E.wp E.bk (E.P.n / 4) (by omega) (E.P.n / 4) 0 d1 (by omega)
+  have hb1 := loop_bz E.wp E.bk (E.P.n / 8) (by omega) (E.P.n / 8) 0 d1 (by omega)
     (by rw [hr1]; try rfl) (by rw [hr1]; try rfl) (by rw [hr1]; try rfl) (by rw [hr1]; try rfl) (by rw [hz1]; try rfl)
-    (fun i _ hi => ⟨pz_mapped_region h himg 0 (by omega) (16 * i) 16 (by simp [Ctx.regions]; omega),
-      pz_mapped_region h himg 2 (by omega) (16 * i) 16 (by simp [Ctx.regions]; omega)⟩)
+    (fun i _ hi => ⟨pz_mapped_region h himg 0 (by omega) (32 * i) 32 (by simp [Ctx.regions]; omega),
+      pz_mapped_region h himg 2 (by omega) (32 * i) 32 (by simp [Ctx.regions]; omega)⟩)
   refine At.seq hb1 fun d2 hr2 hz2 hm2 hdf2 => ?_
-  refine At.seq (blk_bze d2 (16 * (E.P.n / 4)) (by omega) (by rw [hr2]; try rfl)) fun d3 hr3 hz3 hm3 hdf3 => ?_
-  rw [show 16 * (E.P.n / 4) / 4 = 4 * (E.P.n / 4) by omega] at hr3
-  have hb2 := loop_bz1 E.wp E.bk E.P.n (by omega) (E.P.n - 4 * (E.P.n / 4)) (4 * (E.P.n / 4)) d3
+  refine At.seq (blk_bze d2 (32 * (E.P.n / 8)) (by omega) (by rw [hr2]; try rfl)) fun d3 hr3 hz3 hm3 hdf3 => ?_
+  rw [show 32 * (E.P.n / 8) / 4 = 8 * (E.P.n / 8) by omega] at hr3
+  have hb2 := loop_bz1 E.wp E.bk E.P.n (by omega) (E.P.n - 8 * (E.P.n / 8)) (8 * (E.P.n / 8)) d3
     (by omega) (by rw [hr3, hr2, hr1]; try rfl) (by rw [hr3, hr2, hr1]; try rfl) (by rw [hr3]; try rfl)
     (by rw [hr3, hr2, hr1]; try rfl) (by rw [hr3, hr2, hr1]; try rfl)
     (fun i _ hi => by
