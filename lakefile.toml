@@ -30,7 +30,7 @@ root = "NautyVerified.Tools.SparseExpected"
 [[require]]
 name = "verso"
 git = "https://github.com/leanprover/verso.git"
-rev = "v4.37.0-rc2"
+rev = "v4.37.0"
 
 [[lean_lib]]
 name = "NautyVerifiedManual"
