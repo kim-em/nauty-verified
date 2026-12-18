@@ -64,7 +64,7 @@ To render the manual locally:
 
 ```sh
 lake build NautyVerifiedManual NautyVerifiedManual.Theme
-lake env lean --run manual/Main.lean --output _out   # site in _out/html-multi
+scripts/render_manual.sh --output _out   # site in _out/html-multi
 ```
 
 ## Lean toolchain

@@ -50,9 +50,10 @@ jobs:
         run: lake build NautyVerifiedManual NautyVerifiedManual.Theme
 
       # Rendering runs in the interpreter, so none of the development has to
-      # be compiled to native code.
+      # be compiled to native code. The script loads MD4Lean's shared library,
+      # which the interpreter needs for Verso's Markdown parser.
       - name: Render the manual
-        run: lake env lean --run manual/Main.lean --output _out
+        run: scripts/render_manual.sh --output _out
 
       - uses: actions/upload-pages-artifact@v3
         with:
