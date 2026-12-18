@@ -1,8 +1,7 @@
 # Verified optimization of nauty: cross-track write-up
 
-Status: **final**. The experiment is wrapped up (decision 15). One owner decision is still open:
-whether to send Kraken a pull request (decision 12). It is marked `TODO(decision 12)`. Every number
-cites its source. The citation keys,
+Status: **final**. The experiment is wrapped up (decision 15), and every owner decision is resolved.
+Every number cites its source. The citation keys,
 commit shas and log paths are in the appendices.
 
 ## 1. Summary
@@ -749,13 +748,13 @@ the from-scratch final checks of section 8.2 [decision 15].
 - **Smaller items** recorded during the run: step D for track 4; the cumulative operand-form census; an orphan-file decision
   for both tracks; and measuring check40 on an Intel CPU (sections 8.1–8.9).
 
-## 11. Open decisions
-
-- TODO(decision 12): whether to open a pull request on Kraken adding track 2's 17 SDE-checked
-  instruction tests (`experiments/hybrid/sde/upstream/` on opt/track2). Nothing has been
-  submitted [P:1933].
+## 11. Owner decisions
 
 Resolved:
+- Decision 12: the 17 SDE-checked Kraken instruction tests (`experiments/hybrid/sde/upstream/` on
+  opt/track2) are not sent upstream. All 17 already pass on Kraken upstream, and each form shares its
+  semantic clause with forms Kraken already tests. So they add little for Kraken, while costing a
+  review of about 1,300 lines. They stay here as evidence for this project's trust argument.
 - Decision 13: the shared Lake cache is used for development builds. Only the final runs unset it
   (section 8.3).
 - Decision 14: one from-scratch proof check per final published build. Done for track 2 and for
