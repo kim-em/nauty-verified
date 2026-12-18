@@ -13,7 +13,7 @@ def config : RenderConfig where
   extraHead := NautyVerifiedManual.Theme.head
 
 /--
-Renders the manual to static HTML: `lake env lean --run manual/Main.lean --output _out`.
+Renders the manual to static HTML: `scripts/render_manual.sh --output _out`.
 The site lands in `_out/html-multi`.
 -/
 def main := manualMain (%doc NautyVerifiedManual) (config := config)

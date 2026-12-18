@@ -49,7 +49,7 @@ This manual is built with [Verso](https://github.com/leanprover/verso):
 
 ```
 lake build NautyVerifiedManual NautyVerifiedManual.Theme
-lake env lean --run manual/Main.lean --output _out   # site in _out/html-multi
+scripts/render_manual.sh --output _out   # site in _out/html-multi
 ```
 
 The original development is described in the
