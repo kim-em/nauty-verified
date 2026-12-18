@@ -452,16 +452,22 @@ bytes). Something must connect that constant to the file that was benchmarked.
 
 ### 8.2 Each final published build was also checked from scratch
 
-Decision 14 ruled for one fully from-scratch proof check per final published build: track 2
-check42, and track 3's dense and sparse builds [decision 14]. Each run below started from a fresh
-`git worktree add --detach` at the stated commit, with an empty `git status --porcelain` and HEAD
-recorded, and with no `.lake` directory at all. Nothing was copied or reflinked into it: no
-`.lake/build`, no `.lake/packages`, no CompCert build and no Kraken build. The Lake artifact cache
-was off (`LAKE_ARTIFACT_CACHE` and `LAKE_CACHE_DIR` unset) and `HYBRID_OLEAN_CACHE` was unset
-[FS2:1-7], [FS3d:1-8], [FS3s:1-8]. Lake cloned every package at its `lake-manifest.json`
-revision, and the packages were still at those revisions after the run [FS2:364479-364483],
-[FS3d:151022-151025], [FS3s:169698-169701]. No log has a `Fetched` line [FS2:364485],
-[FS3d:151030], [FS3s:169706]. The wrapper scripts are `~/final-scratch/bin/t2.sh` and `t3.sh`.
+Each build in the final results was checked once, fully from scratch. Decision 14 ruled for
+this for track 2 check42 and for track 3's dense and sparse builds [decision 14]. Decision 17
+extended it to track 1's G1 and to track 4, dense and sparse [decision 17]. Each run below
+started from a fresh `git worktree add --detach` at the stated commit, with an empty
+`git status --porcelain` and HEAD recorded, and with no `.lake` directory at all. Nothing was
+copied or reflinked into it: no `.lake/build`, no `.lake/packages`, no CompCert build and no
+Kraken build. The Lake artifact cache was off (`LAKE_ARTIFACT_CACHE` and `LAKE_CACHE_DIR` unset)
+and `HYBRID_OLEAN_CACHE` was unset [FS2:1-7], [FS3d:1-8], [FS3s:1-8], [FG1:1-11], [FT4:1-8].
+Lake cloned every package at its `lake-manifest.json` revision, and the packages were still at
+those revisions after the run [FS2:364479-364483], [FS3d:151022-151025], [FS3s:169698-169701],
+[FG1:138632-138636], [FT4:311498-311501]. No log has a `Fetched` line [FS2:364485],
+[FS3d:151030], [FS3s:169706], [FG1:138647], [FT4:311506]. The wrapper scripts are `t2.sh`,
+`t3.sh`, `g1.sh` and `t4.sh` in `~/final-scratch/bin/`. The G1 and track 4 wrappers run their
+setup in a subshell in which `set -e` takes effect. In `t2.sh` and `t3.sh`, the setup block is the
+left side of an `||` list, so bash ignores its `set -e`. Their setup steps all succeeded and
+printed the expected hashes, so the runs are unaffected.
 
 - **Track 2, `5573b7ac`** (opt/track2). It is docs-only over `a29d15e5`, the commit of the earlier
   uncached run: `git diff --stat a29d15e5 5573b7ac` touches only `experiments/hybrid/WRITEUP-NOTES.md`
@@ -507,17 +513,95 @@ revision, and the packages were still at those revisions after the run [FS2:3644
     [FS3s:169706], again `Kraken.SeparationMem` [FS3s:1729], built at [FS3s:26] in the same run. Both axiom blocks are
     line-for-line identical to E5's (`check_trust_e5d.log` and `check_trust_e5s.log`).
 
+- **Track 1 G1, `38e4a8fd`** (opt/track1-g1). This is the commit appendix C gives for G1. It is
+  docs-only over `c709b863`, the commit of the G1 guard run [T1 "Static freestanding link"]:
+  `git diff --stat c709b863 38e4a8fd` touches only `experiments/optimization/TRACK1.md`.
+  - Setup. CompCert was cloned and built at `7b1f02b0`, the same pin as track 2's, since both
+    use CompCert4Lean `03d48470` [FG1:12-14]. Its build log is
+    `~/final-scratch/logs/g1-compcert-build.log`, and its `Makefile.config` is identical to the
+    development checkout's. Lake cloned the packages [FG1:15-30], and CompCert4Lean's bridge was
+    built against that CompCert [FG1:31-34]. The pinned glibc `struct_FILE.h` of
+    `experiments/optimization/GUARDS.md` was downloaded and its hash checked [FG1:35-36].
+  - Corpus. `scripts/build_gcc.py --check` reads the benchmark corpus from the sibling path
+    `../opt-bench/.lake/verified-opt`. The run therefore made a second fresh worktree beside the
+    first, at opt/bench `a205e5cf`, again with an empty porcelain and no `.lake` [FG1:6-9]. In it,
+    `corpus.py materialize` regenerated the 149 inputs. It used hex-dev's `graphiso_corpus.py`,
+    fetched at `d04666d4`, the commit the manifest records, with its file hash checked; it also
+    downloaded the bliss archives. Every input hash matched the manifest [FG1:37-40]. The
+    expected outputs were then produced by the HexGraphIso entrants `nvDenseBench` and
+    `nvSparseExpected`, built in the run. All 298 matched the hash and length that the committed
+    manifest pins for them [FG1:138585-138586]. The helper is `~/final-scratch/bin/g1_expected.py`.
+    Unlike `expected.py`, it does not rewrite the manifest.
+  - Trust check (`scripts/check_trust.sh`). 2072 jobs [FG1:72446]. The six `*_source_*`
+    theorems and the six `link_eq`/`clight_eq`/`locals_eq` equations are on `propext`,
+    `Classical.choice` and `Quot.sound` [FG1:72448-72459]. 36436 constants [FG1:72460]; exit 0
+    [FG1:72461].
+  - Guard (`scripts/build_gcc.py OUT --check`). The frontend's Csyntax is identical to the
+    committed JSON for all ten units [FG1:138591-138600]. Exactly the four `_Float` typedef lines
+    were filtered [FG1:138601], and 662 `_Static_assert`s hold [FG1:138602]. `lint_order` finds
+    nothing (dense: 79 functions, 4 reviewed; sparse: 99 functions) [FG1:138607-138608]. The
+    dynamic ELFs reproduce guard-p2h, `ba7a2a2c…` and `be981fec…` [FG1:138609-138610]. The static
+    G1 ELFs are `9be4336be1fe2d7e02a0cc4e1185faf577b1482f21b7f9305800315c15ca7de2` and
+    `c4cc123ec22a1cde4000ed7b484e112297aa6e89f70330e486d33a7864f485a1`, each with an empty
+    `nm -u` [FG1:138611], [FG1:138613]. Corpus 149/149 and fixtures 52/52 on all four ELFs
+    [FG1:138616-138623]; EXIT 0 [FG1:138625]. The receipt records commit `38e4a8fd` and a clean
+    tree [FG1:138637].
+  - Counts. No line mentions `sorryAx` [FG1:138646]. 3158 `Built` lines and 195 `Replayed`
+    lines [FG1:138647]. All 195 are in the `lake build nvDenseBench nvSparseExpected` step: 116
+    for CompCert4Lean modules, 75 for HexGraphIso and 4 for NautyVerified. Each replays a module
+    whose `Built` line is earlier in the same log, from the trust check's build
+    (`~/final-scratch/bin/check_replayed.py`, output `~/final-scratch/logs/g1.replayed.txt`).
+  - Expected values. The G1 guard log, `opt-track1-tly/.lake/g1/guard-g1.log`, is no longer on
+    disk: that worktree has no `.lake`. The run was compared with what TRACK1.md and the plan
+    record from it [T1 "Static freestanding link"], [P:1500-1505]: all four ELF hashes, the
+    149/52 counts, the empty `nm -u`, and the 662 asserts all match. No constant count was
+    recorded for the trust check at the p2h proofs, which G1 did not change. The last recorded
+    count, 36214 for the G0-era optA check [T1], predates round 2's proofs.
+- **Track 4, `f48b9d9d`** (opt/track4), dense and sparse in one run. It is docs-only over
+  `b9f6e8e3`, the HEAD of the earlier clean-clone check: `git diff --stat b9f6e8e3 f48b9d9d`
+  touches only track 4's `LEAD-HANDOFF.md`, `STATUS.md` and `TRUST.md`.
+  - Setup. `track4/build.sh` built the ELFs from a fresh nauty 2.9.3 download:
+    `99bb6608b065dc49b72ea6d215199816618294cf50202bc008aed8b3edca1408` and
+    `867f7cd0d0fe08fe3f8322e8a93811d0bee94fec27d85ade2842ff2031e78875` [FT4:9-13]. Then
+    `TRACK4_SPARSE_FINAL=1 check_trust.sh DENSE_ELF SPARSE_ELF` ran with both built ELFs
+    [FT4:14]. It does the dense step and then the sparse-final step. The earlier check passed no
+    ELF, so it did not compare built bytes. Kraken was set up by `check_trust.sh` itself: the pin
+    `7e805ea8` plus track 4's five patches, built in the run in 160 jobs, with no `Replayed` line
+    in that phase [FT4:15-1713]. Its source tree is `a86eaf59`, the same tree as in the track 3
+    runs. It is identical to the git archive of the trusted `711d3a8` apart from that archive's
+    untracked `tool/sde` [FT4:311502-311504].
+  - Dense. 3360 jobs [FT4:111108]. Seven theorems with `propext`, `Classical.choice` and
+    `Quot.sound`, and `Track4.Dense.dense_load` with `propext` and `Quot.sound`
+    [FT4:111109-111116]. 31526 constants [FT4:111117]. The proof sources, the receipt and the
+    built ELF all give `99bb6608…` [FT4:111118-111120], and the step passed [FT4:111121].
+  - Sparse. 4238 jobs [FT4:311470]. 16 theorems with the standard three axioms, including
+    `Track4.Final.sparse_elf_correct`, and `Track4.Sparse.sparse_load` with `propext` and
+    `Quot.sound` [FT4:311471-311487]. 58751 constants [FT4:311488]. `867f7cd0…` from the proof
+    sources, the receipt and the built ELF [FT4:311489-311491]; passed [FT4:311492]; EXIT 0
+    [FT4:311493].
+  - Comparison. Both axiom blocks, both constant counts and both job counts are line-for-line
+    identical to the earlier clean-clone check's (`~/track4-scratch/cleancheck-sparse.log`
+    l.109651-109660 and l.310012-310030). No line mentions `sorryAx` [FT4:311505].
+  - Counts. 2557 `Built` lines and 219 `Replayed` lines [FT4:311506]. One `Replayed` line is in
+    the dense build, `Kraken.SeparationMem` [FT4:1726], built at [FT4:18]. The other 218 are in
+    the sparse build: 140 for Track4 modules, 75 for HexGraphIso, `Kraken.SeparationMem` again,
+    and two NautyVerified spec modules. Each one replays a module whose `Built` line is earlier
+    in the same log (`~/final-scratch/logs/t4.replayed.txt`).
+
 The earlier final runs, which these supersede as the published evidence, inherited build outputs.
 Track 2's `a29d15e5` run reflinked `.lake/build` and `.lake/packages` from the development tree.
 Its 1191 `Replayed` lines loaded `.olean` files from that earlier build [T2N §4 "What the final run
 rebuilt"]. Track 3's E5 checks reflinked the trusted Kraken checkout with its build
-(`~/track3-scratch/l16/ct.sh`) [P:1950].
+(`~/track3-scratch/l16/ct.sh`) [P:1950]. Track 4's clean-clone check
+(`~/track4-scratch/cleancheck-sparse`, HEAD `b9f6e8e3`) was run 3 in a clone where runs 1 and 2
+had been interrupted [P:1089-1100]. Its log, `~/track4-scratch/cleancheck-sparse.log`, has 812
+`Built` and 533 `Replayed` lines, and its first line is a `Replayed` line (`Kraken.SeparationMem`).
+So it reused build outputs made before that log began, most likely by the interrupted runs.
+Track 1's G1 guard ran in the development worktree `opt-track1-tly`, and its
+build provenance was not recorded.
 
-Decision 14 named only tracks 2 and 3. For the other two tracks the records are unchanged:
-- **Track 4.** The clean-clone trust check passed in `~/track4-scratch/cleancheck-sparse`
-  [P:1089-1093]. Whether it reused any build output is not recorded in the sources read here.
-- **Track 1.** The G0/G1 guard and trust-check logs are listed in appendix B. Their build
-  provenance was not re-examined.
+Track 1's CompCert-compiled build, frozen at `track1-blk-backend` (section 4.4), was not re-checked.
+Decisions 14 and 17 did not name it, and G1 is the primary track 1 entrant.
 
 ### 8.3 The shared Lake cache incident
 
@@ -533,7 +617,7 @@ agent writes there [P:1934], [decision 13].
 Decision 13 ruled that the shared cache is used for development builds and candidate checks.
 Only the single final, write-up-grade run of each chosen build unsets it, and no agent writes into
 `.lake/build` [decision 13]. Those final runs are the from-scratch runs of section 8.2, all with the
-cache variables unset [FS2:6], [FS3d:7], [FS3s:7].
+cache variables unset [FS2:6], [FS3d:7], [FS3s:7], [FG1:10], [FT4:7].
 
 ### 8.4 check40's speedup was measured only on Zen 4
 
@@ -676,6 +760,7 @@ Resolved:
   (section 8.3).
 - Decision 14: one from-scratch proof check per final published build. Done for track 2 and for
   track 3 dense and sparse, all passing (section 8.2).
+- Decision 17: the same for track 1 G1 and track 4. Both done and passing (section 8.2).
 - Decision 15: wrap up. No further optimization (section 9).
 
 ## Appendix A. Citation keys
@@ -695,19 +780,21 @@ Resolved:
 | [decision N] | `.decisions/N-*.md` (open) or `.decisions/resolved/N-*.md` in the main worktree |
 | [FS2:n] | `~/final-scratch/logs/t2.log`, line n: track 2's from-scratch run at `5573b7ac` |
 | [FS3d:n], [FS3s:n] | `~/final-scratch/logs/t3-dense.log` and `t3-sparse.log`, line n: track 3's from-scratch runs at `b7bdc131` |
+| [FG1:n] | `~/final-scratch/logs/g1.log`, line n: track 1 G1's from-scratch run at `38e4a8fd` |
+| [FT4:n] | `~/final-scratch/logs/t4.log`, line n: track 4's from-scratch run at `f48b9d9d` |
 | [docs/trust.md] | `docs/trust.md` on main |
 
 ## Appendix B. Artifacts and logs
 
 | Build | ELF sha256 | Theorem | Check log |
 |---|---|---|---|
-| track 4 dense | `99bb6608b065dc49b72ea6d215199816618294cf50202bc008aed8b3edca1408` | `Track4.Final.dense_elf_correct` | `~/track4-scratch/lead/clean.log` [P:518-519] |
-| track 4 sparse | `867f7cd0d0fe08fe3f8322e8a93811d0bee94fec27d85ade2842ff2031e78875` | `Track4.Final.sparse_elf_correct` | clean clone `~/track4-scratch/cleancheck-sparse` [P:1090] |
+| track 4 dense | `99bb6608b065dc49b72ea6d215199816618294cf50202bc008aed8b3edca1408` | `Track4.Final.dense_elf_correct` | `~/final-scratch/logs/t4.log` (from scratch, [FT4:111121]), `~/track4-scratch/lead/clean.log` [P:518-519] |
+| track 4 sparse | `867f7cd0d0fe08fe3f8322e8a93811d0bee94fec27d85ade2842ff2031e78875` | `Track4.Final.sparse_elf_correct` | `~/final-scratch/logs/t4.log` (from scratch, [FT4:311493]), clean clone `~/track4-scratch/cleancheck-sparse` [P:1090] |
 | track 3 dense it16 | `fdc25843934da9ccaed94a229dd3690e2758fe080da7dda4b72e440851a0755f` | `Track3.dense_elf_correct` | `~/final-scratch/logs/t3-dense.log` (from scratch, [FS3d:151017]), `~/track3-scratch/logs/check_trust_e5d.log` (E5), `check_trust_d16.log` (frame 53) |
 | track 3 sparse it9 | `49933eab36c50d958133fbf8cfeafd848169443101283501fd2169f2d3bd748c` | `Track3.sparse_elf_correct` | `~/final-scratch/logs/t3-sparse.log` (from scratch, [FS3s:169693]), `~/track3-scratch/logs/check_trust_e5s.log` (E5), `check_trust_s9.log` (frame 52) |
 | track 2 check42 dense | `6e2002d3507fe750a9b1001e8863e75f8554ebba7d7445e0fbb6a331c570ad52` | `NautyVerified.Hybrid.densenauty_track2` | `~/final-scratch/logs/t2.log` (from scratch, [FS2:364474]), `opt-track2/.lake/t2-final.log` (uncached, reflinked), `.lake/t2-check42.log` |
 | track 2 check36 sparse | `30e7068ec91b9aac7867574374f57ade4add261de26d8190f85b8713f587b302` [P:1810], [FS2:364455] | `NautyVerified.Hybrid.Sparse.sparsenauty_track2` | as above |
-| track 1 G1 dense (gcc) | `9be4336be1fe2d7e02a0cc4e1185faf577b1482f21b7f9305800315c15ca7de2` | `densenauty_source_correct` | `opt-track1-tly/.lake/g1/guard-g1.log` [P:1500] |
+| track 1 G1 dense (gcc) | `9be4336be1fe2d7e02a0cc4e1185faf577b1482f21b7f9305800315c15ca7de2` | `densenauty_source_correct` | `~/final-scratch/logs/g1.log` (from scratch, trust check [FG1:72461], guard [FG1:138625]), `opt-track1-tly/.lake/g1/guard-g1.log` (no longer on disk) [P:1500] |
 | track 1 G1 sparse (gcc) | `c4cc123ec22a1cde4000ed7b484e112297aa6e89f70330e486d33a7864f485a1` | `sparsenauty_source_correct` | as above |
 | track 1 blk dense (CompCert) | `8881f6672acd6cbe56971f5be64704fcd82bccaae605ead47baa4ca38c62b140` | binary theorems at `track1-blk-backend` | `.lake/blk/check-trust-blk.log` [T1] |
 | track 1 blk sparse (CompCert) | `2d20e1993e8c39bcae9a943e9de8f71c52f92e8e2aa2c634dfc7c73a80f94770` | as above | as above |
@@ -721,7 +808,7 @@ with provenance in `entrants-frame53.json` and `entrants-frame52.json` [B52], [B
 |---|---|---|
 | opt/bench | `f1741b93` | frame 52 |
 | opt/bench | `5b626054` | frame 53 |
-| opt/track1 | `b905ec91` | handoff after G1; G1 itself at `38e4a8fd` (opt/track1-g1) |
+| opt/track1 | `b905ec91` | handoff after G1; G1 itself at `38e4a8fd` (opt/track1-g1), docs-only over the guard run's `c709b863`; from-scratch run (section 8.2) |
 | opt/track1 | `5a02aae0` | local tag `track1-blk-backend`, the frozen CompCert backend chain |
 | opt/track2 | `5573b7ac` | final state (docs); from-scratch run (section 8.2) |
 | opt/track2 | `a29d15e5` | final uncached run |
@@ -732,7 +819,7 @@ with provenance in `entrants-frame53.json` and `entrants-frame52.json` [B52], [B
 | opt/track3 | `02760bc6` | dense iteration 16 merged |
 | opt/track3 | `70260596` | sparse iteration 9 merged |
 | opt/track3 | `f06305cc` | dense iteration 15 merged (the dense-only check, section 8.7) |
-| opt/track4 | `f48b9d9d` | sparse done; dense theorem at `4f33b9a`, dense trust story `95c5d55`/`36bacd9` |
+| opt/track4 | `f48b9d9d` | sparse done, docs-only over the clean-check commit `b9f6e8e3`; from-scratch run (section 8.2); dense theorem at `4f33b9a`, dense trust story `95c5d55`/`36bacd9` |
 
 ## Appendix D. Scope
 
@@ -740,10 +827,16 @@ The text was written from the sources in appendix A. Writing it ran no build, be
 job. The exception is the from-scratch checks of section 8.2, which were run once each for this
 write-up. Their logs are under `~/final-scratch/logs/` and their wrapper scripts under
 `~/final-scratch/bin/`. Line counts quoted from logs in sections 8.2 and 8.8 were counted with
-`grep`.
+`grep`. For the G1 and track 4 runs, `~/final-scratch/bin/check_replayed.py` also matched each
+`Replayed` line to an earlier `Built` line. The expected values for those two runs were written to
+`~/final-scratch/expected/` before they started.
 
 ## Appendix E. Discrepancies found between sources
 
+- **Track 1 G1 guard log.** Appendix B and the plan cite `opt-track1-tly/.lake/g1/guard-g1.log`,
+  but that worktree no longer has a `.lake`, so the log and the p2h trust-check logs it sat beside
+  are gone. The from-scratch run (section 8.2) was compared with the values TRACK1.md and the plan
+  record from it, and is now the published record.
 - **Track 3 reflink.** The decision-14 note first said track 3's checks reflink "in the same way" as
   track 2's. They do not: only the trusted Kraken checkout's build is copied, and the project is
   compiled in the run (section 8.2). The decision file has been corrected.
