@@ -1,0 +1,170 @@
+{
+  "runner": "experiments/verified-opt/bench.py",
+  "timing": "fresh-process wall time: fork/exec, startup, input, search, output, until wait4 returns",
+  "variant": "dense",
+  "rounds": 17,
+  "seed": 20261212,
+  "timeout_s": 30.0,
+  "cpu": 66,
+  "cpu_model": "AMD EPYC 9R14",
+  "host_cpus": 192,
+  "load_before": {
+    "selected": {
+      "66": 0.4439
+    },
+    "host_mean": 0.2637,
+    "loadavg": [
+      55.09,
+      77.11,
+      80.94
+    ]
+  },
+  "load_after": {
+    "selected": {
+      "66": 0.3351
+    },
+    "host_mean": 0.4427,
+    "loadavg": [
+      87.95,
+      90.61,
+      94.76
+    ]
+  },
+  "started": "2026-12-22T02:54:47Z",
+  "seconds": 2738.0,
+  "platform": "Linux-6.12.120-145.220.amzn2023.x86_64-x86_64-with-glibc2.34",
+  "python": "3.12.16",
+  "revision": "ad9b37a780d0331ed259326991d7c019afff5d7f",
+  "dirty": true,
+  "toolchains": {
+    "gcc": "gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-5)",
+    "lean": "Lean (version 4.35.0-rc3, x86_64-unknown-linux-gnu, commit 470d5ce1400764999581fd26d5d72b00d990b0f4, Release)"
+  },
+  "manifest": {
+    "path": "experiments/verified-opt/corpus/manifest.json",
+    "sha256": "72d3f3a224dbd8176bf4ae7bb85ffe26ce79df3a739a645d296c963a6852eaff",
+    "graphs": 149
+  },
+  "entrants": [
+    {
+      "label": "track4-gcc-generic",
+      "role": "track4",
+      "path": ".lake/verified-opt/track4/dense",
+      "build": "experiments/verified-opt/track4/build.sh",
+      "sha256": "99bb6608b065dc49b72ea6d215199816618294cf50202bc008aed8b3edca1408"
+    },
+    {
+      "label": "t1gcc-stock",
+      "role": "track1-gcc",
+      "path": ".lake/verified-opt/t1gcc/db9180c5/dense",
+      "build": "experiments/verified-opt/track1-gcc/build_any.sh .lake/verified-opt/t1gcc/db9180c5 db9180c5 (opt/track1 db9180c5: stock nauty 2.9.3 C (merge base db9180c5, frame 0)); gcc 11.5.0 -O4 -mpopcnt -funroll-loops -fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off (G1's GCC_FLAGS), G1's static -nostdlib link with 38e4a8fd start.S + nv_rt.c; sha256 03645a25f35bc2b67551300885b29bdb10d1fbb813ea0af84785f86ddd6a47b7",
+      "sha256": "03645a25f35bc2b67551300885b29bdb10d1fbb813ea0af84785f86ddd6a47b7"
+    },
+    {
+      "label": "t1gcc-window",
+      "role": "track1-gcc",
+      "path": ".lake/verified-opt/t1gcc/6a5a587/dense",
+      "build": "experiments/verified-opt/track1-gcc/build_any.sh .lake/verified-opt/t1gcc/6a5a587 6a5a587 (opt/track1 6a5a587: window refine); gcc 11.5.0 -O4 -mpopcnt -funroll-loops -fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off (G1's GCC_FLAGS), G1's static -nostdlib link with 38e4a8fd start.S + nv_rt.c; sha256 b3c7ee64863d360171c0fdd4f4cfb062ce09396d7749fe3f0aa29211ce74eddb",
+      "sha256": "b3c7ee64863d360171c0fdd4f4cfb062ce09396d7749fe3f0aa29211ce74eddb"
+    },
+    {
+      "label": "t1gcc-window2",
+      "role": "track1-gcc",
+      "path": ".lake/verified-opt/t1gcc/b0886c8/dense",
+      "build": "experiments/verified-opt/track1-gcc/build_any.sh .lake/verified-opt/t1gcc/b0886c8 b0886c8 (opt/track1 b0886c8: window2 refine); gcc 11.5.0 -O4 -mpopcnt -funroll-loops -fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off (G1's GCC_FLAGS), G1's static -nostdlib link with 38e4a8fd start.S + nv_rt.c; sha256 efa582234ff802e6d5c6da6d99a42a549302da1ed218837a7ff94b4413bbe902",
+      "sha256": "efa582234ff802e6d5c6da6d99a42a549302da1ed218837a7ff94b4413bbe902"
+    },
+    {
+      "label": "t1gcc-trivout3a",
+      "role": "track1-gcc",
+      "path": ".lake/verified-opt/t1gcc/8a0a149/dense",
+      "build": "experiments/verified-opt/track1-gcc/build_any.sh .lake/verified-opt/t1gcc/8a0a149 8a0a149 (opt/track1 8a0a149: trivout3a); gcc 11.5.0 -O4 -mpopcnt -funroll-loops -fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off (G1's GCC_FLAGS), G1's static -nostdlib link with 38e4a8fd start.S + nv_rt.c; sha256 b95f83d9edc2307d65f06e7eb0830404250a72cd9bc0cfa13074797e223439dd",
+      "sha256": "b95f83d9edc2307d65f06e7eb0830404250a72cd9bc0cfa13074797e223439dd"
+    },
+    {
+      "label": "t1gcc-isautomw2",
+      "role": "track1-gcc",
+      "path": ".lake/verified-opt/t1gcc/b0362bd/dense",
+      "build": "experiments/verified-opt/track1-gcc/build_any.sh .lake/verified-opt/t1gcc/b0362bd b0362bd (opt/track1 b0362bd: isautomw2 (same C as trio 77b6fee)); gcc 11.5.0 -O4 -mpopcnt -funroll-loops -fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off (G1's GCC_FLAGS), G1's static -nostdlib link with 38e4a8fd start.S + nv_rt.c; sha256 4af285be2b391617964d64239a5ae89ac4cae9f89572271154710730dd2bc57a",
+      "sha256": "4af285be2b391617964d64239a5ae89ac4cae9f89572271154710730dd2bc57a"
+    },
+    {
+      "label": "t1gcc-clist",
+      "role": "track1-gcc",
+      "path": ".lake/verified-opt/t1gcc/a88f156/dense",
+      "build": "experiments/verified-opt/track1-gcc/build_any.sh .lake/verified-opt/t1gcc/a88f156 a88f156 (opt/track1 a88f156: clist (same verified C as io_fast 2ff48d2)); gcc 11.5.0 -O4 -mpopcnt -funroll-loops -fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off (G1's GCC_FLAGS), G1's static -nostdlib link with 38e4a8fd start.S + nv_rt.c; sha256 4d111d4eaa4f9f1747629616a179040b3b6b43f304a1fcf33dc70dc4382c912f",
+      "sha256": "4d111d4eaa4f9f1747629616a179040b3b6b43f304a1fcf33dc70dc4382c912f"
+    },
+    {
+      "label": "t1gcc-zf",
+      "role": "track1-gcc",
+      "path": ".lake/verified-opt/t1gcc/d6e28e9/dense",
+      "build": "experiments/verified-opt/track1-gcc/build_any.sh .lake/verified-opt/t1gcc/d6e28e9 d6e28e9 (opt/track1 d6e28e9: clist + io_fast + zalloc zero fill); gcc 11.5.0 -O4 -mpopcnt -funroll-loops -fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off (G1's GCC_FLAGS), G1's static -nostdlib link with 38e4a8fd start.S + nv_rt.c; sha256 fb800b7c895e361b5074ba57f064cdf695791756ea0948c9b6724c89ec8c226f",
+      "sha256": "fb800b7c895e361b5074ba57f064cdf695791756ea0948c9b6724c89ec8c226f"
+    },
+    {
+      "label": "t1gcc-verified-io",
+      "role": "track1-gcc",
+      "path": ".lake/verified-opt/t1gcc/7028b25/dense",
+      "build": "experiments/verified-opt/track1-gcc/build_any.sh .lake/verified-opt/t1gcc/7028b25 7028b25 (opt/track1 7028b25: verified nv_io.c over byte shim); gcc 11.5.0 -O4 -mpopcnt -funroll-loops -fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off (G1's GCC_FLAGS), G1's static -nostdlib link with 38e4a8fd start.S + nv_rt.c; sha256 d5e7057c8900a1f0de42362ea8ca20c9a8f14417fa332b3922b4b9c8df9b7f1e",
+      "sha256": "d5e7057c8900a1f0de42362ea8ca20c9a8f14417fa332b3922b4b9c8df9b7f1e"
+    },
+    {
+      "label": "t1gcc-sgloops",
+      "role": "track1-gcc",
+      "path": ".lake/verified-opt/t1gcc/f4947aa/dense",
+      "build": "experiments/verified-opt/track1-gcc/build_any.sh .lake/verified-opt/t1gcc/f4947aa f4947aa (opt/track1 f4947aa: sgloops); gcc 11.5.0 -O4 -mpopcnt -funroll-loops -fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off (G1's GCC_FLAGS), G1's static -nostdlib link with 38e4a8fd start.S + nv_rt.c; sha256 df6f20cbc5f79ec929e0124ccc274e161c96b7fe8c2bae86be8a9361693b88c4",
+      "sha256": "df6f20cbc5f79ec929e0124ccc274e161c96b7fe8c2bae86be8a9361693b88c4"
+    },
+    {
+      "label": "t1gcc-clpair",
+      "role": "track1-gcc",
+      "path": ".lake/verified-opt/t1gcc/52f342c/dense",
+      "build": "experiments/verified-opt/track1-gcc/build_any.sh .lake/verified-opt/t1gcc/52f342c 52f342c (opt/track1 52f342c: clpair); gcc 11.5.0 -O4 -mpopcnt -funroll-loops -fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off (G1's GCC_FLAGS), G1's static -nostdlib link with 38e4a8fd start.S + nv_rt.c; sha256 8324818f4d3d1f740d85dcab05975bd923956cd292889f2d765c6ff1f2af0327",
+      "sha256": "8324818f4d3d1f740d85dcab05975bd923956cd292889f2d765c6ff1f2af0327"
+    },
+    {
+      "label": "t1gcc-bcpair",
+      "role": "track1-gcc",
+      "path": ".lake/verified-opt/t1gcc/634fa6f/dense",
+      "build": "experiments/verified-opt/track1-gcc/build_any.sh .lake/verified-opt/t1gcc/634fa6f 634fa6f (opt/track1 634fa6f: bcpair only); gcc 11.5.0 -O4 -mpopcnt -funroll-loops -fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off (G1's GCC_FLAGS), G1's static -nostdlib link with 38e4a8fd start.S + nv_rt.c; sha256 7e1580ecf6e59687d774aa694891fbd51b2603cb51d560fe63950b288aa65dc5",
+      "sha256": "7e1580ecf6e59687d774aa694891fbd51b2603cb51d560fe63950b288aa65dc5"
+    },
+    {
+      "label": "t1gcc-bcrep",
+      "role": "track1-gcc",
+      "path": ".lake/verified-opt/t1gcc/3f3fa77/dense",
+      "build": "experiments/verified-opt/track1-gcc/build_any.sh .lake/verified-opt/t1gcc/3f3fa77 3f3fa77 (opt/track1 3f3fa77: bcrep); gcc 11.5.0 -O4 -mpopcnt -funroll-loops -fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off (G1's GCC_FLAGS), G1's static -nostdlib link with 38e4a8fd start.S + nv_rt.c; sha256 ee5b57634b7fe99a08f2710f4e2ef37ecd9a71a584b931b9418681ad96755e11",
+      "sha256": "ee5b57634b7fe99a08f2710f4e2ef37ecd9a71a584b931b9418681ad96755e11"
+    },
+    {
+      "label": "t1gcc-cellend",
+      "role": "track1-gcc",
+      "path": ".lake/verified-opt/t1gcc/6c00f21/dense",
+      "build": "experiments/verified-opt/track1-gcc/build_any.sh .lake/verified-opt/t1gcc/6c00f21 6c00f21 (opt/track1 6c00f21: cellend); gcc 11.5.0 -O4 -mpopcnt -funroll-loops -fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off (G1's GCC_FLAGS), G1's static -nostdlib link with 38e4a8fd start.S + nv_rt.c; sha256 4f68839502e5ce7f056a006a57bcf2021ddc72401081cae946fadbc4f41a2a0b",
+      "sha256": "4f68839502e5ce7f056a006a57bcf2021ddc72401081cae946fadbc4f41a2a0b"
+    },
+    {
+      "label": "t1gcc-chexit",
+      "role": "track1-gcc",
+      "path": ".lake/verified-opt/t1gcc/ecf5808/dense",
+      "build": "experiments/verified-opt/track1-gcc/build_any.sh .lake/verified-opt/t1gcc/ecf5808 ecf5808 (opt/track1 ecf5808: chexit); gcc 11.5.0 -O4 -mpopcnt -funroll-loops -fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off (G1's GCC_FLAGS), G1's static -nostdlib link with 38e4a8fd start.S + nv_rt.c; sha256 147f7247fa2c106917bc85cd29ba6e87f028f818ca0c26e72b7a0ad8d1906d66",
+      "sha256": "147f7247fa2c106917bc85cd29ba6e87f028f818ca0c26e72b7a0ad8d1906d66"
+    },
+    {
+      "label": "t1gcc-blk",
+      "role": "track1-gcc",
+      "path": ".lake/verified-opt/t1gcc/5a02aae0/dense",
+      "build": "experiments/verified-opt/track1-gcc/build_any.sh .lake/verified-opt/t1gcc/5a02aae0 5a02aae0 (opt/track1 5a02aae0: blk, verified block I/O); gcc 11.5.0 -O4 -mpopcnt -funroll-loops -fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off (G1's GCC_FLAGS), G1's static -nostdlib link with 38e4a8fd start.S + nv_rt.c; sha256 9c33f6ce8cee43054fe149e462a252f1524701fef3e6828160f4250596b79bfd",
+      "sha256": "9c33f6ce8cee43054fe149e462a252f1524701fef3e6828160f4250596b79bfd"
+    },
+    {
+      "label": "t1gcc-p2h-g1",
+      "role": "track1-gcc",
+      "path": ".lake/verified-opt/t1gcc/34476895/dense",
+      "build": "experiments/verified-opt/track1-gcc/build_any.sh .lake/verified-opt/t1gcc/34476895 34476895 (opt/track1 34476895: p2h; identical ELF from G1 c709b863/38e4a8fd); gcc 11.5.0 -O4 -mpopcnt -funroll-loops -fwrapv -fwrapv-pointer -fno-strict-aliasing -ffp-contract=off (G1's GCC_FLAGS), G1's static -nostdlib link with 38e4a8fd start.S + nv_rt.c; sha256 a6a56246eab9b5b2b5eed25a1bc31d374e98fb94d5263f78fe95e6957b5d6070",
+      "sha256": "a6a56246eab9b5b2b5eed25a1bc31d374e98fb94d5263f78fe95e6957b5d6070"
+    }
+  ],
+  "failure": null
+}
