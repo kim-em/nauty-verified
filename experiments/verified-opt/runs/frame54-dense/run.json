@@ -1,0 +1,86 @@
+{
+  "runner": "experiments/verified-opt/bench.py",
+  "timing": "fresh-process wall time: fork/exec, startup, input, search, output, until wait4 returns",
+  "variant": "dense",
+  "rounds": 10,
+  "seed": 20261212,
+  "timeout_s": 30.0,
+  "cpu": 191,
+  "cpu_model": "AMD EPYC 9R14",
+  "host_cpus": 192,
+  "load_before": {
+    "selected": {
+      "191": 0.0808
+    },
+    "host_mean": 0.3475,
+    "loadavg": [
+      80.06,
+      110.96,
+      124.38
+    ]
+  },
+  "load_after": {
+    "selected": {
+      "191": 0.6071
+    },
+    "host_mean": 0.6124,
+    "loadavg": [
+      105.77,
+      98.49,
+      113.18
+    ]
+  },
+  "started": "2026-12-21T04:55:15Z",
+  "seconds": 474.4,
+  "platform": "Linux-6.12.120-145.220.amzn2023.x86_64-x86_64-with-glibc2.34",
+  "python": "3.12.16",
+  "revision": "4e5a972b00cc348aac0707b7bee36f4a7cc39456",
+  "dirty": true,
+  "toolchains": {
+    "gcc": "gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-5)",
+    "lean": "Lean (version 4.35.0-rc3, x86_64-unknown-linux-gnu, commit 470d5ce1400764999581fd26d5d72b00d990b0f4, Release)"
+  },
+  "manifest": {
+    "path": "experiments/verified-opt/corpus/manifest.json",
+    "sha256": "72d3f3a224dbd8176bf4ae7bb85ffe26ce79df3a739a645d296c963a6852eaff",
+    "graphs": 149
+  },
+  "entrants": [
+    {
+      "label": "track4-gcc-generic",
+      "role": "track4",
+      "path": ".lake/verified-opt/track4/dense",
+      "build": "experiments/verified-opt/track4/build.sh",
+      "sha256": "99bb6608b065dc49b72ea6d215199816618294cf50202bc008aed8b3edca1408"
+    },
+    {
+      "label": "track4-v3",
+      "role": "baseline-unproved",
+      "path": ".lake/verified-opt/track4-v3/dense",
+      "build": "UNPROVED comparison baseline: experiments/verified-opt/track4/build.sh with EXTRA_CFLAGS=\"-march=x86-64-v3\" (nauty 2.9.3 unmodified, gcc 11.5.0 -O4 -mpopcnt -march=x86-64-v3, track 4's static freestanding link); sha256 c1d23184a5d9c7662039dc0e5aa753930e4b855510d7c579e8f5fbd6ec737155",
+      "sha256": "c1d23184a5d9c7662039dc0e5aa753930e4b855510d7c579e8f5fbd6ec737155"
+    },
+    {
+      "label": "track4-native",
+      "role": "baseline-unproved",
+      "path": ".lake/verified-opt/track4-native/dense",
+      "build": "UNPROVED comparison baseline: experiments/verified-opt/track4/build.sh with EXTRA_CFLAGS=\"-march=native\" (nauty 2.9.3 unmodified, gcc 11.5.0 -O4 -mpopcnt -march=native, track 4's static freestanding link); sha256 d4933075cf0cd23908ae7617aaf08453442605b15ccfa6c14bc5986c1aab17f2",
+      "sha256": "d4933075cf0cd23908ae7617aaf08453442605b15ccfa6c14bc5986c1aab17f2"
+    },
+    {
+      "label": "track2-check42",
+      "role": "track2",
+      "path": ".lake/verified-opt/track2-check42/external/dense-hybrid",
+      "build": "track 2 check42 dense (isautom_core two-phase moved-point check, IaBits.twoPhase_eq_run; static): opt/track2 e824a4dc (merge of opt/track2-c42; clean check.sh at a183b8a1; SHA256SUMS at e824a4dc lists this hash); ELF from opt-track2 .lake/t2-check42/external/dense-hybrid; t2-check42.log lines 286991-286992 sparsenauty_track2 and densenauty_track2 [propext, Classical.choice, Quot.sound], line 361786 trust check passed 1019421 constants, line 362098 EXIT 0, 0 sorryAx (log, SHA256SUMS and asm.json copied to .lake/verified-opt/track2-check42/); coordinator-verified; sha256 checked",
+      "sha256": "6e2002d3507fe750a9b1001e8863e75f8554ebba7d7445e0fbb6a331c570ad52"
+    },
+    {
+      "label": "track3-iter16",
+      "role": "track3",
+      "path": ".lake/verified-opt/track3-iter16/dense",
+      "build": "track 3 dense iteration 16 (MT2: M2 + WE2 + PW2 + TP; static): opt/track3 02760bc6 (merge of t3/i16 1dcb4371); ELF from ~/track3-scratch/l11/rb/b-1dcb4371/dense; ~/track3-scratch/logs/check_trust_d16.log line 150626 Track3.dense_elf_correct [propext, Classical.choice, Quot.sound], line 150635 trust check passed 46846 constants, line 150640 EXIT 0, 0 sorryAx (sparse 49933eab unchanged, check_trust_s16.log line 264061 trust check passed 80534 constants, line 264066 EXIT 0); coordinator-verified; sha256 checked",
+      "sha256": "fdc25843934da9ccaed94a229dd3690e2758fe080da7dda4b72e440851a0755f"
+    }
+  ],
+  "failure": null
+}

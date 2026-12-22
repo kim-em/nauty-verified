@@ -4,7 +4,7 @@
 # --enable-generic` selects on this host, linked statically against the
 # freestanding syscall layer (start.S, freestanding.c) instead of libc.
 #
-# Usage: experiments/verified-opt/track4/build.sh [OUT_DIR]
+# Usage: [EXTRA_CFLAGS=...] experiments/verified-opt/track4/build.sh [OUT_DIR]
 #   (default OUT_DIR: .lake/verified-opt/track4)
 # Writes OUT_DIR/{dense,sparse}, OUT_DIR/build.json (commands, versions,
 # hashes) and OUT_DIR/configure.log.
@@ -29,6 +29,9 @@ rel=$out/release/nauty2_9_3
 (cd "$rel" && ./configure --enable-generic) > "$out/configure.log" 2>&1
 CC=$(sed -n 's/^CC=//p' "$rel/makefile")
 CFLAGS=$(sed -n 's/^CFLAGS=//p' "$rel/makefile" | xargs)
+# EXTRA_CFLAGS (default empty) is for unproved comparison builds only, such
+# as the -march=native baselines; the proved track-4 ELFs use none.
+CFLAGS="$CFLAGS${EXTRA_CFLAGS:+ $EXTRA_CFLAGS}"
 # The static (non-PIC) object command libtool runs for libnautyL.a, e.g.
 #   gcc -O4 -mpopcnt -c -DWORDSIZE=64 nauty.c -o nautyL.o
 lt=$(cd "$rel" && make -n nautyL.lo | grep -o -- "-c *-o nautyL.lo .*" | sed 's/-c *-o nautyL.lo //')

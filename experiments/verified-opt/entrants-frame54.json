@@ -1,0 +1,66 @@
+{
+ "dense": [
+  {
+   "label": "track4-gcc-generic",
+   "role": "track4",
+   "path": ".lake/verified-opt/track4/dense",
+   "build": "experiments/verified-opt/track4/build.sh"
+  },
+  {
+   "label": "track4-v3",
+   "role": "baseline-unproved",
+   "path": ".lake/verified-opt/track4-v3/dense",
+   "build": "UNPROVED comparison baseline: experiments/verified-opt/track4/build.sh with EXTRA_CFLAGS=\"-march=x86-64-v3\" (nauty 2.9.3 unmodified, gcc 11.5.0 -O4 -mpopcnt -march=x86-64-v3, track 4's static freestanding link); sha256 c1d23184a5d9c7662039dc0e5aa753930e4b855510d7c579e8f5fbd6ec737155"
+  },
+  {
+   "label": "track4-native",
+   "role": "baseline-unproved",
+   "path": ".lake/verified-opt/track4-native/dense",
+   "build": "UNPROVED comparison baseline: experiments/verified-opt/track4/build.sh with EXTRA_CFLAGS=\"-march=native\" (nauty 2.9.3 unmodified, gcc 11.5.0 -O4 -mpopcnt -march=native, track 4's static freestanding link); sha256 d4933075cf0cd23908ae7617aaf08453442605b15ccfa6c14bc5986c1aab17f2"
+  },
+  {
+   "label": "track2-check42",
+   "role": "track2",
+   "path": ".lake/verified-opt/track2-check42/external/dense-hybrid",
+   "build": "track 2 check42 dense (isautom_core two-phase moved-point check, IaBits.twoPhase_eq_run; static): opt/track2 e824a4dc (merge of opt/track2-c42; clean check.sh at a183b8a1; SHA256SUMS at e824a4dc lists this hash); ELF from opt-track2 .lake/t2-check42/external/dense-hybrid; t2-check42.log lines 286991-286992 sparsenauty_track2 and densenauty_track2 [propext, Classical.choice, Quot.sound], line 361786 trust check passed 1019421 constants, line 362098 EXIT 0, 0 sorryAx (log, SHA256SUMS and asm.json copied to .lake/verified-opt/track2-check42/); coordinator-verified; sha256 checked"
+  },
+  {
+   "label": "track3-iter16",
+   "role": "track3",
+   "path": ".lake/verified-opt/track3-iter16/dense",
+   "build": "track 3 dense iteration 16 (MT2: M2 + WE2 + PW2 + TP; static): opt/track3 02760bc6 (merge of t3/i16 1dcb4371); ELF from ~/track3-scratch/l11/rb/b-1dcb4371/dense; ~/track3-scratch/logs/check_trust_d16.log line 150626 Track3.dense_elf_correct [propext, Classical.choice, Quot.sound], line 150635 trust check passed 46846 constants, line 150640 EXIT 0, 0 sorryAx (sparse 49933eab unchanged, check_trust_s16.log line 264061 trust check passed 80534 constants, line 264066 EXIT 0); coordinator-verified; sha256 checked"
+  }
+ ],
+ "sparse": [
+  {
+   "label": "track4-gcc-generic",
+   "role": "track4",
+   "path": ".lake/verified-opt/track4/sparse",
+   "build": "experiments/verified-opt/track4/build.sh; proved (Track4.Final.sparse_elf_correct)"
+  },
+  {
+   "label": "track4-v3",
+   "role": "baseline-unproved",
+   "path": ".lake/verified-opt/track4-v3/sparse",
+   "build": "UNPROVED comparison baseline: experiments/verified-opt/track4/build.sh with EXTRA_CFLAGS=\"-march=x86-64-v3\" (nauty 2.9.3 unmodified, gcc 11.5.0 -O4 -mpopcnt -march=x86-64-v3, track 4's static freestanding link); sha256 b72bafc7c5b9824b0c268d0afb73b7213fdbad4ebe0fdd452bd981dfda9cb9a4"
+  },
+  {
+   "label": "track4-native",
+   "role": "baseline-unproved",
+   "path": ".lake/verified-opt/track4-native/sparse",
+   "build": "UNPROVED comparison baseline: experiments/verified-opt/track4/build.sh with EXTRA_CFLAGS=\"-march=native\" (nauty 2.9.3 unmodified, gcc 11.5.0 -O4 -mpopcnt -march=native, track 4's static freestanding link); sha256 4b8424cb5efa4f9c0eb504b0a1056ec0ef5e64f05e4f017788c9d9b26cde1dcb"
+  },
+  {
+   "label": "track2-check36",
+   "role": "track2",
+   "path": ".lake/verified-opt/track2-check36/sparse-external/sparse-hybrid",
+   "build": "track 2 check36 sparse (isautom_sg_core and cheapautom_sg replaced by their Kraken-proved routines; static): ELF from opt-track2 .lake/t2-check36/sparse-external/sparse-hybrid; opt/track2 970e96d0 (merge of opt/track2-c36; check36 commit 5dfae722, TRUST and SHA256SUMS list this hash); t2-check36.log lines 276857-276858 sparsenauty_track2 and densenauty_track2 [propext, Classical.choice, Quot.sound], line 351518 trust check passed 1010698 constants, line 351545 EXIT 0 (log, SHA256SUMS and asm.json copied to .lake/verified-opt/track2-check36/); coordinator-verified; sha256 checked"
+  },
+  {
+   "label": "track3-s9",
+   "role": "track3",
+   "path": ".lake/verified-opt/track3-s9/sparse",
+   "build": "track 3 sparse iteration 9 (ICA + DV3 + CS; static): opt/track3 70260596 (merge of t3/s9d e04edfb3); ELF from ~/track3-scratch/l11/rb/b-e04edfb3/sparse (byte-identical to ~/track3-scratch/l12/base/sparse-49933eab); ~/track3-scratch/logs/check_trust_s9.log line 256902 Track3.sparse_elf_correct [propext, Classical.choice, Quot.sound], line 256920 trust check passed 78182 constants, line 256925 EXIT 0; coordinator-verified; sha256 checked"
+  }
+ ]
+}
