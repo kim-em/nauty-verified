@@ -277,11 +277,7 @@ abbrev last : statement := .Ssequence lastAllsame lastRet
 end Firstpathnode
 
 /-- `userlevelproc != NULL` when it is `NULL`. -/
-theorem ne_null [binary64_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-    (ZArith.BinInt.Z.of_nat 53) (ZArith.BinInt.Z.of_nat 1024)]
-    [binary32_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-    (ZArith.BinInt.Z.of_nat 24) (ZArith.BinInt.Z.of_nat 128)]
-    (ce : Cfrontend.Ctypes.composite_env) (m : mem) (t : Cfrontend.Ctypes.type) :
+theorem ne_null (ce : Cfrontend.Ctypes.composite_env) (m : mem) (t : Cfrontend.Ctypes.type) :
     Cfrontend.Cop.sem_binary_operation ce .One Vnullptr (tptr t)
       (.Vlong (Lib.Integers.Int64.repr (Lib.Integers.Int.signed (Lib.Integers.Int.repr (zOfInt 0)))))
       (tptr .Tvoid) m = some (Val.of_bool false) := rfl

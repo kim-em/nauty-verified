@@ -139,7 +139,7 @@ private def verify (source : InputSource) (o : Output) (name : Ident) (staged pr
   unless prepared && (← getEnv).contains (o.root ++ o.path ++ `validator_accepts) do
     atStage (o.path ++ `validator_accepts) (verifyValidator o i)
   elabCommand (← `(theorem $(o.id `transf_eq) :
-    Allocation.transf_function config (regalloc config .empty) $src = .OK $tgt :=
+    Allocation.transf_function false config (regalloc config .empty) $src = .OK $tgt :=
     fromOracle _ _ _ _ $(o.ref `types_eq) $(o.ref `regalloc_eq) $(o.ref `validator_accepts)))
 
 private def verifySparse (o : Output) (name : Ident) (staged prepared : Bool) (hints : Checkpoints) : CommandElabM Unit := do

@@ -79,7 +79,7 @@ theorem sparse_backward (tp : X86.Asm.program) (hc : SparseCompiled tp)
     (xi : CompCert4Lean.Common.ExternalCalls.ExternalCalls) :
     backward_simulation (Cfrontend.Clight.semantics2 xi Source.sparse.locals)
       (X86.Asm.semantics Build.config xi tp) := by
-  have hcomp : Driver.Compiler.transf_c_program Build.config (Prototype.selectionFor Build.config)
+  have hcomp : Driver.Compiler.transf_c_program false Build.config (Prototype.selectionFor Build.config)
       Build.inlining (Allocator.regalloc Build.config .empty) Prototype.enumeration
       (Source.freshContext Source.sparse.fresh) Source.sparse.program = .OK tp := by
     have hc : Build.compile Source.sparse.fresh Source.sparse.program = .ok tp := hc
@@ -89,7 +89,7 @@ theorem sparse_backward (tp : X86.Asm.program) (hc : SparseCompiled tp)
     · cases hc
   have hlocals := Source.sparse.locals_eq Build.config.options Build.config.x86_64ABI
     Build.config.relocation
-  exact Driver.Compiler.transf_c_program_clight_correct Build.config _ _ _ _ _ xi _ _ _ tp hcomp
+  exact Driver.Compiler.transf_c_program_clight_correct false Build.config _ _ _ _ _ xi _ _ _ tp hcomp
     Source.sparse.clight_eq hlocals
 
 end NautyVerified.Statement

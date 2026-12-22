@@ -60,11 +60,7 @@ theorem va64 {m : mem} {b : block} {off : Nat}
     omega
 
 /-- `NULL == NULL`. -/
-theorem eq_null [binary64_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-    (ZArith.BinInt.Z.of_nat 53) (ZArith.BinInt.Z.of_nat 1024)]
-    [binary32_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-    (ZArith.BinInt.Z.of_nat 24) (ZArith.BinInt.Z.of_nat 128)]
-    (ce : composite_env) (m : mem) (t : type) :
+theorem eq_null (ce : composite_env) (m : mem) (t : type) :
     Cfrontend.Cop.sem_binary_operation ce .Oeq Vnullptr (tptr t)
       (.Vlong (Lib.Integers.Int64.repr (Lib.Integers.Int.signed (Lib.Integers.Int.repr (zOfInt 0)))))
       (tptr .Tvoid) m = some (Val.of_bool true) := rfl

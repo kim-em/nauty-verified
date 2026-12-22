@@ -2,7 +2,7 @@
 
 **[Read the manual](https://kim-em.github.io/nauty-verified/)**
 
-[nauty](https://users.cecs.anu.edu.au/~bdm/nauty/) computes canonical labellings of graphs: two graphs are isomorphic exactly when their canonically relabelled copies are equal. [HexGraphIso](https://kim-em.github.io/hex-dev/find/?domain=Verso.Genre.Manual.section&name=hex-graph-iso) translates dense and sparse nauty 2.9.3 into Lean and proves the translation correct ([blog post](https://kim-em.github.io/blog/2026-9-5-certified-graph-isomorphism-in-lean/)). That proof is about the Lean code, and agreement with the C was established only by testing. This repository closes the gap. Lean proves that the [CompCert4Lean](https://github.com/kim-em/compcert4lean) verified compiler compiles nauty's unmodified C sources to a fixed x86-64 program, and that every execution of that program writes exactly what the Lean implementation computes:
+[nauty](https://users.cecs.anu.edu.au/~bdm/nauty/) computes canonical labellings of graphs: two graphs are isomorphic exactly when their canonically relabelled copies are equal. [HexGraphIso](https://kim-em.github.io/hex-dev/find/?domain=Verso.Genre.Manual.section&name=hex-graph-iso) translates dense and sparse nauty 2.9.3 into Lean and proves the translation correct ([blog post](https://kim-em.github.io/blog/2026-9-5-certified-graph-isomorphism-in-lean/)). That proof is about the Lean code, and agreement with the C was established only by testing. This repository closes the gap. Lean proves that the [CompCert4Lean](https://github.com/fanlong/compcert4lean) verified compiler compiles nauty's unmodified C sources to a fixed x86-64 program, and that every execution of that program writes exactly what the Lean implementation computes:
 
 ```lean
 theorem densenauty_compiled_binary_correct {n k : Nat} (G : Colored n k) (hn : 0 < n)
@@ -69,9 +69,9 @@ scripts/render_manual.sh --output _out   # site in _out/html-multi
 
 ## Lean toolchain
 
-The project tracks every Lean release, release candidates included (currently `v4.37.0`), with
-verso at the matching tag. The Hex libraries and compcert4lean stay at their pinned versions
-unless the new toolchain needs a newer one. The bumps are opened by an AI agent; see
+The project tracks every Lean release, release candidates included (currently `v4.38.0-rc2`), with
+verso and [fanlong/compcert4lean](https://github.com/fanlong/compcert4lean) at the matching tag and
+hex-graph-iso at a release tag. The bumps are opened by an AI agent; see
 [kim-em/toolchain-bumps](https://github.com/kim-em/toolchain-bumps).
 
 ## Licence

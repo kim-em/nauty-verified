@@ -20,7 +20,7 @@ theorem cmplu_same (vp : block → Z → Bool) (c : Lib.Integers.comparison) (b 
     (h1 : (vp b (Ptrofs.unsigned o1) || vp b (ZArith.BinInt.Z.sub (Ptrofs.unsigned o1) (.Zpos .xH))) = true)
     (h2 : (vp b (Ptrofs.unsigned o2) || vp b (ZArith.BinInt.Z.sub (Ptrofs.unsigned o2) (.Zpos .xH))) = true) :
     Val.cmplu_bool vp c (.Vptr b o1) (.Vptr b o2) = some (Ptrofs.cmpu c o1 o2) := by
-  unfold Val.cmplu_bool
+  simp only [Val.cmplu_bool]
   rcases hb : Common.Values.eq_block b b with h | h
   · show (if _ then _ else _) = _
     simp only [show X86_64.Archi.ptr64 = true from rfl, ite_true]

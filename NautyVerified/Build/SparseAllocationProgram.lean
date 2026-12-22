@@ -17,7 +17,7 @@ run_cmd
 /-- The production register allocator and validator return this concrete LTL
 program for the complete retained sparse RTL, including every global in order. -/
 theorem allocation_eq :
-    Allocation.transf_program config (Allocator.regalloc config .empty) sparseRTL.live = .OK program :=
+    Allocation.transf_program false config (Allocator.regalloc config .empty) sparseRTL.live = .OK program :=
   GlobalPass.program_of_defs sparseRTL.live defs defs_eq
 
 end NautyVerified.Build.sparseLTL

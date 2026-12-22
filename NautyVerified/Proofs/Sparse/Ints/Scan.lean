@@ -21,10 +21,6 @@ open CompCert4Lean.Common.Globalenvs CompCert4Lean.Common.Events CompCert4Lean.C
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Integers CompCert4Lean.Lib.Maps
 open NautyVerified NautyVerified.Logic NautyVerified.Word NautyVerified.Proofs NautyVerified.Spec.SortC
 
-variable [binary64_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 53) (ZArith.BinInt.Z.of_nat 1024)]
-variable [binary32_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 24) (ZArith.BinInt.Z.of_nat 128)]
 
 variable {xi : ExternalCalls} {ge : genv} {C : Ctx}
 
@@ -57,12 +53,10 @@ theorem wp_swapThen {f : function} {Q : Post} {e : env} {le : temp_env} {m : mem
   rw [swap_eq a i j (by rw [h.size]; exact hi) (by rw [h.size]; exact hj)] at h2
   exact hr m2 h2 (hu1.trans hu2) (hk1.trans hk2)
 
-omit binary64_certificate binary32_certificate in
 theorem swap_comm (a : Array Nat) (i j : Nat) : a.swapIfInBounds j i = a.swapIfInBounds i j := by
   unfold Array.swapIfInBounds
   by_cases hi : i < a.size <;> by_cases hj : j < a.size <;> simp [hi, hj, Array.swap_comm]
 
-omit binary64_certificate binary32_certificate in
 theorem put_eq (a : Array Nat) (i j : Nat) (hi : i < a.size) (hj : j < a.size) :
     (a.set! i a[j]!).set! j a[i]! = a.swapIfInBounds j i := by
   rw [swap_eq a i j hi hj]; exact swap_comm a j i

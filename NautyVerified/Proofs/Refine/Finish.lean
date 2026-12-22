@@ -21,10 +21,6 @@ open Hex.GraphIso.Nauty (RefineSt Ctx)
 set_option linter.unusedSimpArgs false
 
 section Cop
-variable [binary64_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 53) (ZArith.BinInt.Z.of_nat 1024)]
-variable [binary32_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 24) (ZArith.BinInt.Z.of_nat 128)]
 variable (ce : composite_env) (m : mem) (a b : attr) (x : Lib.Integers.int64)
 
 /-- `x % 32767` on a signed `long`. -/

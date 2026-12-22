@@ -6,7 +6,7 @@ namespace NautyVerified.Build.RefineAllocation
 open Lean Elab Command CompCert4Lean Allocator SparseAllocationCertificate
 
 set_option Elab.async false
-set_option maxRecDepth 20000
+set_option maxRecDepth 50000
 
 run_cmd
   let o : Output := ⟨.anonymous, ← getCurrNamespace⟩

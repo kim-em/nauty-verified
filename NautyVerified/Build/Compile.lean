@@ -23,7 +23,7 @@ def inlining : Backend.Inlining.InliningConfig :=
 
 def compile (fresh : positive) (p : Cfrontend.Csyntax.program) :
     Except String X86.Asm.program :=
-  match Driver.Compiler.transf_c_program config (selectionFor config) inlining
+  match Driver.Compiler.transf_c_program false config (selectionFor config) inlining
       (Allocator.regalloc config .empty) enumeration (Source.freshContext fresh) p with
   | .OK target => .ok target
   | .Error errors => .error ("Lean compiler: " ++ errorText errors)

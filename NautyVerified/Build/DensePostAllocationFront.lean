@@ -12,7 +12,7 @@ run_cmd
     `NautyVerified.Build.denseLTL.tunneled ((← getCurrNamespace) ++ `linearized)
 
 theorem linearized_eq :
-    Linearize.transf_program Prototype.enumeration denseLTL.tunneled = .OK denseLinear.linearized := by
+    Linearize.transf_program false Prototype.enumeration denseLTL.tunneled = .OK denseLinear.linearized := by
   rw [SparseBlockEnumeration.enumeration_eq]
   exact GlobalPass.program_of_defs _ _ defs_eq
 

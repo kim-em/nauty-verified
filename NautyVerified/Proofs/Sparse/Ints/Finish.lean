@@ -19,14 +19,9 @@ open CompCert4Lean.Common.Globalenvs CompCert4Lean.Common.Events CompCert4Lean.C
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Integers CompCert4Lean.Lib.Maps
 open NautyVerified NautyVerified.Logic NautyVerified.Word NautyVerified.Proofs NautyVerified.Spec.SortC
 
-variable [binary64_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 53) (ZArith.BinInt.Z.of_nat 1024)]
-variable [binary32_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 24) (ZArith.BinInt.Z.of_nat 128)]
 
 variable {xi : ExternalCalls} {ge : genv} {C : Ctx}
 
-omit binary64_certificate binary32_certificate in
 theorem swapRun_succ (p q k : Nat) (x : Array Nat) :
     swapRun p q (k + 1) x = (swapRun p q k x).swapIfInBounds (p + k) (q + k) := by
   simp only [swapRun, List.range'_concat, List.foldl_append, List.foldl_cons, List.foldl_nil,

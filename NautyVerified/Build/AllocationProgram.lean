@@ -7,9 +7,9 @@ namespace NautyVerified.Build.AllocationProgram
 
 open Lean Elab Command CompCert4Lean Backend Common.AST
 
-private abbrev allocate := Allocation.transf_fundef config (Allocator.regalloc config .empty)
+private abbrev allocate := Allocation.transf_fundef false config (Allocator.regalloc config .empty)
 
-private theorem internal {f out} (h : Allocation.transf_function config (Allocator.regalloc config .empty) f = .OK out) :
+private theorem internal {f out} (h : Allocation.transf_function false config (Allocator.regalloc config .empty) f = .OK out) :
     GlobalPass.one (V := Unit) allocate (.Gfun (.Internal f)) = .OK (.Gfun (.Internal out)) := by
   simp [GlobalPass.one, allocate, Allocation.transf_fundef, transf_partial_fundef, h]
 

@@ -12,7 +12,7 @@ local instance : ToExpr LTL.fundef := inferInstanceAs (ToExpr (fundef LTL.functi
 -- Save the proposed output one global at a time so later passes can use the
 -- concrete LTL without evaluating register allocation again.
 run_cmd
-  let .OK p := Allocation.transf_program config (Allocator.regalloc config .empty) denseRTL.live
+  let .OK p := Allocation.transf_program false config (Allocator.regalloc config .empty) denseRTL.live
     | throwError "register allocation failed on the retained dense RTL program"
   Source.emitDefs (← getCurrNamespace) `global `defs (Source.nameLookup Source.dense.names) p.prog_defs
 

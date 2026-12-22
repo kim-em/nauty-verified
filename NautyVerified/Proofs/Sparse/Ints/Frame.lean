@@ -23,19 +23,13 @@ open CompCert4Lean.Common.Globalenvs CompCert4Lean.Common.Events CompCert4Lean.C
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Integers CompCert4Lean.Lib.Maps
 open NautyVerified NautyVerified.Logic NautyVerified.Word NautyVerified.Proofs
 
-variable [binary64_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 53) (ZArith.BinInt.Z.of_nat 1024)]
-variable [binary32_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 24) (ZArith.BinInt.Z.of_nat 128)]
 
 /-- The identity table on `int`'s nonnegative range: the direct keys as an
 indirection. -/
 @[irreducible] def idY : Array Nat := Array.range 2147483648
 
-omit binary64_certificate binary32_certificate in
 theorem idY_size : idY.size = 2147483648 := by unfold idY; simp
 
-omit binary64_certificate binary32_certificate in
 theorem idY_get {i : Nat} (h : i < 2147483648) : idY[i]! = i := by
   unfold idY; simp [h]
 
@@ -56,11 +50,9 @@ structure Ctx.Ok (C : Ctx) : Prop where
   ysize : C.Y.size = 2147483648
   yid : ∀ i < 2147483648, C.Y[i]! = i
 
-omit binary64_certificate binary32_certificate in
 theorem Ctx.Ok.nY {C : Ctx} (hC : C.Ok) : C.Y.size < 2147483649 := by
   rw [hC.ysize]; decide
 
-omit binary64_certificate binary32_certificate in
 theorem Ctx.Ok.ysmall {C : Ctx} (hC : C.Ok) : ∀ i < C.Y.size, C.Y[i]! < 2147483648 := by
   intro i hi; rw [hC.ysize] at hi; rw [hC.yid i hi]; exact hi
 
@@ -83,7 +75,6 @@ def LowP (C : Ctx) (a : Array Nat) (b c v : Nat) : Prop :=
 variable {xi : ExternalCalls} {ge : genv} {C : Ctx}
 
 section
-omit binary64_certificate binary32_certificate
 
 theorem Arr.fits {m : mem} {a : Array Nat} (h : Arr m C a) : C.base + 4 * C.N < 2 ^ 64 :=
   h.arr.fits
@@ -115,7 +106,6 @@ theorem eval_dr {e : env} {le : temp_env} {m : mem} {a : Array Nat} (h : Arr m C
   simp only [typeof, Exec.derefLoc, Cfrontend.Ctypes.access_mode]
   exact load_array h.arr hk (unsigned_pt h.base0 (by have := h.fits; omega))
 
-omit binary64_certificate binary32_certificate in
 /-- The key of an entry is the entry. -/
 theorem key_self (hC : C.Ok) {m : mem} {a : Array Nat} (h : Arr m C a) {k : Nat} (hk : k < C.N) :
     C.Y[a[k]!]! = a[k]! := by

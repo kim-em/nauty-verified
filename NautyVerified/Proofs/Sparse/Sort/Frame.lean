@@ -21,10 +21,6 @@ open CompCert4Lean.Common.Globalenvs CompCert4Lean.Common.Events CompCert4Lean.C
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Integers CompCert4Lean.Lib.Maps
 open NautyVerified NautyVerified.Logic NautyVerified.Word NautyVerified.Proofs
 
-variable [binary64_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 53) (ZArith.BinInt.Z.of_nat 1024)]
-variable [binary32_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 24) (ZArith.BinInt.Z.of_nat 128)]
 
 /-- The blocks and fixed contents of a sort call. -/
 structure Ctx where
@@ -54,7 +50,6 @@ structure Arr (m : mem) (C : Ctx) (a : Array Nat) : Prop where
 variable {xi : ExternalCalls} {ge : genv} {C : Ctx}
 
 section
-omit binary64_certificate binary32_certificate
 
 theorem Arr.fits {m : mem} {a : Array Nat} (h : Arr m C a) : C.base + 4 * C.N < 2 ^ 64 :=
   h.arr.fits

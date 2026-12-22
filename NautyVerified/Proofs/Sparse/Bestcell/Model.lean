@@ -101,14 +101,14 @@ theorem bestcell_eq {n : Nat} (g : Graph n) (lab ptn : Array Nat) (level : Nat) 
   mvcgen invariants
   | inv1 => ⇓⟨cursor, s⟩ => ⌜cellRun n lab ptn level cursor.suffix.length
       ⟨s.1, s.2.1, s.2.2.1, s.2.2.2⟩ = cells n lab ptn level⌝
-  | inv2 pref cur suff h b starts s1 sizes s2 nntcell first hf last jp hlt index starts' sizes' hinv =>
+  | inv2 _ _ _ pref cur suff h b starts s1 sizes s2 nntcell first hf last jp hlt index starts' sizes' hinv =>
       ⇓⟨cursor, a⟩ => ⌜a = mark lab b.1.size b.2.2.1 cursor.prefix⌝
-  | inv3 r starts s1 sizes s2 nntcell hne hits hinv1 => ⇓⟨cursor, s⟩ =>
+  | inv3 _ _ _ r starts s1 sizes s2 nntcell first hne hits hinv1 => ⇓⟨cursor, s⟩ =>
       ⌜s = cursor.prefix.foldl (pick g lab ⟨r.1, r.2.1, r.2.2.1, r.2.2.2⟩)
         (Array.replicate r.1.size 0, 0, 0)⌝
-  | inv4 r starts s1 sizes s2 nntcell hne hits hinv1 pref cur suff h b hits' s3 best maxcnt v hinv3 =>
+  | inv4 _ _ _ r starts s1 sizes s2 nntcell first hne hits hinv1 pref cur suff h b hits' s3 best maxcnt v hinv3 =>
       ⇓⟨cursor, a⟩ => ⌜a = cursor.prefix.foldl (hitStep g r.2.2.1) b.1⌝
-  | inv5 r starts s1 sizes s2 nntcell hne hits hinv1 pref cur suff h b hits' s3 best maxcnt v hinv3
+  | inv5 _ _ _ r starts s1 sizes s2 nntcell first hne hits hinv1 pref cur suff h b hits' s3 best maxcnt v hinv3
       r' hinv4 => ⇓⟨cursor, a⟩ => ⌜a = cursor.prefix.foldl (countStep g r.2.2.1 r.2.1) (r', 0)⌝
   all_goals
     simp +zetaDelta only [Std.Legacy.Range.toList, Nat.sub_zero, Nat.add_sub_cancel,

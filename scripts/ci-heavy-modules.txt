@@ -10,6 +10,7 @@ NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.FirstTo264  # 8
 NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.FirstTo593  # 7.6 GB
 NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.LastTo10200  # 6.6 GB
 NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.LastTo1050  # 9.8 GB
+NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.LastTo12300  # 6.6 GB
 NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.LastTo3100  # 9.0 GB
 NautyVerified.Build.SparseAllocation.RefineSg.Liveness  # 8.3 GB
 NautyVerified.Build.SparseAllocation.RefineSg.Ranges  # 6.0 GB

@@ -73,10 +73,6 @@ theorem cmpCanon_eq (level code : Nat) (st : SearchState n κ) :
     cmpCanon level code st = cmpCanonB level code (cmpCanonA level code st) := rfl
 
 section Cop
-variable [binary64_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 53) (ZArith.BinInt.Z.of_nat 1024)]
-variable [binary32_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 24) (ZArith.BinInt.Z.of_nat 128)]
 variable (ce : Cfrontend.Ctypes.composite_env) (m : mem) (x y : Lib.Integers.int)
   (a b : Cfrontend.Ctypes.attr)
 

@@ -6,7 +6,7 @@ import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.LastTo55
 import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.LastTo7900
 import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.LastTo10200
 import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.LastTo12300
-import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.LastTo13137
+import NautyVerified.Build.SparseAllocation.RefineSg.ColorWorkIntervals.LastTo12979
 
 namespace NautyVerified.Build.RefineAllocation
 
