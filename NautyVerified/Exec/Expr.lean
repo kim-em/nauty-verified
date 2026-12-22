@@ -25,7 +25,6 @@ open CompCert4Lean.Common.AST CompCert4Lean.Common.Values CompCert4Lean.Common.M
 open CompCert4Lean.Common.Globalenvs
 open CompCert4Lean.Cfrontend.Ctypes CompCert4Lean.Cfrontend.Cop CompCert4Lean.Cfrontend.Clight
 open CompCert4Lean.Lib.Integers CompCert4Lean.Lib.Maps
-open CompCert4Lean.Flocq.IEEE754.Binary (BinaryNormalizeCertificate)
 
 /-- Executable `deref_loc`, for whole (non-bit-field) locations. -/
 def derefLoc (ty : type) (m : mem) (b : block) (ofs : ptrofs) : bitfield → Option val
@@ -81,10 +80,6 @@ def assignLoc (ce : composite_env) (ty : type) (m : mem) (b : block) (ofs : ptro
       | _ => none
   | .Bits .. => none
 
-variable [binary64_certificate : BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 53) (ZArith.BinInt.Z.of_nat 1024)]
-variable [binary32_certificate : BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 24) (ZArith.BinInt.Z.of_nat 128)]
 
 /-- The location of a variable: local if bound with this type, otherwise a global. -/
 def lvalOfVar (ge : genv) (e : env) (id : ident) (ty : type) :
@@ -194,7 +189,6 @@ def evalExprlist (ge : genv) (e : env) (le : temp_env) (m : mem) :
 
 /-! ## Soundness -/
 
-omit binary64_certificate binary32_certificate in
 theorem derefLoc_sound {ty : type} {m : mem} {b : block} {ofs : ptrofs} {bf : bitfield}
     {v : val} (h : derefLoc ty m b ofs bf = some v) : deref_loc ty m b ofs bf v := by
   cases bf with
@@ -207,7 +201,6 @@ theorem derefLoc_sound {ty : type} {m : mem} {b : block} {ofs : ptrofs} {bf : bi
     · cases h
   | Bits => simp [derefLoc] at h
 
-omit binary64_certificate binary32_certificate in
 theorem assignLoc_sound {ce : composite_env} {ty : type} {m : mem} {b : block} {ofs : ptrofs}
     {bf : bitfield} {v : val} {m' : mem} (h : assignLoc ce ty m b ofs v bf = some m') :
     assign_loc ce ty m b ofs bf v m' := by

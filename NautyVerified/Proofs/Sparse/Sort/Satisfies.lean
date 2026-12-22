@@ -26,10 +26,6 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Integers CompCe
 open NautyVerified NautyVerified.Logic NautyVerified.Word NautyVerified.Proofs NautyVerified.Spec.SortC
 open NautyVerified.Source
 
-variable [binary64_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 53) (ZArith.BinInt.Z.of_nat 1024)]
-variable [binary32_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 24) (ZArith.BinInt.Z.of_nat 128)]
 
 def sortindirectSpec (C : Ctx) (X : Array Nat) (start len : Nat) : FunSpec where
   pre args m := args = [.Vptr C.bx (pt C.base start), .Vptr C.bk C.yofs, .Vint (ir len)] ∧
@@ -49,7 +45,6 @@ theorem sortindirect_vars :
 
 theorem sizeof_stack : sizeof sge.genv_cenv (tarray entry 40) = zOfInt 640 := rfl
 
-omit binary64_certificate binary32_certificate in
 /-- A fresh stack is writable and freeable throughout, and empty. -/
 theorem stack_alloc {m m1 : mem} {bs : block} {C : Ctx}
     (h : Mem.alloc m (zOfInt 0) (zOfInt 640) = (m1, bs)) : StackAt m1 C bs [] := by

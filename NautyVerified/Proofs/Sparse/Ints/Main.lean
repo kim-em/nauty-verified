@@ -22,10 +22,6 @@ open CompCert4Lean.Common.Globalenvs CompCert4Lean.Common.Events CompCert4Lean.C
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Integers CompCert4Lean.Lib.Maps
 open NautyVerified NautyVerified.Logic NautyVerified.Word NautyVerified.Proofs NautyVerified.Spec.SortC
 
-variable [binary64_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 53) (ZArith.BinInt.Z.of_nat 1024)]
-variable [binary32_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 24) (ZArith.BinInt.Z.of_nat 128)]
 
 variable {xi : ExternalCalls} {C : Ctx}
 
@@ -71,10 +67,6 @@ open CompCert4Lean.Common.Globalenvs CompCert4Lean.Common.Events CompCert4Lean.C
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Integers CompCert4Lean.Lib.Maps
 open NautyVerified NautyVerified.Logic NautyVerified.Word NautyVerified.Proofs NautyVerified.Spec.SortC
 
-variable [binary64_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 53) (ZArith.BinInt.Z.of_nat 1024)]
-variable [binary32_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 24) (ZArith.BinInt.Z.of_nat 128)]
 
 variable {xi : ExternalCalls} {C : Ctx}
 
@@ -82,7 +74,6 @@ variable {xi : ExternalCalls} {C : Ctx}
 def pushList (p sz ba dc : Nat) : List (Nat × Nat) :=
   if ba > dc then maybe p ba ++ maybe (p + sz - dc) dc else maybe (p + sz - dc) dc ++ maybe p ba
 
-omit binary64_certificate binary32_certificate in
 theorem children_eq (p sz ba dc : Nat) (l0 : List (Nat × Nat)) :
     Hex.GraphIso.Nauty.Sparse.Sort.children p sz ba dc l0.reverse = (l0 ++ pushList p sz ba dc).reverse := by
   unfold Hex.GraphIso.Nauty.Sparse.Sort.children pushList maybe
@@ -247,19 +238,13 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Integers CompCe
 open NautyVerified NautyVerified.Logic NautyVerified.Word NautyVerified.Proofs NautyVerified.Spec.SortC
 open Hex.GraphIso.Nauty.Sparse.Sort (insertion partition)
 
-variable [binary64_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 53) (ZArith.BinInt.Z.of_nat 1024)]
-variable [binary32_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 24) (ZArith.BinInt.Z.of_nat 128)]
 
 variable {xi : ExternalCalls} {C : Ctx}
 
-omit binary64_certificate binary32_certificate in
 theorem Arr.unch {m m' : mem} {S : block → Prop} (hu : Unch m m' S) (hx : ¬ S C.bx)
     {a : Array Nat} (h : Arr m C a) : Arr m' C a :=
   ⟨h.arr.unch hu hx, h.size, h.bnd⟩
 
-omit binary64_certificate binary32_certificate in
 theorem iterF_nil (y : Array Nat) (a : Array Nat) : ∀ n, iterF (bodyS y) n (a, []) = (a, [])
   | 0 => rfl
   | _ + 1 => rfl

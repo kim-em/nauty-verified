@@ -39,8 +39,8 @@ All **91 of 91** internal functions have certificates. They have 90 distinct RTL
 | Allocation rounds | Functions | Examples |
 | --- | ---: | --- |
 | 1 | 65 | [ran_init](RanInit.lean), [shortprune](Shortprune.lean), [cheapautom_sg](CheapautomSg.lean) |
-| 2 | 23 | [maketargetcell](Maketargetcell.lean), [aresame_sg](AresameSg.lean), [refine_sg](RefineSg.lean) |
-| 3 | 1 | [comparelab_tr](ComparelabTr.lean) |
+| 2 | 22 | [maketargetcell](Maketargetcell.lean), [aresame_sg](AresameSg.lean), [refine_sg](RefineSg.lean) |
+| 3 | 2 | [comparelab_tr](ComparelabTr.lean), [distances_sg](DistancesSg.lean) |
 | 4 | 2 | [nausparse:sortweights](Sortweights.lean), [nautil:sortparallel](Sortparallel.lean) |
 
 To see the certificate for every retained function, run the inventory from the repository root. It checks each entry against the actual compiler traversal. [Coverage check](../../../scripts/check_sparse_allocation.lean)
@@ -50,7 +50,7 @@ lake build NautyVerified.Build.SparseAllocation
 lake env lean --run scripts/check_sparse_allocation.lean
 ```
 
-The cost varies considerably within a round count. For example, `refine_sg` is the largest body at 1,223 RTL instructions. On its first pass through that body, the allocator identified 17 temporary variables that needed extra instructions to move their values between registers and stack memory. It inserted those instructions and ran register allocation again. Together its two register-allocation rounds account for 14,586 of the 31,390 worklist steps in iterated register coalescing across the whole program. Its separately built proofs live in the [RefineSg directory](RefineSg). [Profiler](../../../scripts/profile_sparse_allocation.lean)
+The cost varies considerably within a round count. For example, `refine_sg` is the largest body at 1,339 RTL instructions. On its first pass through that body, the allocator identified 16 temporary variables that needed extra instructions to move their values between registers and stack memory. It inserted those instructions and ran register allocation again. Together its two register-allocation rounds account for 14,685 of the 33,887 worklist steps in iterated register coalescing across the whole program. Its separately built proofs live in the [RefineSg directory](RefineSg). [Profiler](../../../scripts/profile_sparse_allocation.lean)
 
 The three intermediate equations for `refine_sg` are `range_split_eq`, `first_colors_eq`, and `last_colors_eq`. The first says how the allocator split temporary values into live ranges. The other two give the assignments before and after spill insertion. Lean has proved all three. They feed into this one function’s allocation proof. A body that succeeds on its first round needs only one location assignment. [Live-range equation](RefineSg/RangeSolver.lean) · [Location assignments and final composition](RefineSg.lean)
 

@@ -19,14 +19,9 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Integers CompCe
 open NautyVerified NautyVerified.Logic NautyVerified.Word NautyVerified.Proofs NautyVerified.Spec.SortC
 open Hex.GraphIso.Nauty.Sparse.Sort (median)
 
-variable [binary64_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 53) (ZArith.BinInt.Z.of_nat 1024)]
-variable [binary32_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 24) (ZArith.BinInt.Z.of_nat 128)]
 
 variable {xi : ExternalCalls} {ge : genv} {C : Ctx}
 
-omit binary64_certificate binary32_certificate in
 theorem ir_divs {a b : Nat} (ha : a < 2147483648) (hb0 : 0 < b) (hb : b < 2147483648) :
     Lib.Integers.Int.divs (ir (a : Int)) (ir (b : Int)) = ir ((a / b : Nat) : Int) := by
   show WordCore.repr 32 (ZArith.BinInt.Z.quot (WordCore.signed _) (WordCore.signed _)) = _
@@ -39,7 +34,6 @@ theorem ir_divs {a b : Nat} (ha : a < 2147483648) (hb0 : 0 < b) (hb : b < 214748
     Int.tdiv_eq_ediv_of_nonneg (by omega)]
   push_cast; rfl
 
-omit binary64_certificate binary32_certificate in
 theorem median_cases (a b c : Nat) :
     median a b c = if a ≤ b then (if b ≤ c then b else if c ≤ a then a else c)
       else if a ≤ c then a else if c ≤ b then b else c := rfl

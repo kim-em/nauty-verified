@@ -23,16 +23,11 @@ open CompCert4Lean.Common.Globalenvs CompCert4Lean.Common.Events
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Integers CompCert4Lean.Lib.Maps
 open NautyVerified NautyVerified.Logic NautyVerified.Word NautyVerified.Proofs
 
-variable [binary64_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 53) (ZArith.BinInt.Z.of_nat 1024)]
-variable [binary32_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 24) (ZArith.BinInt.Z.of_nat 128)]
 
 /-- The offset of element `k` of an `int` array at `base`. -/
 abbrev pt (base : Int) (k : Nat) : ptrofs := ptrTo base 4 k
 
 section
-omit binary64_certificate binary32_certificate
 
 theorem toNat_pt {base : Int} {k : Nat} (h0 : 0 ≤ base) (h1 : base + 4 * k < 2 ^ 64) :
     ((bvp (pt base k)).toNat : Int) = base + 4 * k := by

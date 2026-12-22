@@ -19,10 +19,6 @@ open CompCert4Lean.Common.Memory CompCert4Lean.Common.AST
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Maps CompCert4Lean.Lib.Integers
 open NautyVerified NautyVerified.Word NautyVerified.Proofs
 
-variable [binary64_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 53) (ZArith.BinInt.Z.of_nat 1024)]
-variable [binary32_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 24) (ZArith.BinInt.Z.of_nat 128)]
 
 variable {xi : ExternalCalls} {ge : genv}
 
@@ -46,7 +42,6 @@ theorem eval_at {e : env} {le : temp_env} {m : mem} {bo : block} {ofs : ptrofs}
   rw [h4] at hf ⊢
   omega
 
-omit binary64_certificate binary32_certificate in
 theorem ints_set {o : Array Nat} {j : Nat} (hj : j < o.size) (v : Nat) :
     ints (o.set! j v) = upd (ints o) j (.Vint (ir (v : Int))) := by
   funext i

@@ -162,10 +162,6 @@ theorem sign_ext16_ir {a : _root_.Int} (h0 : 0 ≤ a) (ha : a < 32768) :
   exact this.trans (by congr 1; omega)
 
 section Cop
-variable [binary64_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 53) (ZArith.BinInt.Z.of_nat 1024)]
-variable [binary32_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 24) (ZArith.BinInt.Z.of_nat 128)]
 variable (m : mem) (a b : attr) (x : Lib.Integers.int)
 
 @[simp, cop] theorem cast_is : Cfrontend.Cop.sem_cast (.Vint x) (Tint .I32 .Signed a)

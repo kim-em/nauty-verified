@@ -38,10 +38,6 @@ theorem cmp_null_ne {m : mem} {b : block} (hp : Mem.perm m b (zOfInt 0) .Cur .No
   rfl
 
 section
-variable [binary64_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 53) (ZArith.BinInt.Z.of_nat 1024)]
-variable [binary32_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 24) (ZArith.BinInt.Z.of_nat 128)]
 theorem ne_pl (ce : Cfrontend.Ctypes.composite_env) (m : mem) (blk : block) (ofs : ptrofs)
     (t1 t2 : Cfrontend.Ctypes.type) (a b : Cfrontend.Ctypes.attr) (y : Lib.Integers.int64) :
     Cfrontend.Cop.sem_binary_operation ce .One (.Vptr blk ofs) (.Tpointer t1 a) (.Vlong y)

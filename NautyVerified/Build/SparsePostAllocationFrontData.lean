@@ -22,7 +22,7 @@ end sparseLTL
 namespace sparseLinear
 
 run_cmd
-  let .OK p := Linearize.transf_program Prototype.enumeration sparseLTL.tunneled
+  let .OK p := Linearize.transf_program false Prototype.enumeration sparseLTL.tunneled
     | throwError "linearization failed on the sparse LTL program"
   let base ← getCurrNamespace
   let nameOf := Source.nameLookup Source.sparse.names

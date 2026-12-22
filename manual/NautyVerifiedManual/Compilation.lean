@@ -19,7 +19,7 @@ file := "compilation"
 [CompCert](https://compcert.org/) is a C compiler with a proof. Its main
 theorem says that if compilation of a program succeeds, every behaviour of the
 assembly it produces is a behaviour allowed by the C semantics of the source.
-[CompCert4Lean](https://github.com/kim-em/compcert4lean) ports CompCert's
+[CompCert4Lean](https://github.com/fanlong/compcert4lean) ports CompCert's
 compiler core and its proofs to Lean, with a register allocator written in
 Lean and verified by CompCert's validator.
 
@@ -131,7 +131,7 @@ showing which branch each round takes. For example:
 
 ```lean
 open NautyVerified.Build SparseAllocations CompCert4Lean Backend in
-example : Allocation.transf_function config (Allocator.regalloc config .empty)
+example : Allocation.transf_function false config (Allocator.regalloc config .empty)
     ran_init.rtl = .OK ran_init.allocated :=
   ran_init.transf_eq
 ```
@@ -139,12 +139,12 @@ example : Allocation.transf_function config (Allocator.regalloc config .empty)
 Here `ran_init` is the C function `ran_init(seed)`, whose body is the call
 `ran_init_2(seed, 0)`. Its RTL has three instructions, and the allocator puts
 the zero straight into `RSI`, the second argument register. The largest function, sparse `refine_sg`, has
-1,223 RTL instructions. On the first round the allocator chooses to spill 17
+1,339 RTL instructions. On the first round the allocator chooses to spill 16
 temporaries, and it succeeds on the second. Those two rounds account for
-14,586 of the 31,390 coalescing steps in the whole sparse program, and its
+14,685 of the 33,887 coalescing steps in the whole sparse program, and its
 certificate is built in separate stages.
 
-Of the sparse functions, 65 finish in one round, 23 in two, one in three and
+Of the sparse functions, 65 finish in one round, 22 in two, two in three and
 two in four. The two four-round functions are instantiations of the same
 sorting template in different files. Lean checks that their RTL is identical
 and they share one certificate. The dense program reuses 62 sparse

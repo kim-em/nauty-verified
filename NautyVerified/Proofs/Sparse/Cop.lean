@@ -15,12 +15,7 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq
 open CompCert4Lean.Common.Values CompCert4Lean.Common.Memory
 open CompCert4Lean.Cfrontend.Ctypes CompCert4Lean.Cfrontend.Cop
 open CompCert4Lean.Lib.Integers
-open CompCert4Lean.Flocq.IEEE754.Binary (BinaryNormalizeCertificate)
 
-variable [binary64_certificate : BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 53) (ZArith.BinInt.Z.of_nat 1024)]
-variable [binary32_certificate : BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 24) (ZArith.BinInt.Z.of_nat 128)]
 
 variable (ce : composite_env) (m : mem) (a b : attr) (x y : Lib.Integers.int) (u : Lib.Integers.int64)
 
@@ -46,7 +41,6 @@ variable (ce : composite_env) (m : mem) (a b : attr) (x y : Lib.Integers.int) (u
 @[simp, cop] theorem ne_nn (v : Lib.Integers.int64) (t1 t2 : type) :
     sem_binary_operation ce .One (.Vlong u) (Tpointer t1 a) (.Vlong v) (Tpointer t2 b) m =
       some (Val.of_bool (!Lib.Integers.Int64.eq u v)) := rfl
-omit binary64_certificate binary32_certificate in
 @[simp, cop] theorem bool_lp (t : type) : bool_val (.Vlong u) (Tpointer t a) m =
     some (!Lib.Integers.Int64.eq u Lib.Integers.Int64.zero) := rfl
 

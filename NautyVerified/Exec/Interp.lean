@@ -23,12 +23,7 @@ open CompCert4Lean.Common.AST CompCert4Lean.Common.Values CompCert4Lean.Common.M
 open CompCert4Lean.Common.Globalenvs CompCert4Lean.Common.Events CompCert4Lean.Common.Memdata
 open CompCert4Lean.Cfrontend.Ctypes CompCert4Lean.Cfrontend.Cop CompCert4Lean.Cfrontend.Clight
 open CompCert4Lean.Lib.Integers CompCert4Lean.Lib.Maps
-open CompCert4Lean.Flocq.IEEE754.Binary (BinaryNormalizeCertificate)
 
-variable [binary64_certificate : BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 53) (ZArith.BinInt.Z.of_nat 1024)]
-variable [binary32_certificate : BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 24) (ZArith.BinInt.Z.of_nat 128)]
 
 /-- The harness's input and output. -/
 structure World where

@@ -15,12 +15,7 @@ open CompCert4Lean.Foundation.Numbers.Rocq.Coq
 open CompCert4Lean.Common.Values CompCert4Lean.Common.Memory
 open CompCert4Lean.Cfrontend.Ctypes CompCert4Lean.Cfrontend.Cop
 open CompCert4Lean.Lib.Integers
-open CompCert4Lean.Flocq.IEEE754.Binary (BinaryNormalizeCertificate)
 
-variable [binary64_certificate : BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 53) (ZArith.BinInt.Z.of_nat 1024)]
-variable [binary32_certificate : BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 24) (ZArith.BinInt.Z.of_nat 128)]
 
 variable (ce : composite_env) (m : mem) (a b : attr)
 variable (b1 b2 : block) (o1 o2 : ptrofs) (t1 t2 : type)

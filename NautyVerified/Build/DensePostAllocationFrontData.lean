@@ -24,7 +24,7 @@ end denseLTL
 namespace denseLinear
 
 run_cmd
-  let .OK p := Linearize.transf_program Prototype.enumeration denseLTL.tunneled
+  let .OK p := Linearize.transf_program false Prototype.enumeration denseLTL.tunneled
     | throwError "linearization failed on the dense LTL program"
   let base ← getCurrNamespace
   let nameOf := Source.nameLookup Source.dense.names

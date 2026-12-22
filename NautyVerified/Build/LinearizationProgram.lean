@@ -9,7 +9,7 @@ namespace NautyVerified.Build.LinearizationProgram
 
 open Lean Elab Command CompCert4Lean Backend Common.AST
 
-private abbrev linearize := Linearize.transf_fundef SparseBlockEnumeration.enumerate
+private abbrev linearize := Linearize.transf_fundef false SparseBlockEnumeration.enumerate
 private def linearizeGlobal := GlobalPass.one (V := Unit) linearize
 
 /-- Check one function at a time so the kernel can release its traversal and

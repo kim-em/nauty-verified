@@ -41,11 +41,11 @@ kernel_rfl sparseCminor_eq : sparseCminor.translate = .OK sparseCminor
 /-- A successful backend run on `sparseCminor` is a successful compilation of
 the original linked Csyntax program with the same assembly result. -/
 theorem sparse_compile_of_cminor {tp : X86.Asm.program}
-    (h : transf_cminor_program config (Prototype.selectionFor config) inlining
+    (h : transf_cminor_program false config (Prototype.selectionFor config) inlining
       (Allocator.regalloc config .empty) Prototype.enumeration sparseCminor = .OK tp) :
     compile Source.sparse.fresh Source.sparse.program = .ok tp := by
   unfold compile
-  rw [transf_c_program_eq_clight2 config (Prototype.selectionFor config) inlining
+  rw [transf_c_program_eq_clight2 false config (Prototype.selectionFor config) inlining
     (Allocator.regalloc config .empty) Prototype.enumeration _ _ _ _ Source.sparse.clight_eq
     (Source.sparse.locals_eq config.options config.x86_64ABI config.relocation)]
   unfold transf_clight2_program

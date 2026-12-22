@@ -21,15 +21,10 @@ open CompCert4Lean.Common.Globalenvs CompCert4Lean.Common.Events CompCert4Lean.C
 open CompCert4Lean.Foundation.Numbers.Rocq.Coq CompCert4Lean.Lib.Integers CompCert4Lean.Lib.Maps
 open NautyVerified NautyVerified.Logic NautyVerified.Word NautyVerified.Proofs NautyVerified.Source
 
-variable [binary64_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 53) (ZArith.BinInt.Z.of_nat 1024)]
-variable [binary32_certificate : CompCert4Lean.Flocq.IEEE754.Binary.BinaryNormalizeCertificate
-  (ZArith.BinInt.Z.of_nat 24) (ZArith.BinInt.Z.of_nat 128)]
 
 variable {xi : ExternalCalls} {C : Ctx}
 
 section Layout
-omit binary64_certificate binary32_certificate
 
 theorem sizeof_entry : sizeof sge.genv_cenv entry = zOfInt 16 := rfl
 
@@ -57,7 +52,6 @@ structure StackAt (m : mem) (C : Ctx) (bs : block) (l : List (Nat × Nat)) : Pro
   size : ∀ i < l.length, Mem.load .Mint32 m bs (zOfInt (16 * i + 8)) = some (.Vint (ir l[i]!.2))
 
 section
-omit binary64_certificate binary32_certificate
 
 /-- Changes outside the stack block keep it. -/
 theorem StackAt.unch {m m' : mem} {S : block → Prop} (hu : Unch m m' S) {bs : block}
@@ -108,7 +102,6 @@ theorem lval_stk {le : temp_env} {m : mem} {bs : block} {k : Nat}
     simp only [typeof, cop, sizeof_entry, Exec.derefLoc, Cfrontend.Ctypes.access_mode, lval_len]
 
 section
-omit binary64_certificate binary32_certificate
 
 /-- Writing entry `l.length` and appending it. -/
 theorem StackAt.push {m m1 m2 : mem} {bs : block} {l : List (Nat × Nat)} (hS : StackAt m C bs l)

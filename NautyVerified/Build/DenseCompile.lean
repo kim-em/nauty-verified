@@ -28,11 +28,11 @@ kernel_rfl denseCminor_eq : denseCminor.translate = .OK denseCminor
 /-- A successful backend run on `denseCminor` is a successful compilation of
 the original linked Csyntax program with the same assembly result. -/
 theorem dense_compile_of_cminor {tp : X86.Asm.program}
-    (h : transf_cminor_program config (Prototype.selectionFor config) inlining
+    (h : transf_cminor_program false config (Prototype.selectionFor config) inlining
       (Allocator.regalloc config .empty) Prototype.enumeration denseCminor = .OK tp) :
     compile Source.dense.fresh Source.dense.program = .ok tp := by
   unfold compile
-  rw [transf_c_program_eq_clight2 config (Prototype.selectionFor config) inlining
+  rw [transf_c_program_eq_clight2 false config (Prototype.selectionFor config) inlining
     (Allocator.regalloc config .empty) Prototype.enumeration _ _ _ _ Source.dense.clight_eq
     (Source.dense.locals_eq config.options config.x86_64ABI config.relocation)]
   unfold transf_clight2_program

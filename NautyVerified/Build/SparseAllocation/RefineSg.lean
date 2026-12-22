@@ -18,7 +18,7 @@ namespace NautyVerified.Build.RefineAllocation
 open Lean CompCert4Lean Allocator Backend AllocationRounds
 
 
-kernel_rfl spill_count : firstSpills.size = 17
+kernel_rfl spill_count : firstSpills.size = 16
 
 /-- Coloring the function after dead-code elimination, before spill insertion. -/
 theorem first_colors_eq : findColoring config .empty trimmed liveTrimmed = .ok firstColors :=

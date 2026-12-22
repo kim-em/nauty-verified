@@ -6,9 +6,9 @@ open CompCert4Lean Backend Driver.Compiler
 
 /-- The remaining passes at the shared O0 configuration. -/
 def finishBackend (p : RTL.program) : Common.Errors.res X86.Asm.program :=
-  let allocated := Allocation.transf_program config (Allocator.regalloc config .empty) p
+  let allocated := Allocation.transf_program false config (Allocator.regalloc config .empty) p
   let tunneled := apply_total _ _ allocated Tunneling.tunnel_program
-  let linear := apply_partial _ _ tunneled (Linearize.transf_program Prototype.enumeration)
+  let linear := apply_partial _ _ tunneled (Linearize.transf_program false Prototype.enumeration)
   let cleaned := apply_total _ _ linear CleanupLabels.transf_program
   let mach := apply_partial _ _ cleaned (Stacking.transf_program config)
   apply_partial _ _ mach X86.Asmgen.transf_program
@@ -34,7 +34,7 @@ theorem backend_of_passes {cm : Cminor.program} {selected : CminorSel.program}
     (hn : Renumber.transf_program inlined = renumbered)
     (hl : Unusedglob.transform_program renumbered = .OK live)
     (hf : finishBackend live = .OK tp) :
-    transf_cminor_program config (Prototype.selectionFor config) inlining
+    transf_cminor_program false config (Prototype.selectionFor config) inlining
       (Allocator.regalloc config .empty) Prototype.enumeration cm = .OK tp := by
   simp only [transf_cminor_program, print, time, apply_total, apply_partial, hs, hr]
   unfold transf_rtl_program

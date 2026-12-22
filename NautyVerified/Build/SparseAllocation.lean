@@ -93,7 +93,7 @@ import NautyVerified.Build.SparseAllocation.Writeperm
 open CompCert4Lean Backend Common.AST NautyVerified.Build SparseAllocations in
 -- Exercise both a prepared certificate and a translation-unit-qualified name.
 example (i j : ident) :
-    transf_globdefs (fun _ => Allocation.transf_fundef config (Allocator.regalloc config .empty))
+    transf_globdefs (fun _ => Allocation.transf_fundef false config (Allocator.regalloc config .empty))
       (fun _ (v : Unit) => .OK v)
       [(i, sparseRTL.live.global.refine_sg), (j, sparseRTL.live.global.«nausparse:preparemarks1»)] =
     .OK [(i, .Gfun (.Internal refine_sg.allocated)), (j, .Gfun (.Internal preparemarks1.allocated))] := by

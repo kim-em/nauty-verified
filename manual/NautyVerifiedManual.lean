@@ -30,7 +30,7 @@ exactly when their renamed copies are equal. Its Lean twin,
 reimplements both the dense and the sparse algorithms of nauty 2.9.3 and
 proves them correct. That proof is about the Lean code, not about nauty.
 This project closes the gap. Lean proves that the
-[CompCert4Lean](https://github.com/kim-em/compcert4lean) verified compiler
+[CompCert4Lean](https://github.com/fanlong/compcert4lean) verified compiler
 compiles nauty's unmodified C sources to a fixed x86-64 assembly program. It
 then proves that every execution of that program writes exactly what the Lean
 implementation computes:

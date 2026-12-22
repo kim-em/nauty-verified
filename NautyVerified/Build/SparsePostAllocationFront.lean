@@ -12,7 +12,7 @@ run_cmd
     `NautyVerified.Build.sparseLTL.tunneled ((← getCurrNamespace) ++ `linearized)
 
 theorem linearized_eq :
-    Linearize.transf_program Prototype.enumeration sparseLTL.tunneled = .OK sparseLinear.linearized := by
+    Linearize.transf_program false Prototype.enumeration sparseLTL.tunneled = .OK sparseLinear.linearized := by
   rw [SparseBlockEnumeration.enumeration_eq]
   exact GlobalPass.program_of_defs _ _ defs_eq
 

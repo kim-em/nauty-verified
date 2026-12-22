@@ -6,7 +6,7 @@ namespace NautyVerified.Build.RefineAllocation
 set_option Elab.async false
 
 def lastShards : ColorWorkShards.Plan :=
-  .named `lastBoundaries "lastThrough" [400, 1050, 3100, 5500, 7900, 10200, 12300, 13137]
+  .named `lastBoundaries "lastThrough" [400, 1050, 3100, 5500, 7900, 10200, 12300, 12979]
 
 run_cmd lastShards.saveBounds cwLastLayout cwLastStart (← `(cwLastStart))
 
